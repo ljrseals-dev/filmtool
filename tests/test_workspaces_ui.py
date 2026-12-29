@@ -38,7 +38,7 @@ def test_production_workspace_tabs_and_project_workflows(tmp_path):
         workspace = app.workspace
         workspace.set_project(project)
         root.update_idletasks()
-        assert len(workspace.tabs()) == 6
+        assert len(workspace.tabs()) == 7
         assert workspace.preview_panel is not None
 
         script = workspace.script_panel
