@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "filmtool-ui"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["filmtool>=0.9.0"]
+
+[project.scripts]
+filmtool-ui = "filmtool_ui.app:main"
+
+[tool.setuptools]
+packages = ["filmtool_ui"]

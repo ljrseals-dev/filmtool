@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 from typing import Any
@@ -161,6 +162,53 @@ class Project:
         if media_id not in self.media:
             raise KeyError(f"Unknown media id: {media_id}")
         return self.resolve_path(self.media[media_id].path)
+
+    def add_clip(self, path: str | Path) -> StageResult:
+        """Append a whole media file to the first video (or audio) track."""
+        src = Path(path).resolve()
+        if not src.is_file():
+            return StageResult.failed("add-clip", error=f"no such file: {src}")
+        try:
+            run = subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries",
+                 "stream=codec_type:format=duration", "-of", "json", str(src)],
+                capture_output=True, text=True, check=True, timeout=30,
+            )
+            info = json.loads(run.stdout)
+            seconds = float(info["format"]["duration"])
+            kinds = {s["codec_type"] for s in info["streams"]}
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError) as e:
+            return StageResult.failed("add-clip", error=f"cannot read media: {e}")
+        frames = int(seconds * self.fps)
+        if frames < 1 or not kinds & {"video", "audio"}:
+            return StageResult.failed("add-clip", error="no usable video or audio")
+
+        kind = "video" if "video" in kinds else "audio"
+        wanted = (otio.schema.TrackKind.Video if kind == "video"
+                  else otio.schema.TrackKind.Audio)
+        track = next((t for t in self.timeline.tracks if t.kind == wanted), None)
+        if track is None:
+            self.timeline.tracks.append(
+                otio.schema.Track(name=kind[0].upper() + "1", kind=wanted))
+            track = self.timeline.tracks[-1]
+
+        known = next((e for e in self.media.values()
+                      if self.resolve_path(e.path).resolve() == src), None)
+        if known is None:
+            media_id, n = src.stem, 2
+            while media_id in self.media:
+                media_id, n = f"{src.stem}_{n}", n + 1
+            known = self.register_media(media_id, src, kind=kind)
+        track.append(otio.schema.Clip(
+            name=known.id,
+            media_reference=otio.schema.ExternalReference(target_url=known.path),
+            source_range=otio.opentime.TimeRange(
+                start_time=otio.opentime.RationalTime(0, self.fps),
+                duration=otio.opentime.RationalTime(frames, self.fps)),
+        ))
+        self.save()
+        return StageResult.procedural("add-clip", data=known.id,
+                                      seconds=frames / self.fps, track=kind)
 
     # ------------------------------------------------------------------
     # Proxies

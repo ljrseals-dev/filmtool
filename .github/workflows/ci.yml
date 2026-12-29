@@ -25,6 +25,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install package
         run: pip install -e ".[dev]" pytest-cov
+      - name: Install and import the UI package
+        run: |
+          pip install -e ./ui
+          python -c "import filmtool_ui.app"
       - name: Compile every file
         run: python -m compileall -q filmtool tests
       - name: Run all tests with coverage

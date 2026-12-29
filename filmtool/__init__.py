@@ -1,5 +1,5 @@
 """Agnostic, local-first filmmaking toolkit."""
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 from .stage import StageStatus, StageResult
 from .keyframes import Keyframe, KeyframeTrack, cubic_bezier

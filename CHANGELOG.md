@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 (unreleased)
+
+- M9: separate `filmtool-ui` package and UI data contracts.
+- `filmtool project add` to put media on the timeline.
+- Behavior change: Whisper no longer downloads models unless allowed.
+
 ## 0.8.0 (unreleased)
 
 - M8: CUDA scaling when a test run succeeds; fingerprint includes the filter path.

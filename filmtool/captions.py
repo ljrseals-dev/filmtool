@@ -16,9 +16,15 @@ class Captioner(ABC):
 
 
 class WhisperCaptioner(Captioner):
-    """Local Whisper via faster-whisper. Reports SKIPPED if uninstalled."""
+    """Local Whisper via faster-whisper.
 
-    def __init__(self, model: str = "base", device: str = "auto"):
+    Offline by default: only a model already on disk is used. Reports SKIPPED
+    if faster-whisper or the model is missing.
+    """
+
+    def __init__(self, model: str = "base", device: str = "auto",
+                 allow_download: bool = False):
+        self.allow_download = allow_download
         self.model = model
         self.device = device
 
@@ -33,7 +39,17 @@ class WhisperCaptioner(Captioner):
             )
 
         try:
-            w = WhisperModel(self.model, device=self.device)
+            w = WhisperModel(self.model, device=self.device,
+                             local_files_only=not self.allow_download)
+        except Exception as e:
+            if self.allow_download:
+                return StageResult.failed("captions", error=str(e))
+            return StageResult.skipped(
+                "captions",
+                reason=f"model {self.model!r} could not be loaded offline: {e}",
+            )
+
+        try:
             segments, info = w.transcribe(str(audio_path), language=language)
             result = [
                 {"start": s.start, "end": s.end, "text": s.text.strip()}

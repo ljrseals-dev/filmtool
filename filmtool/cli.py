@@ -73,6 +73,8 @@ def main(argv: list[str] | None = None) -> None:
     cp = sub.add_parser("captions", help="Generate captions")
     cp.add_argument("audio", type=Path)
     cp.add_argument("--model", default="base")
+    cp.add_argument("--allow-download", action="store_true",
+                    help="let Whisper fetch the model over the network")
     cp.add_argument("--language", default="en")
     cp.add_argument("--out", type=Path, required=True)
     cp.add_argument("--format", choices=["srt", "vtt"], default="srt")
@@ -101,9 +103,13 @@ def main(argv: list[str] | None = None) -> None:
 
     # `filmtool project init|open|status` (hyphenated forms still work)
     argv = list(sys.argv[1:] if argv is None else argv)
-    if len(argv) > 1 and argv[0] == "project" and argv[1] in ("init", "open", "status"):
+    if len(argv) > 1 and argv[0] == "project" and argv[1] in ("init", "open", "status", "add"):
         verb = "status" if argv[1] == "open" else argv[1]
         argv[:2] = [f"project-{verb}"]
+
+    pa = sub.add_parser("project-add", help="Append a media file to a project")
+    pa.add_argument("root", type=Path)
+    pa.add_argument("media", type=Path)
 
     args = parser.parse_args(argv)
 
@@ -133,6 +139,11 @@ def main(argv: list[str] | None = None) -> None:
         )
         print(json.dumps(proj.status(), indent=2))
         return
+
+    if args.cmd == "project-add":
+        result = Project.load(args.root).add_clip(args.media)
+        print(_result_json(result))
+        sys.exit(0 if result.ok else 1)
 
     if args.cmd == "project-status":
         proj = Project.load(args.root)
@@ -167,7 +178,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(0 if result.status != StageStatus.FAILED else 1)
 
     if args.cmd == "captions":
-        cap = WhisperCaptioner(model=args.model)
+        cap = WhisperCaptioner(model=args.model,
+                               allow_download=args.allow_download)
         result = cap.transcribe(args.audio, language=args.language)
         if not result.ok:
             print(_result_json(result))

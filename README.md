@@ -3,7 +3,7 @@
 Agnostic, local-first filmmaking toolkit. OTIO is the canonical timeline; the
 renderer is pluggable; every stage reports honest capability status.
 
-**Version:** 0.8.0 (Alpha)
+**Version:** 0.9.0 (Alpha)
 
 ## What's implemented
 
@@ -49,6 +49,7 @@ pip install -e '.[dev]'       # pytest
 filmtool capabilities
 filmtool project init ./myfilm --name "My Film" --fps 24
 filmtool project status ./myfilm
+filmtool project add ./myfilm clip.mp4
 filmtool render --project ./myfilm --out out.mp4
 filmtool render --out demo.mp4            # 4s black/silence demo
 filmtool captions in.wav --out cap.srt
@@ -60,6 +61,18 @@ Versions follow `MAJOR.MINOR.PATCH`: bump MINOR per milestone and PATCH for
 fixes, in both `pyproject.toml` and `filmtool/__init__.py`. Recommended branch
 protection on `main`: require a pull request and passing CI.
 Pushing a `v*` tag builds a wheel and attaches it to a GitHub release.
+
+## Desktop shell (optional)
+
+A separate Tkinter package, no server:
+
+```bash
+pip install -e ./ui
+filmtool-ui
+```
+
+Data contracts are in [examples/minimal_ui.md](examples/minimal_ui.md).
+Captions are offline unless you pass `--allow-download`.
 
 ## Architecture work order
 
@@ -85,7 +98,7 @@ milestone roadmap (M1–M9), acceptance criteria, and the autonomous-agent maste
 - `.prproj` interchange not implemented; use OTIO adapters (FCPXML/AAF/EDL).
 - FCPXML drops transitions; EDL allows one video track; effects and audio
   chains are not exported.
-- No GUI in the core package (M9 is a separate shell).
+- The desktop shell only opens or creates projects, adds clips and renders.
 
 ## License
 
