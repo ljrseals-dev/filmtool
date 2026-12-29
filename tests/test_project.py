@@ -4,6 +4,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import opentimelineio as otio
+import json
+import pytest
 
 from filmtool.project import Project, MediaEntry
 
@@ -76,7 +78,7 @@ def test_legacy_project_without_save_manifest_still_loads(tmp_path: Path):
 def test_project_recovery_fails_closed_on_corrupt_snapshot(tmp_path: Path):
     root = tmp_path / "damaged"
     project = Project.create(root, name="Safe")
-    state = __import__("json").loads((root / ".filmtool" / "save_state.json").read_text())
+    state = json.loads((root / ".filmtool" / "save_state.json").read_text())
     snapshot = root / state["snapshot_dir"] / "timeline.otio"
     snapshot.write_text("corrupt", encoding="utf-8")
     (root / "timeline.otio").write_text("partial", encoding="utf-8")
