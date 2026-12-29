@@ -93,13 +93,16 @@ class App:
             return
         for button in self.buttons:
             button.state(["disabled"])
+        # Tkinter variables must only be read on the UI thread. Capture the
+        # localized failure label before starting the background render worker.
+        render_failed = ui_text("render_failed", self.interface_language.get())
         self.say(ui_text("rendering", self.interface_language.get()))
 
-        def work(project=self.project):
+        def work(project=self.project, failure_label=render_failed):
             try:
                 self.results.put(describe(render(project, Path(out))))
             except Exception as e:
-                self.results.put(f"{ui_text('render_failed', self.interface_language.get())}: {e}")
+                self.results.put(f"{failure_label}: {e}")
 
         threading.Thread(target=work, daemon=True).start()
         self.root.after(200, self.poll)
