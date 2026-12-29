@@ -43,10 +43,14 @@ def test_five_question_diagnostic_routes_failures(answers, outcome):
     assert result["outcome"] == outcome
 
 
-def test_diagnostic_rejects_incomplete_or_non_boolean_answers():
-    incomplete = diagnose([True] * 4)
+def test_diagnostic_reports_incomplete_and_rejects_invalid_answers():
+    # This path does not reach a diagnosis until question five.
+    incomplete = diagnose([True, True, False, True])
     assert incomplete["complete"] is False
     assert incomplete["next_question"] == 4
+    # The format branch terminates at question three; later answers are invalid.
+    with pytest.raises(ValueError):
+        diagnose([True, True, True, False])
     with pytest.raises(ValueError):
         diagnose([True, 1, False, False, False])
 
