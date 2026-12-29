@@ -35,7 +35,7 @@ renderer is pluggable; every stage reports honest capability status.
 - **Structured StageResult** on every stage.
 - **CI** — GitHub Actions runs pytest on Python 3.10–3.12 with FFmpeg.
 
-## Installation
+## Optional language and LLM assistance\n\nLanguage preferences and an OpenAI-compatible LLM client are available as explicit opt-ins. Both are disabled by default; Filmtool does not download models or send media automatically. Local Ollama/LM Studio endpoints are supported, while remote endpoints require explicit HTTPS opt-in. Model responses are advisory text and never modify timelines or execute actions. See [docs/LLM_AND_LANGUAGE.md](docs/LLM_AND_LANGUAGE.md).\n\n## Installation
 
 ```bash
 pip install -e .

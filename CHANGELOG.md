@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0 (unreleased)
+
+- Added opt-in BCP-47 language preferences for editing and caption workflows.
+- Added an opt-in OpenAI-compatible LLM client for local model servers and
+  explicitly approved HTTPS endpoints; disabled by default and advisory-only.
+- Added tests for language normalization, disabled behavior, endpoint policy,
+  provider success, and provider failure.
+
 ## 0.9.0 (unreleased)
 
 - M9: separate `filmtool-ui` package and UI data contracts.

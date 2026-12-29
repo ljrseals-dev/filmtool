@@ -1,5 +1,5 @@
 """Agnostic, local-first filmmaking toolkit."""
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 from .stage import StageStatus, StageResult
 from .keyframes import Keyframe, KeyframeTrack, cubic_bezier
@@ -18,6 +18,8 @@ from .flattener import flatten_timeline, FilterGraph
 from .project import Project, MediaEntry
 from .mixing import set_chain, get_chain
 from .effects import set_effects, evaluate_effects
+from .language import LanguageSettings, normalize_language_tag
+from .llm import LLMConfig, OpenAICompatibleClient
 
 __all__ = [
     "StageStatus",
@@ -48,4 +50,8 @@ __all__ = [
     "set_chain",
     "get_chain",
     "evaluate_effects",
+    "LanguageSettings",
+    "normalize_language_tag",
+    "LLMConfig",
+    "OpenAICompatibleClient",
 ]
