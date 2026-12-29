@@ -26,9 +26,12 @@ class ClipLocation:
 
 
 def _filmtool_metadata(item: Any) -> dict[str, Any]:
-    metadata = item.metadata.setdefault("filmtool", {})
-    if not isinstance(metadata, dict):
-        raise ValueError("filmtool metadata must be an object")
+    metadata = item.metadata.get("filmtool")
+    if metadata is None:
+        metadata = {}
+        item.metadata["filmtool"] = metadata
+    if not hasattr(metadata, "get") or not hasattr(metadata, "__setitem__"):
+        raise ValueError("filmtool metadata must be a mutable mapping")
     return metadata
 
 
@@ -200,8 +203,12 @@ def set_track_locked(project: Project, track_index: int, locked: bool) -> None:
         raise IndexError("track does not exist")
     if type(locked) is not bool:
         raise ValueError("locked must be a boolean")
-    metadata = project.timeline.tracks[track_index].metadata.setdefault("filmtool", {})
-    if not isinstance(metadata, dict):
-        raise ValueError("filmtool track metadata must be an object")
+    track_metadata = project.timeline.tracks[track_index].metadata
+    metadata = track_metadata.get("filmtool")
+    if metadata is None:
+        metadata = {}
+        track_metadata["filmtool"] = metadata
+    if not hasattr(metadata, "__setitem__"):
+        raise ValueError("filmtool track metadata must be a mutable mapping")
     metadata["locked"] = locked
     project.save()
