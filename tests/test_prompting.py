@@ -108,3 +108,19 @@ def test_generation_history_stores_hashes_not_prompt_or_output(tmp_path):
             "screenplay", "1.0.0", "provider", "model", "en",
             "prompt text", "output text", True,
         )
+
+
+
+def test_patch_audit_flags_harm_and_duplicate_without_retiring(tmp_path):
+    store = PromptStore(tmp_path / "prompts.sqlite3")
+    prompt_id = store.save_prompt_version("screenplay", "1.0.0", "prompt", "baseline")
+    case = store.add_eval_case("screenplay", {"brief": "x"}, ["scenes"])
+    failed_run = store.record_eval(case, prompt_id, "test-model", "en", False, {"error": "rule conflict"})
+    first = store.add_patch_rule("Never alter original dialogue", "Preserve source text")
+    duplicate = store.add_patch_rule("Never alter original dialogue", "Same preservation incident")
+    store.review_patch_rule(first, "activate", "review-a", [failed_run])
+    report = store.patch_audit_report()
+    assert report[0]["possible_harm"] is True
+    assert report[1]["possible_redundancy"] is True
+    assert all(item["review_required"] for item in report)
+    assert report[0]["status"] == "active"
