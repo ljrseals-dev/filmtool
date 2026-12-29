@@ -35,7 +35,7 @@ def test_ingest_video_and_document_with_provenance(tmp_path):
     assert project.media["scene"].metadata["sha256"] == source_hash
     assert project.media["script"].kind == "document"
     assert list_media(project, kind="document")[0].id == "script"
-    assert verify_media(project)[0]["status"] == "verified"
+    assert verify_media(project)[0]["status"] == "checksum_match"
 
 
 def test_duplicate_ingest_and_missing_media_detection(tmp_path):
