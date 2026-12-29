@@ -85,6 +85,12 @@ def main(argv: list[str] | None = None) -> None:
     ps = sub.add_parser("project-status", help="Show project status")
     ps.add_argument("root", type=Path)
 
+    # `filmtool project init|open|status` (hyphenated forms still work)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if len(argv) > 1 and argv[0] == "project" and argv[1] in ("init", "open", "status"):
+        verb = "status" if argv[1] == "open" else argv[1]
+        argv[:2] = [f"project-{verb}"]
+
     args = parser.parse_args(argv)
 
     if args.cmd == "capabilities":

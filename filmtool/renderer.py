@@ -25,7 +25,7 @@ class RenderCapabilities:
         """Identity of the render backend. Include in cache keys."""
         return (
             f"{self.backend}|{self.ffmpeg_version}|"
-            f"{self.vcodec}|gpu={int(self.gpu_encode)}"
+            f"{self.vcodec}|gpu={int(self.gpu_encode)}|graph=2"
         )
 
 
@@ -131,6 +131,8 @@ class FFmpegRenderer(Renderer):
             *vcodec_args,
             "-c:a", "aac", "-b:a", "192k",
             "-r", str(fps),
+            "-ss", str(frame_start / fps),
+            "-t", str((frame_end - frame_start) / fps),
             "-frames:v", str(frame_end - frame_start),
             str(output_path),
         ]

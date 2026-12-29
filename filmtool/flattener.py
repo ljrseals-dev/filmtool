@@ -4,12 +4,15 @@ Supports:
   - Multiple video tracks (composited bottom → top with overlay)
   - Gaps → black + silence
   - Hard cuts between clips
-  - Basic SMPTE_Dissolve transitions via xfade (when present between clips)
+  - SMPTE_Dissolve between two items (clip or gap) via xfade + acrossfade,
+    preserving timeline duration. Missing handles repeat the edge frame.
+  - Upper tracks are transparent in gaps and letterbox areas
 
 Limitations (documented, not silent):
-  - Advanced transition types beyond dissolve are hard-cut for now.
+  - Other transition types, and transitions at a track start/end, are hard cuts.
   - Per-frame keyframed effects are not yet injected (see M3).
-  - Audio from video clips is mixed; dedicated audio tracks are mixed in.
+  - Only audio embedded in video-track clips is mixed; dedicated audio
+    tracks are not rendered yet (see M4).
 """
 from __future__ import annotations
 
@@ -68,185 +71,147 @@ def _probe_audio(path: str) -> bool:
 
 
 def _is_dissolve(transition: otio.schema.Transition) -> bool:
-    """Return True if this OTIO transition should become an xfade dissolve."""
     name = (transition.transition_type or "").lower()
-    return "dissolve" in name or name in ("smte_dissolve", "smpte_dissolve", "")
+    return name == "" or "dissolve" in name
 
 
-def _segment_video_filter(
-    input_idx: int,
-    src_start: float,
-    dur: float,
-    width: int,
-    height: int,
-    fps: float,
-    label: str,
-) -> str:
-    return (
-        f"[{input_idx}:v]"
-        f"trim=start={src_start}:duration={dur},"
-        f"setpts=PTS-STARTPTS,"
-        f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
-        f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,"
-        f"fps={fps},format=yuv420p"
-        f"[{label}]"
-    )
+@dataclass
+class _Segment:
+    item: Any  # Clip or Gap
+    dur: float
+    head: float = 0.0  # extra lead-in used by an incoming dissolve
+    tail: float = 0.0  # extra run-out used by an outgoing dissolve
+    xfade: float = 0.0  # dissolve length with the previous segment
 
 
-def _segment_audio_filter(
-    input_idx: int,
-    src_start: float,
-    dur: float,
-    label: str,
-) -> str:
-    return (
-        f"[{input_idx}:a]"
-        f"atrim=start={src_start}:duration={dur},"
-        f"asetpts=PTS-STARTPTS,"
-        f"aresample=48000,"
-        f"aformat=sample_fmts=fltp:channel_layouts=stereo"
-        f"[{label}]"
-    )
+def _segments(track: otio.schema.Track) -> list[_Segment]:
+    segs: list[_Segment] = []
+    pending: otio.schema.Transition | None = None
+    for child in track:
+        if isinstance(child, otio.schema.Transition):
+            pending = child if _is_dissolve(child) else None
+            continue
+        if not isinstance(child, (otio.schema.Clip, otio.schema.Gap)):
+            continue
+        dur = child.duration().to_seconds()
+        if dur <= 0:
+            continue
+        seg = _Segment(child, dur)
+        if pending is not None and segs:
+            before = min(pending.in_offset.to_seconds(), segs[-1].dur)
+            after = min(pending.out_offset.to_seconds(), dur)
+            if before + after > 0:
+                segs[-1].tail = after
+                seg.head = before
+                seg.xfade = before + after
+        pending = None
+        segs.append(seg)
+    return segs
 
 
-def _flatten_track(
-    track: otio.schema.Track,
+def _add_segment(
+    seg: _Segment,
     graph: FilterGraph,
     filter_parts: list[str],
     fps: float,
     width: int,
     height: int,
     project_dir: Path | None,
-    input_idx: int,
-    prefix: str,
-) -> tuple[str | None, str | None, int]:
-    """
-    Flatten one track into a single video label and a single audio label.
+    alpha: bool,
+    tag: str,
+) -> tuple[str, str]:
+    """Add one clip or gap; return its (video, audio) labels."""
+    length = seg.head + seg.dur + seg.tail
+    pix = "yuva444p" if alpha else "yuv420p"
+    vlab, alab = f"{tag}v", f"{tag}a"
+    url = None
 
-    Returns (video_label, audio_label, next_input_idx).
-    Labels are None if the track produced no segments.
-    """
-    video_segs: list[str] = []
-    audio_segs: list[str] = []
-    # Pending dissolve: (duration_seconds) to apply between previous and next clip
-    pending_xfade: float | None = None
+    def add_input(kind: str, value: str) -> int:
+        graph.inputs.append(InputSpec(kind, value))
+        return len(graph.inputs) - 1
 
-    children = list(track)
-    i = 0
-    while i < len(children):
-        child = children[i]
-
-        if isinstance(child, otio.schema.Transition):
-            if _is_dissolve(child):
-                try:
-                    pending_xfade = child.in_offset.to_seconds() + child.out_offset.to_seconds()
-                    if pending_xfade <= 0:
-                        pending_xfade = child.duration().to_seconds()
-                except Exception:
-                    pending_xfade = 0.5
-            i += 1
-            continue
-
-        if isinstance(child, otio.schema.Gap):
-            dur = child.duration().to_seconds()
-            if dur <= 0:
-                i += 1
-                continue
-            # Video black
-            graph.inputs.append(InputSpec(
-                "lavfi",
-                f"color=c=black:s={width}x{height}:d={dur}:r={fps}",
-            ))
-            vlab = f"{prefix}v{input_idx}"
-            filter_parts.append(f"[{input_idx}:v]null[{vlab}]")
-            video_segs.append(f"[{vlab}]")
-            # Audio silence
-            graph.inputs.append(InputSpec(
-                "lavfi",
-                f"anullsrc=r=48000:cl=stereo:d={dur}",
-            ))
-            alab = f"{prefix}a{input_idx}"
-            filter_parts.append(f"[{input_idx + 1}:a]anull[{alab}]")
-            audio_segs.append(f"[{alab}]")
-            input_idx += 2
-            pending_xfade = None
-            i += 1
-            continue
-
-        if isinstance(child, otio.schema.Clip):
-            ref = child.media_reference
-            if ref is None or not hasattr(ref, "target_url"):
-                raise ValueError(f"clip {child.name!r} has no external target_url")
-            url = ref.target_url
-            if project_dir and not Path(url).is_absolute():
-                url = str(project_dir / url)
-
-            src_range = child.source_range
-            src_start = src_range.start_time.to_seconds() if src_range else 0.0
-            dur = src_range.duration.to_seconds() if src_range else 1.0
-
-            graph.inputs.append(InputSpec("file", url))
-            v_idx = input_idx
-            vlab = f"{prefix}v{v_idx}"
-            filter_parts.append(
-                _segment_video_filter(v_idx, src_start, dur, width, height, fps, vlab)
-            )
-            input_idx += 1  # consume the file input
-
-            # Audio from the same file, or silence
-            alab = f"{prefix}a{v_idx}"
-            if _probe_audio(url):
-                filter_parts.append(
-                    _segment_audio_filter(v_idx, src_start, dur, alab)
-                )
-            else:
-                graph.inputs.append(InputSpec(
-                    "lavfi", f"anullsrc=r=48000:cl=stereo:d={dur}"
-                ))
-                filter_parts.append(f"[{input_idx}:a]anull[{alab}]")
-                input_idx += 1
-
-            # Apply pending xfade between previous video seg and this one
-            if pending_xfade and video_segs:
-                prev = video_segs.pop()
-                xdur = min(pending_xfade, dur * 0.5)  # don't exceed half of either
-                xlabel = f"{prefix}xf{v_idx}"
-                filter_parts.append(
-                    f"{prev}[{vlab}]xfade=transition=fade:duration={xdur}:offset=0[{xlabel}]"
-                )
-                # Note: offset=0 is a simplification; proper offset needs prev duration.
-                # For correctness we recompute offset from previous segment duration when available.
-                video_segs.append(f"[{xlabel}]")
-            else:
-                video_segs.append(f"[{vlab}]")
-
-            audio_segs.append(f"[{alab}]")
-            pending_xfade = None
-            i += 1
-            continue
-
-        # Unknown child type — skip
-        i += 1
-
-    if not video_segs:
-        return None, None, input_idx
-
-    # Concatenate segments on this track
-    n = len(video_segs)
-    vout = f"{prefix}vout"
-    aout = f"{prefix}aout"
-    if n == 1:
-        # Rename single segment
-        filter_parts.append(f"{video_segs[0]}null[{vout}]")
-        filter_parts.append(f"{audio_segs[0]}anull[{aout}]")
+    if isinstance(seg.item, otio.schema.Clip):
+        ref = seg.item.media_reference
+        if ref is None or not hasattr(ref, "target_url"):
+            raise ValueError(f"clip {seg.item.name!r} has no external target_url")
+        url = ref.target_url
+        if project_dir and not Path(url).is_absolute():
+            url = str(project_dir / url)
+        rng = seg.item.source_range
+        start = (rng.start_time.to_seconds() if rng else 0.0) - seg.head
+        lead = max(0.0, -start)  # head handle the source does not have
+        start = max(0.0, start)
+        idx = add_input("file", url)
+        pad_color = ":color=black@0" if alpha else ""
+        filter_parts.append(
+            f"[{idx}:v]trim=start={start}:duration={length - lead},"
+            f"setpts=PTS-STARTPTS,format={pix},"
+            f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2{pad_color},"
+            f"setsar=1,fps={fps},"
+            f"tpad=start_mode=clone:start_duration={lead}"
+            f":stop_mode=clone:stop_duration={length},"
+            f"trim=duration={length},setpts=PTS-STARTPTS,settb=AVTB[{vlab}]"
+        )
     else:
+        idx = add_input("lavfi", f"color=c=black:s={width}x{height}:d={length}:r={fps}")
+        clear = "format=rgba,colorchannelmixer=aa=0," if alpha else ""
         filter_parts.append(
-            "".join(video_segs) + f"concat=n={n}:v=1:a=0[{vout}]"
+            f"[{idx}:v]{clear}format={pix},setsar=1,settb=AVTB[{vlab}]"
         )
+
+    if url is not None and _probe_audio(url):
+        delay = int(round(lead * 1000))
         filter_parts.append(
-            "".join(audio_segs) + f"concat=n={n}:v=0:a=1[{aout}]"
+            f"[{idx}:a]atrim=start={start}:duration={length - lead},"
+            f"asetpts=PTS-STARTPTS,aresample=48000,"
+            f"aformat=sample_fmts=fltp:channel_layouts=stereo,"
+            f"adelay={delay}:all=1,apad,atrim=duration={length}[{alab}]"
         )
-    return f"[{vout}]", f"[{aout}]", input_idx
+    else:
+        aidx = add_input("lavfi", f"anullsrc=r=48000:cl=stereo:d={length}")
+        filter_parts.append(
+            f"[{aidx}:a]aformat=sample_fmts=fltp:channel_layouts=stereo[{alab}]"
+        )
+    return f"[{vlab}]", f"[{alab}]"
+
+
+def _flatten_track(
+    segs: list[_Segment],
+    graph: FilterGraph,
+    filter_parts: list[str],
+    fps: float,
+    width: int,
+    height: int,
+    project_dir: Path | None,
+    alpha: bool,
+    prefix: str,
+) -> tuple[str, str]:
+    """Join a track's segments pairwise (concat or xfade)."""
+    video = audio = ""
+    total = 0.0
+    for n, seg in enumerate(segs):
+        v, a = _add_segment(seg, graph, filter_parts, fps, width, height,
+                            project_dir, alpha, f"{prefix}{n}")
+        length = seg.head + seg.dur + seg.tail
+        if n == 0:
+            video, audio, total = v, a, length
+            continue
+        vout, aout = f"[{prefix}j{n}v]", f"[{prefix}j{n}a]"
+        if seg.xfade:
+            filter_parts.append(
+                f"{video}{v}xfade=transition=fade:duration={seg.xfade}"
+                f":offset={total - seg.xfade},fps={fps},settb=AVTB{vout}"
+            )
+            filter_parts.append(f"{audio}{a}acrossfade=d={seg.xfade}{aout}")
+        else:
+            filter_parts.append(
+                f"{video}{v}concat=n=2:v=1:a=0,fps={fps},settb=AVTB{vout}"
+            )
+            filter_parts.append(f"{audio}{a}concat=n=2:v=0:a=1{aout}")
+        video, audio = vout, aout
+        total += length - seg.xfade
+    return video, audio
 
 
 def flatten_timeline(
@@ -259,66 +224,50 @@ def flatten_timeline(
     project_dir: Path | None = None,
 ) -> FilterGraph:
     """
-    Build a filter_complex that renders the timeline to one stream pair.
+    Build a filter_complex for the whole timeline.
 
-    Multi-track: each video track is flattened independently, then tracks
-    are overlaid bottom → top.  Audio from all tracks is mixed with amix.
+    The graph always covers the full timeline; the renderer cuts the
+    requested frame range. Video tracks are overlaid bottom to top.
     """
     graph = FilterGraph()
     filter_parts: list[str] = []
-    input_idx = 0
-
-    track_videos: list[str] = []
-    track_audios: list[str] = []
 
     video_tracks = [
-        t for t in tl.tracks
-        if t.kind == otio.schema.TrackKind.Video
-    ]
-    # Also treat tracks with no kind / unknown as video if they contain clips
-    if not video_tracks:
-        video_tracks = list(tl.tracks)
-
-    for t_i, track in enumerate(video_tracks):
-        prefix = f"t{t_i}_"
-        vlab, alab, input_idx = _flatten_track(
-            track, graph, filter_parts, fps, width, height,
-            project_dir, input_idx, prefix,
-        )
-        if vlab:
-            track_videos.append(vlab)
-        if alab:
-            track_audios.append(alab)
-
-    if not track_videos:
+        t for t in tl.tracks if t.kind == otio.schema.TrackKind.Video
+    ] or list(tl.tracks)
+    tracks = [s for s in (_segments(t) for t in video_tracks) if s]
+    if not tracks:
         raise ValueError("Timeline has no renderable content")
 
-    # Composite video tracks (bottom → top)
-    if len(track_videos) == 1:
-        filter_parts.append(f"{track_videos[0]}null[vout]")
-    else:
-        current = track_videos[0]
-        for i, upper in enumerate(track_videos[1:], 1):
-            out = "vout" if i == len(track_videos) - 1 else f"comp{i}"
-            filter_parts.append(
-                f"{current}{upper}overlay=0:0[{out}]"
-            )
-            current = f"[{out}]"
+    # Pad shorter tracks so overlay neither freezes nor truncates.
+    longest = max(sum(s.dur for s in segs) for segs in tracks)
+    for segs in tracks:
+        short = longest - sum(s.dur for s in segs)
+        if short > 1e-6:
+            gap = otio.schema.Gap(
+                duration=otio.opentime.RationalTime(short * fps, fps))
+            segs.append(_Segment(gap, short))
 
-    # Mix audio tracks
-    if not track_audios:
-        # Generate silence matching a nominal duration
-        graph.inputs.append(InputSpec(
-            "lavfi", "anullsrc=r=48000:cl=stereo:d=1"
-        ))
-        filter_parts.append(f"[{input_idx}:a]anull[aout]")
-    elif len(track_audios) == 1:
-        filter_parts.append(f"{track_audios[0]}anull[aout]")
+    videos: list[str] = []
+    audios: list[str] = []
+    for i, segs in enumerate(tracks):
+        v, a = _flatten_track(segs, graph, filter_parts, fps, width, height,
+                              project_dir, i > 0, f"t{i}_")
+        videos.append(v)
+        audios.append(a)
+
+    current = videos[0]
+    for i, upper in enumerate(videos[1:], 1):
+        filter_parts.append(f"{current}{upper}overlay=0:0:format=auto[comp{i}]")
+        current = f"[comp{i}]"
+    filter_parts.append(f"{current}format=yuv420p[vout]")
+
+    if len(audios) == 1:
+        filter_parts.append(f"{audios[0]}anull[aout]")
     else:
-        n = len(track_audios)
         filter_parts.append(
-            "".join(track_audios)
-            + f"amix=inputs={n}:duration=longest:dropout_transition=0[aout]"
+            "".join(audios)
+            + f"amix=inputs={len(audios)}:duration=longest:normalize=0[aout]"
         )
 
     graph.filter_complex = ";".join(filter_parts)

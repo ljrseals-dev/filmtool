@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.3.0 (unreleased)
+
+- Multi-track compositing; upper tracks are transparent in gaps.
+- Dissolves use correct xfade offsets and audio crossfades, preserving duration.
+- Fixed: every render chunk after the first repeated the start of the timeline.
+- Project model and `filmtool project init|open|status`.
+- CI on Python 3.10-3.12.

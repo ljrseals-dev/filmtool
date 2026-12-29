@@ -10,7 +10,7 @@ renderer is pluggable; every stage reports honest capability status.
 - **OTIO canonical timeline** — clips, gaps, metadata, script-driven timing.
 - **Multi-track rendering** — all video tracks flattened and composited (overlay);
   audio mixed with `amix`.
-- **Basic dissolve transitions** — `SMPTE_Dissolve` → FFmpeg `xfade` (simplified).
+- **Basic dissolve transitions** — `SMPTE_Dissolve` → `xfade` + `acrossfade`.
 - **Resumable, content-addressed rendering** — parts keyed on
   `timeline_hash + fps + resolution + frame range + backend fingerprint`.
 - **GPU-aware FFmpeg backend** with honest capability reporting (NVENC when
@@ -35,12 +35,19 @@ pip install -e '.[dev]'       # pytest
 
 ```bash
 filmtool capabilities
-filmtool project-init ./myfilm --name "My Film" --fps 24
-filmtool project-status ./myfilm
+filmtool project init ./myfilm --name "My Film" --fps 24
+filmtool project status ./myfilm
 filmtool render --project ./myfilm --out out.mp4
 filmtool render --out demo.mp4            # 4s black/silence demo
 filmtool captions in.wav --out cap.srt
 ```
+
+## Releases
+
+Versions follow `MAJOR.MINOR.PATCH`: bump MINOR per milestone and PATCH for
+fixes, in both `pyproject.toml` and `filmtool/__init__.py`. Recommended branch
+protection on `main`: require a pull request and passing CI.
+Tagged releases do not build wheels automatically yet.
 
 ## Architecture work order
 
@@ -49,7 +56,12 @@ milestone roadmap (M1–M9), acceptance criteria, and the autonomous-agent maste
 
 ## Known limitations
 
-- Advanced transition types beyond dissolve are still hard-cuts.
+- Advanced transitions TBD: only dissolves between two items; others are hard cuts.
+- Dedicated audio tracks are not rendered; only audio in video-track clips (M4).
+- `project proxies` covers registered media only, not every timeline reference.
+- Chunked renders rebuild the full graph per chunk (slow on long timelines),
+  and AAC joins between chunks may be audible.
+- Cache keys do not detect a source file replaced under the same name.
 - Per-frame keyframed effects / color grade not yet injected into the graph (M3).
 - `gpu_filters` is `False`; CUDA scale path not wired (M8).
 - `.prproj` interchange not implemented; use OTIO adapters (FCPXML/AAF/EDL) (M5).
