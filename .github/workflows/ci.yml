@@ -43,7 +43,36 @@ jobs:
           filmtool project open demo
           filmtool render --out demo.mp4 --width 320 --height 180 --no-gpu --chunk-frames 48
           ffprobe -v error -show_entries format=duration -of csv=p=0 demo.mp4
-          filmtool interchange export-edl demo/timeline.otio demo.edl
+          # CMX 3600 EDL requires at least one event; an empty project timeline
+          # is not a valid interchange fixture. Build a tiny deterministic OTIO
+          # timeline and exercise the actual CLI export path.
+          python - <<'PY'
+          import opentimelineio as otio
+
+          rate = 24
+          timeline = otio.schema.Timeline(name="ci-edl-smoke")
+          track = otio.schema.Track(name="V1", kind=otio.schema.TrackKind.Video)
+          for name in ("smoke-a", "smoke-b"):
+              clip = otio.schema.Clip(
+                  name=name,
+                  media_reference=otio.schema.ExternalReference(
+                      target_url=f"file:///tmp/{name}.mov",
+                      available_range=otio.opentime.TimeRange(
+                          otio.opentime.RationalTime(0, rate),
+                          otio.opentime.RationalTime(240, rate),
+                      ),
+                  ),
+                  source_range=otio.opentime.TimeRange(
+                      otio.opentime.RationalTime(0, rate),
+                      otio.opentime.RationalTime(48, rate),
+                  ),
+              )
+              track.append(clip)
+          timeline.tracks.append(track)
+          otio.adapters.write_to_file(timeline, "edl-smoke.otio")
+          PY
+          filmtool interchange export-edl edl-smoke.otio demo.edl
+          test -s demo.edl
 
   package:
     runs-on: ubuntu-latest
