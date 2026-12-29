@@ -70,6 +70,11 @@ class App:
         for button, key in zip(self.buttons, self.button_keys):
             button.configure(text=ui_text(key, language))
 
+    def close(self) -> None:
+        if hasattr(self, "workspace"):
+            self.workspace.stop_playback()
+        self.root.destroy()
+
     def say(self, line: str) -> None:
         self.log.configure(state="normal")
         self.log.insert("end", line + "\n")
