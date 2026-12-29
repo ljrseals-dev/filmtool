@@ -51,3 +51,14 @@ def test_invalid_ranges_and_unsafe_track_ids_are_rejected(tmp_path):
         save_subtitle_track(project, track)
     with pytest.raises(ValueError):
         parse_srt("1\n00:00:02,000 --> 00:00:01,000\nInvalid\n")
+
+
+
+def test_export_does_not_overwrite_without_explicit_approval(tmp_path):
+    track = parse_srt("1\n00:00:00,000 --> 00:00:01,000\nText\n")
+    destination = tmp_path / "captions.srt"
+    destination.write_text("existing", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        export_subtitle_file(track, destination)
+    export_subtitle_file(track, destination, overwrite=True)
+    assert "Text" in destination.read_text(encoding="utf-8")
