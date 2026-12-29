@@ -218,6 +218,11 @@ class PromptStore:
                     id TEXT PRIMARY KEY, rule TEXT NOT NULL, reason TEXT NOT NULL,
                     status TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
                     review_id TEXT, evidence_json TEXT NOT NULL DEFAULT '[]');
+                CREATE TABLE IF NOT EXISTS generation_history(
+                    id TEXT PRIMARY KEY, template_id TEXT NOT NULL, prompt_version TEXT NOT NULL,
+                    provider TEXT NOT NULL, model TEXT NOT NULL, language TEXT NOT NULL,
+                    prompt_sha256 TEXT NOT NULL, output_sha256 TEXT NOT NULL,
+                    output_valid INTEGER NOT NULL, created_at TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS audit_events(
                     id TEXT PRIMARY KEY, event_type TEXT NOT NULL, entity_id TEXT NOT NULL,
                     payload_json TEXT NOT NULL, created_at TEXT NOT NULL);
@@ -350,6 +355,23 @@ class PromptStore:
                         _json({"source_version_id": version_id, "review_id": review_id}), _now()))
         return ident
 
+    def record_generation(self, template_id: str, prompt_version: str, provider: str,
+                          model: str, language: str, prompt_sha256: str,
+                          output_sha256: str, output_valid: bool) -> str:
+        if template_id not in TEMPLATE_BY_ID or not all((prompt_version, provider, model, language)):
+            raise ValueError('generation provenance fields are required')
+        for digest in (prompt_sha256, output_sha256):
+            if not re.fullmatch(r'[0-9a-f]{64}', digest):
+                raise ValueError('generation hashes must be lowercase SHA-256 hex')
+        if type(output_valid) is not bool:
+            raise ValueError('output_valid must be boolean')
+        ident = str(uuid.uuid4())
+        with self._connect() as db:
+            db.execute('INSERT INTO generation_history VALUES(?,?,?,?,?,?,?,?,?,?)',
+                       (ident, template_id, prompt_version, provider, model, language,
+                        prompt_sha256, output_sha256, int(output_valid), _now()))
+        return ident
+
     def history(self, template_id: str) -> list[dict[str, Any]]:
         with self._connect() as db:
             rows = db.execute(
@@ -357,3 +379,29 @@ class PromptStore:
                 (template_id,),
             ).fetchall()
         return [dict(row) for row in rows]
+
+
+def validate_template_output(template_id: str, output_text: str) -> dict[str, Any]:
+    """Parse and validate the top-level output contract; never executes model text."""
+    if template_id not in TEMPLATE_BY_ID:
+        raise ValueError('unknown template_id')
+    if not isinstance(output_text, str) or not output_text.strip():
+        raise ValueError('model output is empty')
+    try:
+        data = json.loads(output_text)
+    except json.JSONDecodeError as exc:
+        raise ValueError('model output is not valid JSON') from exc
+    if not isinstance(data, dict):
+        raise ValueError('model output must be a JSON object')
+    schema = TEMPLATE_BY_ID[template_id].output_schema
+    if set(data) != set(schema['required']):
+        raise ValueError('model output fields do not match the required schema')
+    for key, rule in schema['properties'].items():
+        value, expected = data[key], rule['type']
+        if expected == 'string' and not isinstance(value, str):
+            raise ValueError(f'{key} must be a string')
+        if expected == 'array' and not isinstance(value, list):
+            raise ValueError(f'{key} must be an array')
+        if expected == 'object' and not isinstance(value, dict):
+            raise ValueError(f'{key} must be an object')
+    return data
