@@ -2,7 +2,7 @@ import pytest
 
 from filmtool.project import Project
 from filmtool.subtitles import (
-    export_srt, export_vtt, import_subtitle_file, load_subtitle_track,
+    export_srt, export_vtt, export_subtitle_file, import_subtitle_file, load_subtitle_track,
     parse_srt, parse_vtt, retime_subtitles, save_subtitle_track,
 )
 
