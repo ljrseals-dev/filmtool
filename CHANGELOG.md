@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 (unreleased)
+
+- M8: CUDA scaling when a test run succeeds; fingerprint includes the filter path.
+- Fixed: NVENC was reported (and renders failed) on machines without a GPU.
+
 ## 0.7.0 (unreleased)
 
 - M7: scene detection, tracking hook, caption re-timing.

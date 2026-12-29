@@ -123,6 +123,7 @@ def _add_segment(
     project_dir: Path | None,
     alpha: bool,
     tag: str,
+    gpu_scale: bool = False,
 ) -> tuple[str, str]:
     """Add one clip or gap; return its (video, audio) labels."""
     length = seg.head + seg.dur + seg.tail
@@ -154,10 +155,16 @@ def _add_segment(
         moved = (fx["opacity"], fx["x"], fx["y"], fx["scale"], fx["rotate"]) != (
             1.0, 0.0, 0.0, 1.0, 0.0)
         out_label = f"{tag}pre" if moved else vlab
+        fit = "force_original_aspect_ratio=decrease"
+        if gpu_scale and not alpha:  # transparent upper tracks stay on the CPU
+            scale = (f"hwupload,scale_cuda=w={width}:h={height}:{fit}"
+                     f":force_divisible_by=2,hwdownload,format=yuv420p")
+        else:
+            scale = f"scale={width}:{height}:{fit}"
         filter_parts.append(
             f"[{idx}:v]trim=start={start}:duration={length - lead},"
             f"setpts=PTS-STARTPTS,{grade}format={pix},"
-            f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+            f"{scale},"
             f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2{pad_color},"
             f"setsar=1,fps={fps},"
             f"tpad=start_mode=clone:start_duration={lead}"
@@ -219,13 +226,14 @@ def _flatten_track(
     project_dir: Path | None,
     alpha: bool,
     prefix: str,
+    gpu_scale: bool = False,
 ) -> tuple[str, str]:
     """Join a track's segments pairwise (concat or xfade)."""
     video = audio = ""
     total = 0.0
     for n, seg in enumerate(segs):
         v, a = _add_segment(seg, graph, filter_parts, fps, width, height,
-                            project_dir, alpha, f"{prefix}{n}")
+                            project_dir, alpha, f"{prefix}{n}", gpu_scale)
         length = seg.head + seg.dur + seg.tail
         if n == 0:
             video, audio, total = v, a, length
@@ -303,6 +311,7 @@ def flatten_timeline(
     start_frame: int = 0,
     end_frame: int | None = None,
     project_dir: Path | None = None,
+    gpu_scale: bool = False,
 ) -> FilterGraph:
     """
     Build a filter_complex for the whole timeline.
@@ -346,7 +355,7 @@ def flatten_timeline(
 
     for i, (track, segs) in enumerate(video):
         v, a = _flatten_track(segs, graph, filter_parts, fps, width, height,
-                              project_dir, i > 0, f"t{i}_")
+                              project_dir, i > 0, f"t{i}_", gpu_scale)
         videos.append(v)
         audios.append(with_track_chain(a, track, f"vchain{i}"))
     for i, (track, segs) in enumerate(sound):

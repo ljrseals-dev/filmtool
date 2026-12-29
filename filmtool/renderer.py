@@ -25,8 +25,38 @@ class RenderCapabilities:
         """Identity of the render backend. Include in cache keys."""
         return (
             f"{self.backend}|{self.ffmpeg_version}|"
-            f"{self.vcodec}|gpu={int(self.gpu_encode)}|graph=4"
+            f"{self.vcodec}|gpu={int(self.gpu_encode)}|"
+            f"filters={'cuda' if self.gpu_filters else 'cpu'}|graph=5"
         )
+
+
+CUDA_DEVICE_ARGS = ["-init_hw_device", "cuda=cu", "-filter_hw_device", "cu"]
+
+
+def _runs(ffmpeg_bin: str, *args: str) -> bool:
+    """Encode one test frame. Listed in the build does not mean usable."""
+    cmd = [
+        ffmpeg_bin, "-hide_banner", "-v", "error", *args,
+        "-frames:v", "1", "-f", "null", "-",
+    ]
+    try:
+        return subprocess.run(cmd, capture_output=True, timeout=30).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def _nvenc_works(ffmpeg_bin: str) -> bool:
+    return _runs(ffmpeg_bin, "-f", "lavfi", "-i", "color=s=256x256",
+                 "-c:v", "h264_nvenc")
+
+
+def _cuda_scale_works(ffmpeg_bin: str) -> bool:
+    return _runs(
+        ffmpeg_bin, *CUDA_DEVICE_ARGS, "-f", "lavfi", "-i", "color=s=256x256",
+        "-vf", "format=yuv420p,hwupload,scale_cuda=w=128:h=128"
+        ":force_original_aspect_ratio=decrease:force_divisible_by=2,"
+        "hwdownload,format=yuv420p",
+    )
 
 
 class Renderer(ABC):
@@ -70,24 +100,22 @@ class FFmpegRenderer(Renderer):
             capture_output=True, text=True,
         ).stdout.splitlines()[0]
 
-        encoders = subprocess.run(
-            [self.ffmpeg_bin, "-hide_banner", "-encoders"],
-            capture_output=True, text=True,
-        ).stdout
+        gpu_encode = self.prefer_gpu and _nvenc_works(self.ffmpeg_bin)
+        gpu_filters = self.prefer_gpu and _cuda_scale_works(self.ffmpeg_bin)
 
-        gpu_encode = (
-            "h264_nvenc" in encoders or "hevc_nvenc" in encoders
-        ) and self.prefer_gpu
-
-        # We do NOT implement scale_cuda in this release; report False honestly.
+        notes = []
+        if gpu_encode:
+            notes.append("NVENC encode")
+        if gpu_filters:
+            notes.append("CUDA scaling")
         self._caps = RenderCapabilities(
             backend="ffmpeg",
             ffmpeg_version=version,
             gpu_encode=gpu_encode,
-            gpu_decode=gpu_encode,
-            gpu_filters=False,
+            gpu_decode=False,  # decoding is always done on the CPU
+            gpu_filters=gpu_filters,
             vcodec="h264_nvenc" if gpu_encode else "libx264",
-            notes="NVENC detected" if gpu_encode else "CPU-only",
+            notes=", ".join(notes) or "CPU-only",
         )
         return self._caps
 
@@ -112,6 +140,7 @@ class FFmpegRenderer(Renderer):
                 start_frame=frame_start,
                 end_frame=frame_end,
                 project_dir=project_dir,
+                gpu_scale=caps.gpu_filters,
             )
         except Exception as e:
             return StageResult.failed("render", error=f"flatten failed: {e}")
@@ -124,6 +153,7 @@ class FFmpegRenderer(Renderer):
 
         cmd = [
             self.ffmpeg_bin, "-y",
+            *(CUDA_DEVICE_ARGS if caps.gpu_filters else []),
             *graph.input_args(),
             "-filter_complex", graph.filter_complex,
             "-map", graph.video_label,

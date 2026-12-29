@@ -3,7 +3,7 @@
 Agnostic, local-first filmmaking toolkit. OTIO is the canonical timeline; the
 renderer is pluggable; every stage reports honest capability status.
 
-**Version:** 0.7.0 (Alpha)
+**Version:** 0.8.0 (Alpha)
 
 ## What's implemented
 
@@ -13,8 +13,8 @@ renderer is pluggable; every stage reports honest capability status.
 - **Basic dissolve transitions** — `SMPTE_Dissolve` → `xfade` + `acrossfade`.
 - **Resumable, content-addressed rendering** — parts keyed on
   `timeline_hash + fps + resolution + frame range + backend fingerprint`.
-- **GPU-aware FFmpeg backend** with honest capability reporting (NVENC when
-  present; `gpu_filters` reported `False` until `scale_cuda` is wired).
+- **GPU-aware FFmpeg backend** — NVENC and `scale_cuda` are used only after a
+  one-frame test run succeeds on this machine.
 - **Cubic-bezier keyframe evaluation** (Newton–Raphson + bisection).
 - **Non-destructive audio filter chain** with correct filtergraph escaping.
 - **Local ASR captions** via `faster-whisper` (optional). SRT/VTT export.
@@ -78,7 +78,10 @@ milestone roadmap (M1–M9), acceptance criteria, and the autonomous-agent maste
   and AAC joins between chunks may be audible.
 - Cache keys do not detect a source file replaced under the same name.
 - Keyframed effects hold one value per clip; no per-frame animation yet.
-- `gpu_filters` is `False`; CUDA scale path not wired (M8).
+- CUDA covers scaling of the bottom video track only; decoding, compositing
+  and effects run on the CPU, so speed may not improve.
+- Future backends, not implemented or probed: Vulkan (`scale_vulkan`) and
+  Apple VideoToolbox (`h264_videotoolbox`).
 - `.prproj` interchange not implemented; use OTIO adapters (FCPXML/AAF/EDL).
 - FCPXML drops transitions; EDL allows one video track; effects and audio
   chains are not exported.
