@@ -2,25 +2,70 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
-    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install package
-        run: pip install -e ".[dev]"
-      - name: Run tests
-        run: pytest -v --tb=short
+        run: pip install -e ".[dev]" pytest-cov
+      - name: Compile every file
+        run: python -m compileall -q filmtool tests
+      - name: Run all tests with coverage
+        run: pytest -v -rs --tb=short --cov=filmtool --cov-report=term-missing
+      - name: CLI smoke test
+        run: |
+          dir="$(mktemp -d)"
+          cd "$dir"
+          filmtool capabilities
+          filmtool project init demo --fps 24 --width 320 --height 180
+          filmtool project status demo
+          filmtool project open demo
+          filmtool render --out demo.mp4 --width 320 --height 180 --no-gpu --chunk-frames 48
+          ffprobe -v error -show_entries format=duration -of csv=p=0 demo.mp4
+          filmtool interchange export-edl demo/timeline.otio demo.edl
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build wheel and install it cleanly
+        run: |
+          pip install build
+          python -m build --wheel
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install dist/*.whl
+          cd /tmp && /tmp/clean/bin/python -c "import filmtool; print(filmtool.__version__)"
+
+  whisper-extra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Optional ASR dependency installs and imports (no model download)
+        run: |
+          pip install -e ".[whisper]"
+          python -c "import faster_whisper, filmtool.captions"
