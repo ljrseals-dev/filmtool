@@ -51,7 +51,7 @@ def _digest(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
-def _recover_project_save(root: Path) -> dict[str, Any] | None:
+def _recover_project_save(root: Path) -> tuple[dict[str, Any] | None, bool]:
     """Restore the last committed snapshot if the two-file replace was interrupted."""
     metadata_dir = root / ".filmtool"
     snapshots_root = metadata_dir / "snapshots"
@@ -59,7 +59,7 @@ def _recover_project_save(root: Path) -> dict[str, Any] | None:
         raise RuntimeError("project recovery directories must not be symlinks")
     state_path = metadata_dir / "save_state.json"
     if not state_path.exists():
-        return None
+        return None, False
     try:
         state = json.loads(state_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -90,7 +90,7 @@ def _recover_project_save(root: Path) -> dict[str, Any] | None:
             return False
 
     if matches(project_path, expected_project) and matches(timeline_path, expected_timeline):
-        return state
+        return state, False
 
     try:
         project_bytes = (snapshot_dir / "project.json").read_bytes()
@@ -111,7 +111,7 @@ def _recover_project_save(root: Path) -> dict[str, Any] | None:
     _atomic_write(project_path, project_bytes)
     if timeline_bytes is not None:
         _atomic_write(timeline_path, timeline_bytes)
-    return state
+    return state, True
 
 
 @dataclass
@@ -145,6 +145,7 @@ class Project:
     width: int = 1920
     height: int = 1080
     metadata: dict[str, Any] = field(default_factory=dict)
+    recovery_performed: bool = False
 
     # ------------------------------------------------------------------
     # Construction / persistence
@@ -184,7 +185,7 @@ class Project:
         root = Path(root).resolve()
         meta_path = root / "project.json"
         otio_path = root / "timeline.otio"
-        save_state = _recover_project_save(root)
+        save_state, recovered = _recover_project_save(root)
         if not meta_path.exists():
             raise FileNotFoundError(f"No project.json in {root}")
         data = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -205,6 +206,7 @@ class Project:
             width=data.get("width", 1920),
             height=data.get("height", 1080),
             metadata=data.get("metadata", {}),
+            recovery_performed=recovered,
         )
 
     def save(self) -> None:
@@ -256,6 +258,7 @@ class Project:
         _atomic_write(self.root / "project.json", project_bytes)
         if timeline_bytes is not None:
             _atomic_write(self.root / "timeline.otio", timeline_bytes)
+        self.recovery_performed = False
 
     # ------------------------------------------------------------------
     # Media registry
@@ -410,5 +413,6 @@ class Project:
             "tracks": tracks,
             "clips": clips,
             "media_assets": len(self.media),
+            "recovered_from_interrupted_save": self.recovery_performed,
             "timeline_hash": timeline_hash(self.timeline) if self.timeline else None,
         }
