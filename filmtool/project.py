@@ -313,7 +313,9 @@ class Project:
                 ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".webp"
             }
             duration_value = info.get("format", {}).get("duration")
-            seconds = float(duration_value) if duration_value not in (None, "N/A") else (5.0 if is_image else 0.0)
+            seconds = 5.0 if is_image else (
+                float(duration_value) if duration_value not in (None, "N/A") else 0.0
+            )
             kinds = {s["codec_type"] for s in info["streams"]}
         except (OSError, subprocess.SubprocessError, ValueError, KeyError) as e:
             return StageResult.failed("add-clip", error=f"cannot read media: {e}")
