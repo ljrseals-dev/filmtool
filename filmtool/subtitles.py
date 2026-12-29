@@ -64,7 +64,8 @@ def validate_subtitle_track(track: SubtitleTrack) -> list[str]:
     for cue in track.cues:
         if type(cue.start_ms) is not int or type(cue.end_ms) is not int:
             errors.append(f"cue {cue.id} times must be integer milliseconds")
-        elif cue.start_ms < 0 or cue.end_ms <= cue.start_ms:
+            continue
+        if cue.start_ms < 0 or cue.end_ms <= cue.start_ms:
             errors.append(f"cue {cue.id} has an invalid time range")
         if cue.start_ms < previous_start:
             errors.append("subtitle cues must be sorted by start time")
@@ -83,7 +84,7 @@ def _parse_subtitle_text(text: str, language: str, source_format: str) -> Subtit
         lines = [line for line in lines if line.strip()]
         if not lines:
             continue
-        if source_format == "vtt" and lines[0].strip().upper() == "WEBVTT":
+        if source_format == "vtt" and lines[0].strip().upper().startswith("WEBVTT"):
             continue
         if lines[0].startswith(("NOTE", "STYLE", "REGION")):
             continue
@@ -145,7 +146,7 @@ def export_vtt(track: SubtitleTrack) -> str:
 def retime_subtitles(track: SubtitleTrack, offset_ms: int = 0, fps: float | None = None) -> SubtitleTrack:
     if type(offset_ms) is not int:
         raise ValueError("offset_ms must be an integer")
-    if fps is not None and fps <= 0:
+    if fps is not None and (not isinstance(fps, (int, float)) or fps <= 0):
         raise ValueError("fps must be positive")
     updated = SubtitleTrack(
         id=track.id, language=track.language, source_format=track.source_format,
@@ -189,7 +190,11 @@ def save_subtitle_track(project: Project, track: SubtitleTrack) -> Path:
         raise ValueError("invalid subtitle track: " + "; ".join(errors))
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", track.id):
         raise ValueError("subtitle track ID contains unsafe path characters")
-    path = project.root / ".filmtool" / "subtitles" / f"{track.id}.json"
+    metadata_dir = project.root / ".filmtool"
+    subtitle_dir = metadata_dir / "subtitles"
+    if metadata_dir.is_symlink() or subtitle_dir.is_symlink():
+        raise ValueError("subtitle storage directories must not be symlinks")
+    path = subtitle_dir / f"{track.id}.json"
     payload = {"schema_version": 1, "track": asdict(track)}
     _atomic_write(path, json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8"))
     return path
@@ -198,7 +203,11 @@ def save_subtitle_track(project: Project, track: SubtitleTrack) -> Path:
 def load_subtitle_track(project: Project, track_id: str) -> SubtitleTrack:
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", track_id):
         raise ValueError("subtitle track ID contains unsafe path characters")
-    path = project.root / ".filmtool" / "subtitles" / f"{track_id}.json"
+    metadata_dir = project.root / ".filmtool"
+    subtitle_dir = metadata_dir / "subtitles"
+    path = subtitle_dir / f"{track_id}.json"
+    if metadata_dir.is_symlink() or subtitle_dir.is_symlink() or path.is_symlink():
+        raise ValueError("subtitle storage paths must not be symlinks")
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or payload.get("schema_version") != 1:
         raise ValueError("unsupported subtitle track schema")
@@ -229,11 +238,13 @@ def import_subtitle_file(project: Project, path: str | Path, language: str = "un
     return track
 
 
-def export_subtitle_file(track: SubtitleTrack, path: str | Path) -> Path:
+def export_subtitle_file(track: SubtitleTrack, path: str | Path, *, overwrite: bool = False) -> Path:
     destination = Path(path)
     suffix = destination.suffix.lower()
     content = export_srt(track) if suffix == ".srt" else export_vtt(track) if suffix == ".vtt" else None
     if content is None:
         raise ValueError("subtitle export supports .srt and .vtt files")
+    if destination.exists() and overwrite is not True:
+        raise FileExistsError(f"subtitle export already exists: {destination}")
     _atomic_write(destination, content.encode("utf-8"))
     return destination
