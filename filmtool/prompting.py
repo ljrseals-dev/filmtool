@@ -328,6 +328,11 @@ class PromptStore:
                 raise ValueError("only an active rule can be retired")
             if decision == "activate" and row["status"] not in ("pending", "active"):
                 raise ValueError("retired rules require a new rule record")
+            missing = [item for item in evidence if not db.execute(
+                "SELECT 1 FROM eval_runs WHERE id=?", (item,)
+            ).fetchone()]
+            if missing:
+                raise ValueError("patch review evidence must reference recorded evaluation runs")
             db.execute("UPDATE patch_rules SET status=?,updated_at=?,review_id=?,evidence_json=? WHERE id=?",
                        ("active" if decision == "activate" else "retired",
                         _now(), review_id, _json(evidence), rule_id))
