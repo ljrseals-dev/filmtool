@@ -84,8 +84,9 @@ mutates the project. Applying requires an explicit confirmation and an
 `approved=True` call. Clip reorder and source-range trim are currently
 executable; scene grouping, subtitle corrections, transitions, audio/color
 adjustments and shot recommendations are advisory-only until their project
-operations exist. Undo restores an in-memory timeline snapshot and saves the
-restored project.
+operations exist. Undo snapshots are stored under `.filmtool/undo/` with a durable
+`.filmtool/edit_history.json` event record. The latest still-applied snapshot
+can be recovered after restarting the desktop application.
 
 ## Verification status
 
