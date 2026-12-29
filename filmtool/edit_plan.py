@@ -9,7 +9,11 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass
+from datetime import datetime, timezone
+import json
+from pathlib import Path
 from typing import Any, Mapping
+import uuid
 
 
 SUPPORTED_KINDS = {
@@ -24,6 +28,43 @@ class UndoToken:
     timeline_snapshot: Any
     project_root: str
     applied_operations: int
+    snapshot_path: str
+    history_path: str
+    event_id: str
+
+
+def _read_history(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, list):
+        raise ValueError("edit history file is malformed")
+    return data
+
+
+def _write_history(path: Path, entries: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(entries, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporary.replace(path)
+
+
+def load_latest_undo_token(project: Any) -> UndoToken | None:
+    """Recover the latest still-applied edit snapshot after an application restart."""
+    history_path = Path(project.root) / ".filmtool" / "edit_history.json"
+    entries = _read_history(history_path)
+    event = next((item for item in reversed(entries) if item.get("status") == "applied"), None)
+    if event is None:
+        return None
+    import opentimelineio as otio
+    snapshot_path = Path(project.root) / event["undo_snapshot"]
+    if not snapshot_path.is_file():
+        raise FileNotFoundError("recorded undo snapshot is missing")
+    snapshot = otio.adapters.read_from_file(str(snapshot_path))
+    return UndoToken(
+        snapshot, str(project.root), int(event["applied_operations"]),
+        str(snapshot_path), str(history_path), event["id"],
+    )
 
 
 def validate_edit_plan(payload: Mapping[str, Any], project: Any | None = None) -> dict[str, Any]:
@@ -130,7 +171,26 @@ def apply_edit_plan(payload: Mapping[str, Any], project: Any, *, approved: bool 
     if unsupported:
         raise NotImplementedError("advisory-only operation kinds: " + ", ".join(sorted(set(unsupported))))
     _validate_targets(plan["operations"], project)
+    import opentimelineio as otio
     snapshot = deepcopy(project.timeline)
+    event_id = str(uuid.uuid4())
+    metadata_dir = Path(project.root) / ".filmtool"
+    snapshot_path = metadata_dir / "undo" / f"{event_id}.otio"
+    history_path = metadata_dir / "edit_history.json"
+    snapshot_path.parent.mkdir(parents=True, exist_ok=True)
+    otio.adapters.write_to_file(snapshot, str(snapshot_path))
+    entries = _read_history(history_path)
+    event = {
+        "id": event_id,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "summary": plan["summary"],
+        "operations": plan["operations"],
+        "status": "applied",
+        "applied_operations": len(plan["operations"]),
+        "undo_snapshot": str(snapshot_path.relative_to(project.root)),
+    }
+    entries.append(event)
+    _write_history(history_path, entries)
     try:
         tracks = _tracks(project)
         clips = {clip.name: clip for track in project.timeline.tracks for clip in track}
@@ -158,10 +218,17 @@ def apply_edit_plan(payload: Mapping[str, Any], project: Any, *, approved: bool 
                     RationalTime(op["duration_frames"], rate),
                 )
         project.save()
-    except Exception:
+    except Exception as exc:
         project.timeline = snapshot
+        event["status"] = "failed"
+        event["failure"] = str(exc)
+        event["failed_at"] = datetime.now(timezone.utc).isoformat()
+        _write_history(history_path, entries)
         raise
-    return UndoToken(snapshot, str(project.root), len(plan["operations"]))
+    return UndoToken(
+        snapshot, str(project.root), len(plan["operations"]),
+        str(snapshot_path), str(history_path), event_id,
+    )
 
 
 def undo_edit_plan(token: UndoToken, project: Any) -> None:
@@ -169,3 +236,11 @@ def undo_edit_plan(token: UndoToken, project: Any) -> None:
         raise ValueError("undo token does not belong to this project")
     project.timeline = deepcopy(token.timeline_snapshot)
     project.save()
+    history_path = Path(token.history_path)
+    entries = _read_history(history_path)
+    event = next((item for item in entries if item.get("id") == token.event_id), None)
+    if event is None or event.get("status") != "applied":
+        raise ValueError("edit history entry is missing or no longer applied")
+    event["status"] = "undone"
+    event["undone_at"] = datetime.now(timezone.utc).isoformat()
+    _write_history(history_path, entries)
