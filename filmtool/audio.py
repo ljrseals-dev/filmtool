@@ -30,6 +30,21 @@ class AudioChain:
         self._nodes.append(node)
         return self
 
+    def volume(self, level: float = 1.0) -> "AudioChain":
+        if level < 0:
+            raise ValueError("volume level must be non-negative")
+        return self.add(FilterNode("volume", {"volume": str(level)}))
+
+    def fade_in(self, duration: float) -> "AudioChain":
+        if duration <= 0:
+            raise ValueError("fade duration must be positive")
+        return self.add(FilterNode("afade", {"t": "in", "st": "0", "d": str(duration)}))
+
+    def fade_out(self, start: float, duration: float) -> "AudioChain":
+        if start < 0 or duration <= 0:
+            raise ValueError("fade start must be non-negative and duration positive")
+        return self.add(FilterNode("afade", {"t": "out", "st": str(start), "d": str(duration)}))
+
     def loudnorm(self, i: str = "-16", tp: str = "-1.5",
                  lra: str = "11") -> "AudioChain":
         return self.add(FilterNode("loudnorm", {"I": i, "TP": tp, "LRA": lra}))
