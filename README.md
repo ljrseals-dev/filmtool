@@ -3,7 +3,7 @@
 Agnostic, local-first filmmaking toolkit. OTIO is the canonical timeline; the
 renderer is pluggable; every stage reports honest capability status.
 
-**Version:** 0.4.0 (Alpha)
+**Version:** 0.5.0 (Alpha)
 
 ## What's implemented
 
@@ -22,6 +22,9 @@ renderer is pluggable; every stage reports honest capability status.
 - **Project model** — `Project` with media registry, save/load, proxy batching.
 - **Clip effects** — opacity, x/y, scale, rotate and brightness/contrast/
   saturation via `set_effects(clip, ...)`, sampled at the clip midpoint.
+- **Mixing and mastering** — dedicated audio tracks, clip/track/master chains
+  via `set_chain`; loudnorm (-16 LUFS target) on the mix unless the master
+  chain is set otherwise.
 - **Structured StageResult** on every stage.
 - **CI** — GitHub Actions runs pytest on Python 3.10–3.12 with FFmpeg.
 
@@ -59,7 +62,8 @@ milestone roadmap (M1–M9), acceptance criteria, and the autonomous-agent maste
 ## Known limitations
 
 - Advanced transitions TBD: only dissolves between two items; others are hard cuts.
-- Dedicated audio tracks are not rendered; only audio in video-track clips (M4).
+- Loudnorm is single-pass, so measured loudness may miss the target.
+- Audio chains accept only listed filters with plain values.
 - Chunked renders rebuild the full graph per chunk (slow on long timelines),
   and AAC joins between chunks may be audible.
 - Cache keys do not detect a source file replaced under the same name.

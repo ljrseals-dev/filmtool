@@ -11,8 +11,8 @@ Supports:
 Limitations (documented, not silent):
   - Other transition types, and transitions at a track start/end, are hard cuts.
   - Per-frame keyframed effects are not yet injected (see M3).
-  - Only audio embedded in video-track clips is mixed; dedicated audio
-    tracks are not rendered yet (see M4).
+  - Audio from video-track clips and dedicated audio tracks is mixed, then
+    the master chain runs last.
 """
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ from typing import Any
 import opentimelineio as otio
 
 from .effects import evaluate_effects
+from .mixing import chain_suffix, master_filters
 
 _probe_cache: dict[str, bool] = {}
 
@@ -196,12 +197,14 @@ def _add_segment(
             f"[{idx}:a]atrim=start={start}:duration={length - lead},"
             f"asetpts=PTS-STARTPTS,aresample=48000,"
             f"aformat=sample_fmts=fltp:channel_layouts=stereo,"
-            f"adelay={delay}:all=1,apad,atrim=duration={length}[{alab}]"
+            f"adelay={delay}:all=1,apad,atrim=duration={length}"
+            f"{chain_suffix(seg.item)}[{alab}]"
         )
     else:
         aidx = add_input("lavfi", f"anullsrc=r=48000:cl=stereo:d={length}")
         filter_parts.append(
-            f"[{aidx}:a]aformat=sample_fmts=fltp:channel_layouts=stereo[{alab}]"
+            f"[{aidx}:a]aformat=sample_fmts=fltp:channel_layouts=stereo"
+            f"{chain_suffix(seg.item)}[{alab}]"
         )
     return f"[{vlab}]", f"[{alab}]"
 
@@ -244,6 +247,55 @@ def _flatten_track(
     return video, audio
 
 
+def _flatten_audio_track(
+    segs: list[_Segment],
+    graph: FilterGraph,
+    filter_parts: list[str],
+    project_dir: Path | None,
+    prefix: str,
+) -> str:
+    """Join one dedicated audio track (concat or acrossfade)."""
+    audio = ""
+    for n, seg in enumerate(segs):
+        length = seg.head + seg.dur + seg.tail
+        label = f"[{prefix}{n}a]"
+        url = start = None
+        lead = 0.0
+        if isinstance(seg.item, otio.schema.Clip):
+            url = getattr(seg.item.media_reference, "target_url", None)
+            if url is None:
+                raise ValueError(f"clip {seg.item.name!r} has no external target_url")
+            if project_dir and not Path(url).is_absolute():
+                url = str(project_dir / url)
+            rng = seg.item.source_range
+            start = (rng.start_time.to_seconds() if rng else 0.0) - seg.head
+            lead, start = max(0.0, -start), max(0.0, start)
+        idx = len(graph.inputs)
+        if url is not None and _probe_audio(url):
+            graph.inputs.append(InputSpec("file", url))
+            filter_parts.append(
+                f"[{idx}:a]atrim=start={start}:duration={length - lead},"
+                f"asetpts=PTS-STARTPTS,aresample=48000,"
+                f"aformat=sample_fmts=fltp:channel_layouts=stereo,"
+                f"adelay={int(round(lead * 1000))}:all=1,apad,"
+                f"atrim=duration={length}{chain_suffix(seg.item)}{label}"
+            )
+        else:
+            graph.inputs.append(InputSpec(
+                "lavfi", f"anullsrc=r=48000:cl=stereo:d={length}"))
+            filter_parts.append(
+                f"[{idx}:a]aformat=sample_fmts=fltp:channel_layouts=stereo"
+                f"{chain_suffix(seg.item)}{label}")
+        if n == 0:
+            audio = label
+            continue
+        out = f"[{prefix}j{n}a]"
+        join = f"acrossfade=d={seg.xfade}" if seg.xfade else "concat=n=2:v=0:a=1"
+        filter_parts.append(f"{audio}{label}{join}{out}")
+        audio = out
+    return audio
+
+
 def flatten_timeline(
     tl: otio.schema.Timeline,
     fps: float,
@@ -263,15 +315,21 @@ def flatten_timeline(
     filter_parts: list[str] = []
 
     video_tracks = [
-        t for t in tl.tracks if t.kind == otio.schema.TrackKind.Video
-    ] or list(tl.tracks)
-    tracks = [s for s in (_segments(t) for t in video_tracks) if s]
-    if not tracks:
+        t for t in tl.tracks if t.kind != otio.schema.TrackKind.Audio
+    ]
+    video = [(t, s) for t in video_tracks if (s := _segments(t))]
+    sound = [
+        (t, s) for t in tl.tracks
+        if t.kind == otio.schema.TrackKind.Audio and (s := _segments(t))
+    ]
+    if not video and not sound:
         raise ValueError("Timeline has no renderable content")
 
     # Pad shorter tracks so overlay neither freezes nor truncates.
-    longest = max(sum(s.dur for s in segs) for segs in tracks)
-    for segs in tracks:
+    longest = max(sum(s.dur for s in segs) for _, segs in video + sound)
+    if not video:  # audio-only timeline: render over black
+        video = [(otio.schema.Track(), [])]
+    for _, segs in video + sound:
         short = longest - sum(s.dur for s in segs)
         if short > 1e-6:
             gap = otio.schema.Gap(
@@ -280,11 +338,21 @@ def flatten_timeline(
 
     videos: list[str] = []
     audios: list[str] = []
-    for i, segs in enumerate(tracks):
+    def with_track_chain(label: str, track, name: str) -> str:
+        suffix = chain_suffix(track)
+        if not suffix:
+            return label
+        filter_parts.append(f"{label}{suffix[1:]}[{name}]")
+        return f"[{name}]"
+
+    for i, (track, segs) in enumerate(video):
         v, a = _flatten_track(segs, graph, filter_parts, fps, width, height,
                               project_dir, i > 0, f"t{i}_")
         videos.append(v)
-        audios.append(a)
+        audios.append(with_track_chain(a, track, f"vchain{i}"))
+    for i, (track, segs) in enumerate(sound):
+        a = _flatten_audio_track(segs, graph, filter_parts, project_dir, f"s{i}_")
+        audios.append(with_track_chain(a, track, f"achain{i}"))
 
     current = videos[0]
     for i, upper in enumerate(videos[1:], 1):
@@ -292,13 +360,10 @@ def flatten_timeline(
         current = f"[comp{i}]"
     filter_parts.append(f"{current}format=yuv420p[vout]")
 
-    if len(audios) == 1:
-        filter_parts.append(f"{audios[0]}anull[aout]")
-    else:
-        filter_parts.append(
-            "".join(audios)
-            + f"amix=inputs={len(audios)}:duration=longest:normalize=0[aout]"
-        )
+    mix = ""
+    if len(audios) > 1:
+        mix = f"amix=inputs={len(audios)}:duration=longest:normalize=0,"
+    filter_parts.append("".join(audios) + mix + master_filters(tl) + "[aout]")
 
     graph.filter_complex = ";".join(filter_parts)
     return graph

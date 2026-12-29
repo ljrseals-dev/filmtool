@@ -25,7 +25,7 @@ class RenderCapabilities:
         """Identity of the render backend. Include in cache keys."""
         return (
             f"{self.backend}|{self.ffmpeg_version}|"
-            f"{self.vcodec}|gpu={int(self.gpu_encode)}|graph=3"
+            f"{self.vcodec}|gpu={int(self.gpu_encode)}|graph=4"
         )
 
 

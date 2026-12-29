@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 (unreleased)
+
+- M4: dedicated audio tracks, per-clip/track/master chains, loudnorm on the mix.
+- Behavior change: renders are loudness-normalized by default.
+
 ## 0.4.0 (unreleased)
 
 - M3: per-clip opacity, transform and color grade from keyframes.
