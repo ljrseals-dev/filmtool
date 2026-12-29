@@ -1,11 +1,18 @@
 """Integrated project workspaces for media, script, storyboard and subtitles."""
 from __future__ import annotations
 
+import math
+import shutil
+import subprocess
 import threading
 import tkinter as tk
+import uuid
+from copy import deepcopy
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from filmtool import FFmpegRenderer, RenderManager
+from filmtool.timeline import timeline_duration_seconds
 from filmtool.media import (
     find_missing_media, generate_thumbnail, ingest_media, list_media,
     relink_media, verify_media,
@@ -555,25 +562,216 @@ class SubtitlePanel(ttk.Frame):
             self.status.set(f"Export failed: {exc}")
 
 
+
+
+class PreviewPanel(ttk.Frame):
+    """In-app still-frame preview and optional FFplay playback from the playhead."""
+
+    def __init__(self, master, timeline_panel, on_log=None):
+        super().__init__(master, padding=6)
+        self.timeline_panel = timeline_panel
+        self.project = None
+        self.on_log = on_log or (lambda message: None)
+        self._busy = False
+        self._process = None
+        self._image = None
+        controls = ttk.Frame(self)
+        controls.pack(fill="x")
+        ttk.Button(controls, text="Preview frame", command=self.preview_frame).pack(side="left", padx=2)
+        ttk.Button(controls, text="Play from playhead", command=self.play_from_playhead).pack(side="left", padx=2)
+        ttk.Button(controls, text="Stop playback", command=self.stop_playback).pack(side="left", padx=2)
+        self.status = tk.StringVar(value="Select a timeline position and preview its rendered frame.")
+        ttk.Label(controls, textvariable=self.status).pack(side="left", padx=10)
+        self.image_label = ttk.Label(self, text="No preview frame rendered", anchor="center")
+        self.image_label.pack(fill="both", expand=True, pady=(4, 0))
+
+    def set_project(self, project):
+        self.project = project
+        self._image = None
+        self.image_label.configure(image="", text="No preview frame rendered")
+        self.status.set("Preview ready." if project else "Open a project to preview.")
+
+    def _frame_position(self):
+        if self.project is None or self.project.timeline is None:
+            raise ValueError("open a project first")
+        duration = timeline_duration_seconds(self.project.timeline)
+        total_frames = max(0, math.ceil(duration * self.project.fps))
+        if total_frames < 1:
+            raise ValueError("timeline has no renderable frames")
+        frame = round(self.timeline_panel.playhead_seconds * self.project.fps)
+        return min(max(0, frame), total_frames - 1)
+
+    def preview_frame(self):
+        if self._busy:
+            self.status.set("A preview task is already running.")
+            return
+        try:
+            frame = self._frame_position()
+            project = self.project
+            timeline = deepcopy(project.timeline)
+            folder = project.root / ".filmtool" / "preview"
+            folder.mkdir(parents=True, exist_ok=True)
+            token = uuid.uuid4().hex
+            video_path = folder / f"frame-{token}.mp4"
+            image_path = folder / f"frame-{token}.png"
+        except Exception as exc:
+            self.status.set(f"Preview unavailable: {exc}")
+            return
+        self._busy = True
+        self.status.set(f"Rendering frame {frame}…")
+
+        def work():
+            try:
+                renderer = FFmpegRenderer(prefer_gpu=False)
+                result = renderer.render_part(
+                    timeline, video_path, frame, frame + 1,
+                    project.fps, project.width, project.height,
+                    project_dir=project.root,
+                )
+                if not result.ok:
+                    raise RuntimeError(result.error or "frame render failed")
+                subprocess.run(
+                    ["ffmpeg", "-hide_banner", "-v", "error", "-y", "-i", str(video_path),
+                     "-frames:v", "1", str(image_path)],
+                    capture_output=True, text=True, check=True, timeout=30,
+                )
+                self.after(0, lambda: self._frame_ready(image_path, frame))
+            except Exception as exc:
+                message = str(exc)
+                self.after(0, lambda message=message: self._task_failed(f"Frame preview failed: {message}"))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _frame_ready(self, image_path: Path, frame: int):
+        try:
+            image = tk.PhotoImage(file=str(image_path))
+            factor = max(1, math.ceil(image.width() / 720))
+            if factor > 1:
+                image = image.subsample(factor, factor)
+            self._image = image
+            self.image_label.configure(image=image, text="")
+            self.status.set(f"Preview frame {frame} · {frame / self.project.fps:.3f}s")
+        except Exception as exc:
+            self.status.set(f"Could not display preview: {exc}")
+        finally:
+            self._busy = False
+
+    def play_from_playhead(self):
+        if self._busy:
+            self.status.set("A preview task is already running.")
+            return
+        if not shutil.which("ffplay"):
+            self.status.set("FFplay is not installed; still-frame preview remains available.")
+            return
+        try:
+            frame = self._frame_position()
+            project = self.project
+            timeline = deepcopy(project.timeline)
+            folder = project.root / ".filmtool" / "preview"
+            folder.mkdir(parents=True, exist_ok=True)
+            output = folder / f"playback-{uuid.uuid4().hex}.mp4"
+            start_seconds = frame / project.fps
+        except Exception as exc:
+            self.status.set(f"Playback unavailable: {exc}")
+            return
+        self._busy = True
+        self.status.set("Rendering playback preview…")
+
+        def work():
+            try:
+                manager = RenderManager(
+                    FFmpegRenderer(prefer_gpu=False),
+                    project.root / ".filmtool" / "preview-cache",
+                )
+                result = manager.render_resumable(
+                    timeline, output, project.fps, project.width, project.height,
+                    project_dir=project.root,
+                )
+                if not result.ok:
+                    raise RuntimeError(result.error or "preview render failed")
+                process = subprocess.Popen(
+                    ["ffplay", "-hide_banner", "-loglevel", "error", "-autoexit",
+                     "-ss", f"{start_seconds:.6f}", str(output)],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                self._process = process
+                self.after(0, lambda: self.status.set(
+                    "Playing in FFplay; use its window for playback controls."
+                ))
+                process.wait()
+                self._process = None
+                self.after(0, self._playback_finished)
+            except Exception as exc:
+                message = str(exc)
+                self.after(0, lambda message=message: self._task_failed(f"Playback failed: {message}"))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _playback_finished(self):
+        self._busy = False
+        self.status.set("Playback finished.")
+
+    def _task_failed(self, message: str):
+        self._busy = False
+        self.status.set(message)
+        self.on_log(message)
+
+    def stop_playback(self):
+        process = self._process
+        if process is None:
+            self.status.set("No external playback process is active.")
+            return
+        try:
+            process.terminate()
+        except OSError as exc:
+            self.status.set(f"Could not stop playback: {exc}")
+            return
+        self.status.set("Stopping playback…")
+
+
+class TimelineWorkspace(ttk.Frame):
+    def __init__(self, master, on_log=None):
+        super().__init__(master)
+        self.project = None
+        self.timeline_panel = TimelinePanel(self, on_change=self._timeline_changed)
+        self.preview_panel = PreviewPanel(self, self.timeline_panel, on_log=on_log)
+        self.preview_panel.pack(fill="x", padx=4, pady=(4, 0))
+        self.timeline_panel.pack(fill="both", expand=True, padx=4, pady=4)
+        self.on_log = on_log or (lambda message: None)
+
+    def _timeline_changed(self):
+        self.preview_panel.set_project(self.project)
+        self.on_log("Timeline saved.")
+
+    def set_project(self, project):
+        self.project = project
+        self.timeline_panel.set_project(project)
+        self.preview_panel.set_project(project)
+
+    def stop_playback(self):
+        self.preview_panel.stop_playback()
+
 class ProductionWorkspace(ttk.Notebook):
     """One integrated notebook bound to a single open Filmtool project."""
 
     def __init__(self, master, on_log=None):
         super().__init__(master)
         self.on_log = on_log or (lambda message: None)
-        self.timeline_panel = TimelinePanel(self, on_change=lambda: self.on_log("Timeline saved."))
+        self.timeline_workspace = TimelineWorkspace(self, on_log=self.on_log)
+        self.timeline_panel = self.timeline_workspace.timeline_panel
+        self.preview_panel = self.timeline_workspace.preview_panel
         self.media_panel = MediaPanel(self, on_log=self.on_log)
         self.script_panel = ScriptPanel(self, on_change=self.refresh_storyboard)
         self.storyboard_panel = StoryboardPanel(self, on_change=self.refresh_storyboard)
         self.subtitle_panel = SubtitlePanel(self, on_log=self.on_log)
-        self.add(self.timeline_panel, text="Timeline")
+        self.add(self.timeline_workspace, text="Timeline")
         self.add(self.media_panel, text="Media")
         self.add(self.script_panel, text="Screenplay")
         self.add(self.storyboard_panel, text="Storyboard / Shots")
         self.add(self.subtitle_panel, text="Subtitles")
 
     def set_project(self, project):
-        self.timeline_panel.set_project(project)
+        self.timeline_workspace.set_project(project)
         self.media_panel.set_project(project)
         self.script_panel.set_project(project)
         self.storyboard_panel.set_project(project)
@@ -585,3 +783,6 @@ class ProductionWorkspace(ttk.Notebook):
 
     def import_media(self, paths):
         self.media_panel.import_paths(paths)
+
+    def stop_playback(self):
+        self.timeline_workspace.stop_playback()
