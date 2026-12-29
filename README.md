@@ -3,7 +3,7 @@
 Agnostic, local-first filmmaking toolkit. OTIO is the canonical timeline; the
 renderer is pluggable; every stage reports honest capability status.
 
-**Version:** 0.5.0 (Alpha)
+**Version:** 0.6.0 (Alpha)
 
 ## What's implemented
 
@@ -25,6 +25,10 @@ renderer is pluggable; every stage reports honest capability status.
 - **Mixing and mastering** — dedicated audio tracks, clip/track/master chains
   via `set_chain`; loudnorm (-16 LUFS target) on the mix unless the master
   chain is set otherwise.
+- **Interchange** — FCPXML import/export and EDL export:
+  `filmtool interchange export-edl in.otio out.edl`
+  (`pip install -e '.[interchange]'`). AAF: install `otio-aaf-adapter` and
+  convert with OTIO's `otioconvert`; filmtool does not wrap or test it.
 - **Structured StageResult** on every stage.
 - **CI** — GitHub Actions runs pytest on Python 3.10–3.12 with FFmpeg.
 
@@ -69,7 +73,9 @@ milestone roadmap (M1–M9), acceptance criteria, and the autonomous-agent maste
 - Cache keys do not detect a source file replaced under the same name.
 - Keyframed effects hold one value per clip; no per-frame animation yet.
 - `gpu_filters` is `False`; CUDA scale path not wired (M8).
-- `.prproj` interchange not implemented; use OTIO adapters (FCPXML/AAF/EDL) (M5).
+- `.prproj` interchange not implemented; use OTIO adapters (FCPXML/AAF/EDL).
+- FCPXML drops transitions; EDL allows one video track; effects and audio
+  chains are not exported.
 - No GUI in the core package (M9 is a separate shell).
 
 ## License

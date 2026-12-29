@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0 (unreleased)
+
+- M5: `filmtool interchange import-fcpxml|export-fcpxml|export-edl`.
+
 ## 0.5.0 (unreleased)
 
 - M4: dedicated audio tracks, per-clip/track/master chains, loudnorm on the mix.

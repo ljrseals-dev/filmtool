@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "filmtool"
-version = "0.5.0"
+version = "0.6.0"
 description = "Agnostic, local-first filmmaking toolkit"
 requires-python = ">=3.10"
 dependencies = [
@@ -27,7 +27,8 @@ classifiers = [
 
 [project.optional-dependencies]
 whisper = ["faster-whisper>=1.0"]
-dev = ["pytest>=7"]
+interchange = ["otio-fcpx-xml-adapter", "otio-cmx3600-adapter"]
+dev = ["pytest>=7", "otio-fcpx-xml-adapter", "otio-cmx3600-adapter"]
 
 [project.scripts]
 filmtool = "filmtool.cli:main"

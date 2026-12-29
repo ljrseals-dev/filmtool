@@ -14,6 +14,7 @@ from .captions import (
     segments_to_srt,
     segments_to_vtt,
 )
+from .interchange import export_edl, export_fcpxml, import_fcpxml
 from .project import Project
 from .render_manager import RenderManager
 from .renderer import FFmpegRenderer
@@ -85,6 +86,11 @@ def main(argv: list[str] | None = None) -> None:
     ps = sub.add_parser("project-status", help="Show project status")
     ps.add_argument("root", type=Path)
 
+    ic = sub.add_parser("interchange", help="FCPXML / EDL import and export")
+    ic.add_argument("verb", choices=["import-fcpxml", "export-fcpxml", "export-edl"])
+    ic.add_argument("source", type=Path, help=".fcpxml to import, or .otio to export")
+    ic.add_argument("destination", type=Path)
+
     # `filmtool project init|open|status` (hyphenated forms still work)
     argv = list(sys.argv[1:] if argv is None else argv)
     if len(argv) > 1 and argv[0] == "project" and argv[1] in ("init", "open", "status"):
@@ -92,6 +98,15 @@ def main(argv: list[str] | None = None) -> None:
         argv[:2] = [f"project-{verb}"]
 
     args = parser.parse_args(argv)
+
+    if args.cmd == "interchange":
+        if args.verb == "import-fcpxml":
+            result = import_fcpxml(args.source, args.destination)
+        else:
+            export = export_edl if args.verb == "export-edl" else export_fcpxml
+            result = export(_load_timeline(args.source), args.destination)
+        print(_result_json(result))
+        sys.exit(0 if result.ok else 1)
 
     if args.cmd == "capabilities":
         caps = FFmpegRenderer().capabilities()
