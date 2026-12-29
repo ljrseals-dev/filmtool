@@ -25,6 +25,7 @@ def test_production_workspace_tabs_and_project_workflows(tmp_path):
         workspace.set_project(project)
         root.update_idletasks()
         assert len(workspace.tabs()) == 5
+        assert workspace.preview_panel is not None
 
         script = workspace.script_panel
         script.editor.insert(
