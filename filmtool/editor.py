@@ -26,13 +26,13 @@ class ClipLocation:
 
 
 def _filmtool_metadata(item: Any) -> dict[str, Any]:
+    """Return a plain copy; OTIO nested metadata mutations require reassignment."""
     metadata = item.metadata.get("filmtool")
     if metadata is None:
-        metadata = {}
-        item.metadata["filmtool"] = metadata
-    if not hasattr(metadata, "get") or not hasattr(metadata, "__setitem__"):
-        raise ValueError("filmtool metadata must be a mutable mapping")
-    return metadata
+        return {}
+    if not hasattr(metadata, "items"):
+        raise ValueError("filmtool metadata must be a mapping")
+    return dict(metadata.items())
 
 
 def _assert_unlocked(track: otio.schema.Track) -> None:
@@ -58,6 +58,7 @@ def ensure_clip_ids(project: Project) -> list[ClipLocation]:
                 clip_id = str(uuid.uuid4())
                 metadata["clip_id"] = clip_id
                 changed = True
+            item.metadata["filmtool"] = metadata
             if clip_id in seen:
                 raise ValueError(f"duplicate clip identity: {clip_id}")
             seen.add(clip_id)
@@ -132,8 +133,12 @@ def split_clip(project: Project, clip_id: str, offset_frames: int) -> tuple[str,
         source.start_time, otio.opentime.RationalTime(offset_frames, rate))
     after.source_range = otio.opentime.TimeRange(
         split_time, otio.opentime.RationalTime(duration_frames - offset_frames, rate))
-    _filmtool_metadata(before)["clip_id"] = original_id
-    _filmtool_metadata(after)["clip_id"] = right_id
+    before_metadata = _filmtool_metadata(before)
+    before_metadata["clip_id"] = original_id
+    before.metadata["filmtool"] = before_metadata
+    after_metadata = _filmtool_metadata(after)
+    after_metadata["clip_id"] = right_id
+    after.metadata["filmtool"] = after_metadata
     snapshot = deepcopy(project.timeline)
     try:
         del track[index]
@@ -203,12 +208,8 @@ def set_track_locked(project: Project, track_index: int, locked: bool) -> None:
         raise IndexError("track does not exist")
     if type(locked) is not bool:
         raise ValueError("locked must be a boolean")
-    track_metadata = project.timeline.tracks[track_index].metadata
-    metadata = track_metadata.get("filmtool")
-    if metadata is None:
-        metadata = {}
-        track_metadata["filmtool"] = metadata
-    if not hasattr(metadata, "__setitem__"):
-        raise ValueError("filmtool track metadata must be a mutable mapping")
+    track = project.timeline.tracks[track_index]
+    metadata = _filmtool_metadata(track)
     metadata["locked"] = locked
+    track.metadata["filmtool"] = metadata
     project.save()
