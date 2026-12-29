@@ -9,6 +9,7 @@ from tkinter import filedialog, ttk
 
 from filmtool import FFmpegRenderer, Project, RenderManager
 from .assistant import open_assistant
+from .workspaces import ProductionWorkspace
 from filmtool.localization import ui_text
 
 
@@ -33,6 +34,7 @@ class App:
         self.undo_token = None
         self.interface_language = tk.StringVar(value="en")
         root.title(ui_text("app_title", self.interface_language.get()))
+        root.geometry("1280x860")
         bar = ttk.Frame(root, padding=8)
         bar.pack(fill="x")
         self.buttons = []
@@ -52,9 +54,9 @@ class App:
         )
         self.language_picker.pack(side="right", padx=4)
         self.language_picker.bind("<<ComboboxSelected>>", self.apply_interface_language)
-        self.timeline_panel = TimelinePanel(root, on_change=lambda: self.say("Timeline saved."))
-        self.timeline_panel.pack(fill="both", expand=True, padx=8, pady=(2, 4))
-        self.log = tk.Text(root, width=80, height=6, state="disabled")
+        self.workspace = ProductionWorkspace(root, on_log=self.say)
+        self.workspace.pack(fill="both", expand=True, padx=8, pady=(2, 4))
+        self.log = tk.Text(root, width=80, height=5, state="disabled")
         self.log.pack(fill="x", padx=8, pady=(0, 8))
 
     def apply_interface_language(self, _event=None) -> None:
@@ -77,7 +79,7 @@ class App:
         try:
             exists = (Path(folder) / "project.json").exists()
             self.project = (Project.load if exists else Project.create)(Path(folder))
-            self.timeline_panel.set_project(self.project)
+            self.workspace.set_project(self.project)
             self.say(str(self.project.status()))
         except Exception as e:
             self.say(f"{ui_text('open_failed', self.interface_language.get())}: {e}")
@@ -85,9 +87,9 @@ class App:
     def add(self) -> None:
         if not self.project:
             return self.say(ui_text("open_project_first", self.interface_language.get()))
-        for name in filedialog.askopenfilenames():
-            self.say(describe(self.project.add_clip(name)))
-        self.timeline_panel.refresh()
+        paths = filedialog.askopenfilenames()
+        if paths:
+            self.workspace.import_media(paths)
 
     def render(self) -> None:
         if not self.project:

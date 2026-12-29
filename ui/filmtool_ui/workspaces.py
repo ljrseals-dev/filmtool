@@ -1,0 +1,512 @@
+"""Integrated project workspaces for media, script, storyboard and subtitles."""
+from __future__ import annotations
+
+import threading
+import tkinter as tk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+
+from filmtool.media import (
+    find_missing_media, generate_thumbnail, ingest_media, list_media,
+    relink_media, verify_media,
+)
+from filmtool.story import (
+    StoryProject, add_shot, export_fountain, import_fountain, load_story, save_story,
+)
+from filmtool.subtitles import (
+    SubtitleCue, SubtitleTrack, export_subtitle_file, import_subtitle_file,
+    load_subtitle_track, retime_subtitles, save_subtitle_track,
+)
+from .timeline import TimelinePanel
+
+
+class MediaPanel(ttk.Frame):
+    def __init__(self, master, on_log=None):
+        super().__init__(master, padding=8)
+        self.project = None
+        self.on_log = on_log or (lambda message: None)
+        toolbar = ttk.Frame(self)
+        toolbar.pack(fill="x")
+        ttk.Button(toolbar, text="Import assets", command=self.choose_import).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Add selected to timeline", command=self.add_selected).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Relink missing", command=self.relink_selected).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Generate thumbnail", command=self.thumbnail_selected).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Check integrity", command=self.verify).pack(side="left", padx=2)
+        columns = ("kind", "path", "status")
+        self.tree = ttk.Treeview(self, columns=columns, show="headings", height=12)
+        self.tree.heading("kind", text="Type")
+        self.tree.heading("path", text="Original source")
+        self.tree.heading("status", text="Availability / checksum")
+        self.tree.column("kind", width=90, stretch=False)
+        self.tree.column("path", width=520)
+        self.tree.column("status", width=180, stretch=False)
+        self.tree.pack(fill="both", expand=True, pady=(8, 4))
+        self.status = tk.StringVar(value="Open a project to manage local assets.")
+        ttk.Label(self, textvariable=self.status).pack(fill="x")
+
+    def set_project(self, project):
+        self.project = project
+        self.refresh()
+
+    def refresh(self):
+        self.tree.delete(*self.tree.get_children())
+        if self.project is None:
+            return
+        missing = set(find_missing_media(self.project))
+        checks = {item["id"]: item["status"] for item in verify_media(self.project)}
+        for entry in list_media(self.project):
+            state = "MISSING" if entry.id in missing else checks.get(entry.id, "no_checksum_baseline")
+            self.tree.insert("", "end", iid=entry.id, values=(entry.kind, entry.path, state))
+        self.status.set(f"{len(self.project.media)} assets · {len(missing)} missing originals")
+
+    def choose_import(self):
+        if self.project is None:
+            self.status.set("Open a project first.")
+            return
+        paths = filedialog.askopenfilenames()
+        if paths:
+            self.import_paths(paths)
+
+    def import_paths(self, paths):
+        project = self.project
+        if project is None:
+            return
+        paths = tuple(paths)
+        self.status.set(f"Importing {len(paths)} asset(s)…")
+
+        def work():
+            try:
+                results = ingest_media(project, paths)
+            except Exception as exc:
+                results = [exc]
+            self.after(0, lambda: self._import_finished(results))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _import_finished(self, results):
+        for result in results:
+            self.on_log(str(result) if isinstance(result, Exception) else (
+                f"{result.stage}: {result.status.value} {result.data or result.error or result.reason}"
+            ))
+        self.refresh()
+        self.status.set("Media import finished.")
+
+    def _selected_entry(self):
+        if self.project is None:
+            return None
+        selected = self.tree.selection()
+        if not selected:
+            return None
+        return self.project.media.get(selected[0])
+
+    def add_selected(self):
+        entry = self._selected_entry()
+        if entry is None:
+            self.status.set("Select an asset first.")
+            return
+        if entry.kind not in ("video", "audio", "image"):
+            self.status.set("Documents are stored in the media library, not placed on the timeline.")
+            return
+        result = self.project.add_clip(self.project.resolve_path(entry.path))
+        self.on_log(f"{result.stage}: {result.status.value} {result.data or result.error}")
+        self.status.set("Asset placed on the timeline." if result.ok else result.error)
+        self.refresh()
+
+    def relink_selected(self):
+        entry = self._selected_entry()
+        if entry is None:
+            self.status.set("Select a missing asset first.")
+            return
+        path = filedialog.askopenfilename()
+        if not path:
+            return
+        try:
+            relink_media(self.project, entry.id, path)
+        except PermissionError:
+            if not messagebox.askyesno(
+                "Checksum mismatch",
+                "The selected file does not match the recorded checksum. Relink anyway and record the mismatch approval?",
+            ):
+                return
+            relink_media(self.project, entry.id, path, allow_checksum_mismatch=True)
+        except Exception as exc:
+            self.status.set(f"Relink failed: {exc}")
+            return
+        self.status.set("Media relinked.")
+        self.refresh()
+
+    def thumbnail_selected(self):
+        entry = self._selected_entry()
+        if entry is None:
+            self.status.set("Select a video or image first.")
+            return
+        self.status.set("Generating thumbnail…")
+
+        def work():
+            result = generate_thumbnail(self.project, entry.id)
+            self.after(0, lambda: self.status.set(
+                f"Thumbnail: {result.status.value} {result.error or result.data or result.reason}"
+            ))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def verify(self):
+        if self.project is None:
+            return
+        results = verify_media(self.project)
+        for item in results:
+            self.on_log(f"Media {item['id']}: {item['status']} (checksum identity only)")
+        self.refresh()
+
+
+class ScriptPanel(ttk.Frame):
+    def __init__(self, master, on_change=None):
+        super().__init__(master, padding=8)
+        self.project = None
+        self.story = StoryProject()
+        self.on_change = on_change or (lambda: None)
+        bar = ttk.Frame(self)
+        bar.pack(fill="x")
+        ttk.Button(bar, text="Import Fountain", command=self.import_file).pack(side="left", padx=2)
+        ttk.Button(bar, text="Save script", command=self.save).pack(side="left", padx=2)
+        ttk.Button(bar, text="Export Fountain", command=self.export_file).pack(side="left", padx=2)
+        self.editor = tk.Text(self, wrap="word", undo=True, height=22)
+        scroll = ttk.Scrollbar(self, orient="vertical", command=self.editor.yview)
+        self.editor.configure(yscrollcommand=scroll.set)
+        self.editor.pack(side="left", fill="both", expand=True, pady=(8, 0))
+        scroll.pack(side="right", fill="y", pady=(8, 0))
+        self.status = tk.StringVar(value="Fountain screenplay editor")
+        ttk.Label(self, textvariable=self.status).pack(side="bottom", fill="x")
+
+    def set_project(self, project):
+        self.project = project
+        self.story = load_story(project) if project else StoryProject()
+        self.editor.delete("1.0", "end")
+        self.editor.insert("1.0", export_fountain(self.story))
+        self.status.set(f"Revision {self.story.revision}")
+
+    def import_file(self):
+        path = filedialog.askopenfilename(filetypes=[("Fountain screenplay", "*.fountain *.txt"), ("All files", "*.*")])
+        if not path:
+            return
+        try:
+            text = Path(path).read_text(encoding="utf-8-sig")
+            self.editor.delete("1.0", "end")
+            self.editor.insert("1.0", text)
+            self.status.set(f"Imported {Path(path).name}; save to attach it to this project.")
+        except Exception as exc:
+            self.status.set(f"Import failed: {exc}")
+
+    def save(self):
+        if self.project is None:
+            self.status.set("Open a project first.")
+            return
+        try:
+            parsed = import_fountain(self.editor.get("1.0", "end-1c"))
+            existing = load_story(self.project)
+            parsed.logline = existing.logline
+            parsed.synopsis = existing.synopsis
+            parsed.treatment = existing.treatment
+            parsed.characters = existing.characters
+            parsed.revision = existing.revision
+            old_by_key = {(scene.scene_number, scene.heading.casefold()): scene for scene in existing.scenes}
+            for scene in parsed.scenes:
+                old = old_by_key.get((scene.scene_number, scene.heading.casefold()))
+                if old:
+                    scene.id = old.id
+                    scene.continuity_notes = old.continuity_notes
+            new_ids = {scene.id for scene in parsed.scenes}
+            orphaned = [shot for shot in existing.shots if shot.scene_id not in new_ids]
+            if orphaned:
+                raise ValueError(
+                    f"{len(orphaned)} storyboard shot(s) reference scenes removed or renamed in this script; "
+                    "preserve those scene headings or resolve the shots before saving."
+                )
+            parsed.shots = existing.shots
+            save_story(self.project, parsed)
+            self.story = parsed
+            self.status.set(f"Saved screenplay revision {parsed.revision}")
+            self.on_change()
+        except Exception as exc:
+            self.status.set(f"Save rejected: {exc}")
+
+    def export_file(self):
+        path = filedialog.asksaveasfilename(defaultextension=".fountain", filetypes=[("Fountain", "*.fountain")])
+        if not path:
+            return
+        destination = Path(path)
+        if destination.exists() and not messagebox.askyesno("Overwrite screenplay", f"Replace {destination}?"):
+            return
+        try:
+            from filmtool.story import export_fountain as render_fountain
+            destination.write_text(render_fountain(import_fountain(self.editor.get("1.0", "end-1c"))), encoding="utf-8")
+            self.status.set(f"Exported {destination.name}")
+        except Exception as exc:
+            self.status.set(f"Export failed: {exc}")
+
+
+class StoryboardPanel(ttk.Frame):
+    def __init__(self, master, on_change=None):
+        super().__init__(master, padding=8)
+        self.project = None
+        self.story = StoryProject()
+        self.on_change = on_change or (lambda: None)
+        split = ttk.Panedwindow(self, orient="horizontal")
+        split.pack(fill="both", expand=True)
+        left = ttk.Frame(split, padding=4)
+        right = ttk.Frame(split, padding=4)
+        split.add(left, weight=1)
+        split.add(right, weight=3)
+        ttk.Label(left, text="Scenes").pack(anchor="w")
+        self.scenes = ttk.Treeview(left, columns=("heading",), show="headings", height=12)
+        self.scenes.heading("heading", text="Scene")
+        self.scenes.pack(fill="both", expand=True)
+        self.scenes.bind("<<TreeviewSelect>>", self.refresh_shots)
+        ttk.Label(right, text="Shots").pack(anchor="w")
+        self.shots = ttk.Treeview(right, columns=("number", "description", "framing", "lens"), show="headings", height=9)
+        for key, label, width in (("number", "#", 45), ("description", "Description", 300), ("framing", "Framing", 120), ("lens", "Lens", 90)):
+            self.shots.heading(key, text=label)
+            self.shots.column(key, width=width)
+        self.shots.pack(fill="both", expand=True)
+        form = ttk.Frame(right, padding=(0, 8))
+        form.pack(fill="x")
+        self.description = tk.StringVar()
+        self.movement = tk.StringVar()
+        self.lens = tk.StringVar()
+        self.framing = tk.StringVar()
+        self.lighting = tk.StringVar()
+        self.notes = tk.StringVar()
+        fields = (
+            ("Shot description", self.description),
+            ("Camera movement", self.movement),
+            ("Lens", self.lens),
+            ("Framing", self.framing),
+            ("Lighting", self.lighting),
+            ("Notes", self.notes),
+        )
+        for label, variable in fields:
+            row = ttk.Frame(form)
+            row.pack(fill="x", pady=2)
+            ttk.Label(row, text=label, width=18).pack(side="left")
+            ttk.Entry(row, textvariable=variable).pack(side="left", fill="x", expand=True)
+        ttk.Button(form, text="Add shot to selected scene", command=self.add_shot).pack(anchor="e", pady=4)
+        self.status = tk.StringVar(value="Select a scene to plan its shots.")
+        ttk.Label(self, textvariable=self.status).pack(fill="x")
+
+    def set_project(self, project):
+        self.project = project
+        self.story = load_story(project) if project else StoryProject()
+        self.refresh()
+
+    def refresh(self):
+        self.scenes.delete(*self.scenes.get_children())
+        for scene in self.story.scenes:
+            self.scenes.insert("", "end", iid=scene.id, values=(f"{scene.scene_number}. {scene.heading}",))
+        self.refresh_shots()
+
+    def refresh_shots(self, _event=None):
+        self.shots.delete(*self.shots.get_children())
+        selected = self.scenes.selection()
+        if not selected:
+            return
+        scene_id = selected[0]
+        for shot in self.story.shots:
+            if shot.scene_id == scene_id:
+                self.shots.insert("", "end", iid=shot.id, values=(shot.shot_number, shot.description, shot.framing, shot.lens))
+
+    def add_shot(self):
+        selected = self.scenes.selection()
+        if self.project is None or not selected:
+            self.status.set("Select a scene first.")
+            return
+        try:
+            add_shot(
+                self.story, selected[0], self.description.get(),
+                camera_movement=self.movement.get(), lens=self.lens.get(),
+                framing=self.framing.get(), lighting=self.lighting.get(),
+                notes=self.notes.get(),
+            )
+            save_story(self.project, self.story)
+            self.description.set("")
+            self.status.set("Shot saved.")
+            self.refresh_shots()
+            self.on_change()
+        except Exception as exc:
+            self.status.set(f"Shot rejected: {exc}")
+
+
+class SubtitlePanel(ttk.Frame):
+    def __init__(self, master, on_log=None):
+        super().__init__(master, padding=8)
+        self.project = None
+        self.track: SubtitleTrack | None = None
+        self.on_log = on_log or (lambda message: None)
+        bar = ttk.Frame(self)
+        bar.pack(fill="x")
+        ttk.Button(bar, text="Import SRT/VTT", command=self.import_file).pack(side="left", padx=2)
+        ttk.Button(bar, text="Save cue", command=self.save_cue).pack(side="left", padx=2)
+        ttk.Button(bar, text="Export SRT", command=lambda: self.export_file(".srt")).pack(side="left", padx=2)
+        ttk.Button(bar, text="Export VTT", command=lambda: self.export_file(".vtt")).pack(side="left", padx=2)
+        ttk.Label(bar, text="Language").pack(side="left", padx=(12, 3))
+        self.language = tk.StringVar(value="und")
+        ttk.Entry(bar, textvariable=self.language, width=10).pack(side="left")
+        ttk.Label(bar, text="Offset ms").pack(side="left", padx=(12, 3))
+        self.offset = tk.IntVar(value=0)
+        ttk.Spinbox(bar, from_=-3600000, to=3600000, textvariable=self.offset, width=9).pack(side="left")
+        ttk.Button(bar, text="Apply offset / frame snap", command=self.retime).pack(side="left", padx=3)
+        self.cues = ttk.Treeview(self, columns=("start", "end", "text"), show="headings", height=9)
+        for key, label, width in (("start", "Start ms", 90), ("end", "End ms", 90), ("text", "Subtitle text", 600)):
+            self.cues.heading(key, text=label)
+            self.cues.column(key, width=width)
+        self.cues.pack(fill="both", expand=True, pady=(8, 4))
+        self.cues.bind("<<TreeviewSelect>>", self.select_cue)
+        edit = ttk.Frame(self)
+        edit.pack(fill="x")
+        self.start_ms = tk.IntVar(value=0)
+        self.end_ms = tk.IntVar(value=1000)
+        self.cue_text = tk.StringVar()
+        for label, variable, width in (("Start", self.start_ms, 10), ("End", self.end_ms, 10)):
+            ttk.Label(edit, text=label).pack(side="left")
+            ttk.Spinbox(edit, from_=0, to=86400000, textvariable=variable, width=width).pack(side="left", padx=3)
+        ttk.Entry(edit, textvariable=self.cue_text).pack(side="left", fill="x", expand=True, padx=4)
+        ttk.Button(edit, text="Add cue", command=self.add_cue).pack(side="left", padx=2)
+        self.status = tk.StringVar(value="Import a subtitle file to begin.")
+        ttk.Label(self, textvariable=self.status).pack(fill="x")
+
+    def set_project(self, project):
+        self.project = project
+        self.track = None
+        self.refresh()
+
+    def refresh(self):
+        self.cues.delete(*self.cues.get_children())
+        if self.project is None:
+            return
+        directory = self.project.root / ".filmtool" / "subtitles"
+        if self.track is None and directory.is_dir():
+            files = sorted(directory.glob("*.json"))
+            if files:
+                try:
+                    self.track = load_subtitle_track(self.project, files[0].stem)
+                except Exception as exc:
+                    self.status.set(f"Subtitle load failed: {exc}")
+        if self.track:
+            self.language.set(self.track.language)
+            for cue in self.track.cues:
+                self.cues.insert("", "end", iid=cue.id, values=(cue.start_ms, cue.end_ms, cue.text))
+            self.status.set(f"{len(self.track.cues)} cues · {self.track.language}")
+
+    def import_file(self):
+        if self.project is None:
+            self.status.set("Open a project first.")
+            return
+        path = filedialog.askopenfilename(filetypes=[("Subtitles", "*.srt *.vtt")])
+        if not path:
+            return
+        try:
+            self.track = import_subtitle_file(self.project, path, self.language.get() or "und")
+            self.refresh()
+            self.status.set(f"Imported {len(self.track.cues)} subtitle cues.")
+        except Exception as exc:
+            self.status.set(f"Import failed: {exc}")
+
+    def select_cue(self, _event=None):
+        if self.track is None:
+            return
+        selected = self.cues.selection()
+        if not selected:
+            return
+        cue = next((item for item in self.track.cues if item.id == selected[0]), None)
+        if cue:
+            self.start_ms.set(cue.start_ms)
+            self.end_ms.set(cue.end_ms)
+            self.cue_text.set(cue.text)
+
+    def save_cue(self):
+        if self.track is None or self.project is None:
+            return
+        selected = self.cues.selection()
+        if not selected:
+            self.status.set("Select a cue to edit, or use Add cue.")
+            return
+        cue = next(item for item in self.track.cues if item.id == selected[0])
+        cue.start_ms, cue.end_ms, cue.text = self.start_ms.get(), self.end_ms.get(), self.cue_text.get()
+        try:
+            save_subtitle_track(self.project, self.track)
+            self.refresh()
+        except Exception as exc:
+            self.status.set(f"Cue save rejected: {exc}")
+
+    def add_cue(self):
+        if self.track is None or self.project is None:
+            self.status.set("Import a subtitle track first.")
+            return
+        self.track.cues.append(SubtitleCue(
+            id=__import__("uuid").uuid4().hex,
+            start_ms=self.start_ms.get(), end_ms=self.end_ms.get(), text=self.cue_text.get(),
+        ))
+        self.track.cues.sort(key=lambda item: item.start_ms)
+        try:
+            save_subtitle_track(self.project, self.track)
+            self.refresh()
+        except Exception as exc:
+            self.status.set(f"Cue rejected: {exc}")
+
+    def retime(self):
+        if self.track is None or self.project is None:
+            return
+        try:
+            self.track = retime_subtitles(self.track, offset_ms=self.offset.get(), fps=self.project.fps)
+            save_subtitle_track(self.project, self.track)
+            self.refresh()
+        except Exception as exc:
+            self.status.set(f"Retime rejected: {exc}")
+
+    def export_file(self, suffix):
+        if self.track is None:
+            self.status.set("Import a subtitle track first.")
+            return
+        path = filedialog.asksaveasfilename(defaultextension=suffix, filetypes=[("Subtitle file", f"*{suffix}")])
+        if not path:
+            return
+        destination = Path(path)
+        overwrite = destination.exists()
+        if overwrite and not messagebox.askyesno("Overwrite subtitles", f"Replace {destination}?"):
+            return
+        try:
+            export_subtitle_file(self.track, destination, overwrite=overwrite)
+            self.status.set(f"Exported {destination.name}")
+        except Exception as exc:
+            self.status.set(f"Export failed: {exc}")
+
+
+class ProductionWorkspace(ttk.Notebook):
+    """One integrated notebook bound to a single open Filmtool project."""
+
+    def __init__(self, master, on_log=None):
+        super().__init__(master)
+        self.on_log = on_log or (lambda message: None)
+        self.timeline_panel = TimelinePanel(self, on_change=lambda: self.on_log("Timeline saved."))
+        self.media_panel = MediaPanel(self, on_log=self.on_log)
+        self.script_panel = ScriptPanel(self, on_change=self.refresh_storyboard)
+        self.storyboard_panel = StoryboardPanel(self, on_change=self.refresh_storyboard)
+        self.subtitle_panel = SubtitlePanel(self, on_log=self.on_log)
+        self.add(self.timeline_panel, text="Timeline")
+        self.add(self.media_panel, text="Media")
+        self.add(self.script_panel, text="Screenplay")
+        self.add(self.storyboard_panel, text="Storyboard / Shots")
+        self.add(self.subtitle_panel, text="Subtitles")
+
+    def set_project(self, project):
+        self.timeline_panel.set_project(project)
+        self.media_panel.set_project(project)
+        self.script_panel.set_project(project)
+        self.storyboard_panel.set_project(project)
+        self.subtitle_panel.set_project(project)
+
+    def refresh_storyboard(self):
+        self.storyboard_panel.story = load_story(self.script_panel.project) if self.script_panel.project else StoryProject()
+        self.storyboard_panel.refresh()
+
+    def import_media(self, paths):
+        self.media_panel.import_paths(paths)
