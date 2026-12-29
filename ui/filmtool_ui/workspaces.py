@@ -11,7 +11,7 @@ from filmtool.media import (
     relink_media, verify_media,
 )
 from filmtool.story import (
-    StoryProject, add_shot, export_fountain, import_fountain, load_story, save_story,
+    StoryProject, add_character, add_shot, export_fountain, import_fountain, load_story, save_story,
 )
 from filmtool.subtitles import (
     SubtitleCue, SubtitleTrack, export_subtitle_file, import_subtitle_file,
@@ -32,6 +32,10 @@ class MediaPanel(ttk.Frame):
         ttk.Button(toolbar, text="Relink missing", command=self.relink_selected).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Generate thumbnail", command=self.thumbnail_selected).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Check integrity", command=self.verify).pack(side="left", padx=2)
+        self.query = tk.StringVar()
+        ttk.Label(toolbar, text="Filter").pack(side="left", padx=(12, 3))
+        ttk.Entry(toolbar, textvariable=self.query, width=18).pack(side="left")
+        ttk.Button(toolbar, text="Search", command=self.refresh).pack(side="left", padx=2)
         columns = ("kind", "path", "status")
         self.tree = ttk.Treeview(self, columns=columns, show="headings", height=12)
         self.tree.heading("kind", text="Type")
@@ -53,9 +57,10 @@ class MediaPanel(ttk.Frame):
         if self.project is None:
             return
         missing = set(find_missing_media(self.project))
-        checks = {item["id"]: item["status"] for item in verify_media(self.project)}
-        for entry in list_media(self.project):
-            state = "MISSING" if entry.id in missing else checks.get(entry.id, "no_checksum_baseline")
+        for entry in list_media(self.project, query=self.query.get() or None):
+            state = "MISSING" if entry.id in missing else (
+                "checksum recorded" if entry.metadata.get("sha256") else "no checksum baseline"
+            )
             self.tree.insert("", "end", iid=entry.id, values=(entry.kind, entry.path, state))
         self.status.set(f"{len(self.project.media)} assets · {len(missing)} missing originals")
 
@@ -153,10 +158,26 @@ class MediaPanel(ttk.Frame):
     def verify(self):
         if self.project is None:
             return
-        results = verify_media(self.project)
+        project = self.project
+        self.status.set("Checking source checksums…")
+
+        def work():
+            try:
+                results = verify_media(project)
+            except Exception as exc:
+                results = exc
+            self.after(0, lambda: self._verification_finished(results))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _verification_finished(self, results):
+        if isinstance(results, Exception):
+            self.status.set(f"Integrity check failed: {results}")
+            return
         for item in results:
             self.on_log(f"Media {item['id']}: {item['status']} (checksum identity only)")
         self.refresh()
+        self.status.set("Integrity check finished.")
 
 
 class ScriptPanel(ttk.Frame):
@@ -170,7 +191,17 @@ class ScriptPanel(ttk.Frame):
         ttk.Button(bar, text="Import Fountain", command=self.import_file).pack(side="left", padx=2)
         ttk.Button(bar, text="Save script", command=self.save).pack(side="left", padx=2)
         ttk.Button(bar, text="Export Fountain", command=self.export_file).pack(side="left", padx=2)
-        self.editor = tk.Text(self, wrap="word", undo=True, height=22)
+        metadata = ttk.Frame(self)
+        metadata.pack(fill="x", pady=(6, 0))
+        self.logline = tk.StringVar()
+        self.synopsis = tk.StringVar()
+        self.treatment = tk.StringVar()
+        for label, variable in (("Logline", self.logline), ("Synopsis", self.synopsis), ("Treatment", self.treatment)):
+            row = ttk.Frame(metadata)
+            row.pack(fill="x", pady=2)
+            ttk.Label(row, text=label, width=12).pack(side="left")
+            ttk.Entry(row, textvariable=variable).pack(side="left", fill="x", expand=True)
+        self.editor = tk.Text(self, wrap="word", undo=True, height=18)
         scroll = ttk.Scrollbar(self, orient="vertical", command=self.editor.yview)
         self.editor.configure(yscrollcommand=scroll.set)
         self.editor.pack(side="left", fill="both", expand=True, pady=(8, 0))
@@ -181,6 +212,9 @@ class ScriptPanel(ttk.Frame):
     def set_project(self, project):
         self.project = project
         self.story = load_story(project) if project else StoryProject()
+        self.logline.set(self.story.logline)
+        self.synopsis.set(self.story.synopsis)
+        self.treatment.set(self.story.treatment)
         self.editor.delete("1.0", "end")
         self.editor.insert("1.0", export_fountain(self.story))
         self.status.set(f"Revision {self.story.revision}")
@@ -204,9 +238,9 @@ class ScriptPanel(ttk.Frame):
         try:
             parsed = import_fountain(self.editor.get("1.0", "end-1c"))
             existing = load_story(self.project)
-            parsed.logline = existing.logline
-            parsed.synopsis = existing.synopsis
-            parsed.treatment = existing.treatment
+            parsed.logline = self.logline.get()
+            parsed.synopsis = self.synopsis.get()
+            parsed.treatment = self.treatment.get()
             parsed.characters = existing.characters
             parsed.revision = existing.revision
             old_by_key = {(scene.scene_number, scene.heading.casefold()): scene for scene in existing.scenes}
@@ -258,10 +292,22 @@ class StoryboardPanel(ttk.Frame):
         split.add(left, weight=1)
         split.add(right, weight=3)
         ttk.Label(left, text="Scenes").pack(anchor="w")
-        self.scenes = ttk.Treeview(left, columns=("heading",), show="headings", height=12)
+        self.scenes = ttk.Treeview(left, columns=("heading",), show="headings", height=8)
         self.scenes.heading("heading", text="Scene")
         self.scenes.pack(fill="both", expand=True)
         self.scenes.bind("<<TreeviewSelect>>", self.refresh_shots)
+        ttk.Label(left, text="Characters").pack(anchor="w", pady=(8, 0))
+        self.characters = ttk.Treeview(left, columns=("name", "description"), show="headings", height=5)
+        self.characters.heading("name", text="Name")
+        self.characters.heading("description", text="Profile")
+        self.characters.column("name", width=110)
+        self.characters.column("description", width=180)
+        self.characters.pack(fill="both", expand=True)
+        self.character_name = tk.StringVar()
+        self.character_description = tk.StringVar()
+        ttk.Entry(left, textvariable=self.character_name).pack(fill="x", pady=2)
+        ttk.Entry(left, textvariable=self.character_description).pack(fill="x", pady=2)
+        ttk.Button(left, text="Add character", command=self.add_character).pack(anchor="e")
         ttk.Label(right, text="Shots").pack(anchor="w")
         self.shots = ttk.Treeview(right, columns=("number", "description", "framing", "lens"), show="headings", height=9)
         for key, label, width in (("number", "#", 45), ("description", "Description", 300), ("framing", "Framing", 120), ("lens", "Lens", 90)):
@@ -276,6 +322,7 @@ class StoryboardPanel(ttk.Frame):
         self.framing = tk.StringVar()
         self.lighting = tk.StringVar()
         self.notes = tk.StringVar()
+        self.image_reference = tk.StringVar()
         fields = (
             ("Shot description", self.description),
             ("Camera movement", self.movement),
@@ -289,6 +336,11 @@ class StoryboardPanel(ttk.Frame):
             row.pack(fill="x", pady=2)
             ttk.Label(row, text=label, width=18).pack(side="left")
             ttk.Entry(row, textvariable=variable).pack(side="left", fill="x", expand=True)
+        image_row = ttk.Frame(form)
+        image_row.pack(fill="x", pady=2)
+        ttk.Label(image_row, text="Image reference", width=18).pack(side="left")
+        ttk.Entry(image_row, textvariable=self.image_reference).pack(side="left", fill="x", expand=True)
+        ttk.Button(image_row, text="Browse", command=self.choose_image).pack(side="left", padx=3)
         ttk.Button(form, text="Add shot to selected scene", command=self.add_shot).pack(anchor="e", pady=4)
         self.status = tk.StringVar(value="Select a scene to plan its shots.")
         ttk.Label(self, textvariable=self.status).pack(fill="x")
@@ -302,6 +354,9 @@ class StoryboardPanel(ttk.Frame):
         self.scenes.delete(*self.scenes.get_children())
         for scene in self.story.scenes:
             self.scenes.insert("", "end", iid=scene.id, values=(f"{scene.scene_number}. {scene.heading}",))
+        self.characters.delete(*self.characters.get_children())
+        for character in self.story.characters:
+            self.characters.insert("", "end", iid=character.id, values=(character.name, character.description))
         self.refresh_shots()
 
     def refresh_shots(self, _event=None):
@@ -314,6 +369,25 @@ class StoryboardPanel(ttk.Frame):
             if shot.scene_id == scene_id:
                 self.shots.insert("", "end", iid=shot.id, values=(shot.shot_number, shot.description, shot.framing, shot.lens))
 
+    def add_character(self):
+        if self.project is None:
+            self.status.set("Open a project first.")
+            return
+        try:
+            add_character(self.story, self.character_name.get(), self.character_description.get())
+            save_story(self.project, self.story)
+            self.character_name.set("")
+            self.character_description.set("")
+            self.refresh()
+            self.on_change()
+        except Exception as exc:
+            self.status.set(f"Character rejected: {exc}")
+
+    def choose_image(self):
+        path = filedialog.askopenfilename(filetypes=[("Images", "*.png *.jpg *.jpeg *.webp *.tif *.tiff")])
+        if path:
+            self.image_reference.set(path)
+
     def add_shot(self):
         selected = self.scenes.selection()
         if self.project is None or not selected:
@@ -324,6 +398,7 @@ class StoryboardPanel(ttk.Frame):
                 self.story, selected[0], self.description.get(),
                 camera_movement=self.movement.get(), lens=self.lens.get(),
                 framing=self.framing.get(), lighting=self.lighting.get(),
+                image_reference=self.image_reference.get() or None,
                 notes=self.notes.get(),
             )
             save_story(self.project, self.story)
