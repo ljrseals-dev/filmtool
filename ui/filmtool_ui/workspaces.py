@@ -653,7 +653,11 @@ class ClipInspector(ttk.Frame):
                 for node in chain._nodes:
                     params = node.params
                     if node.name == "volume":
-                        audio_values["volume"] = float(params.get("volume", 1.0).removesuffix("dB"))
+                        raw_volume = str(params.get("volume", "1.0"))
+                        if raw_volume.endswith("dB"):
+                            audio_values["volume"] = 10 ** (float(raw_volume[:-2]) / 20.0)
+                        else:
+                            audio_values["volume"] = float(raw_volume)
                     elif node.name == "equalizer":
                         audio_values["eq_freq"] = int(float(params.get("f", 1000)))
                         audio_values["eq_gain"] = float(params.get("g", 0.0))
