@@ -24,6 +24,7 @@ from .prompting import TEMPLATES, TEMPLATE_BY_ID, PromptStore, hygiene_check, di
 from .edit_plan import validate_edit_plan, preview_edit_plan, apply_edit_plan, undo_edit_plan, load_latest_undo_token
 from .editor import ClipLocation, timeline_inventory, ensure_clip_ids, add_track, split_clip, trim_clip, move_clip, set_track_locked
 from .media import sha256_file, ingest_media, list_media, find_missing_media, verify_media, relink_media, generate_thumbnail
+from .story import Dialogue, Scene, Character, Shot, StoryProject, add_scene, add_character, add_shot, validate_story, import_fountain, export_fountain, save_story, load_story, export_shot_list_csv, export_production_markdown
 
 __all__ = [
     "StageStatus",
@@ -84,4 +85,19 @@ __all__ = [
     "verify_media",
     "relink_media",
     "generate_thumbnail",
+    "Dialogue",
+    "Scene",
+    "Character",
+    "Shot",
+    "StoryProject",
+    "add_scene",
+    "add_character",
+    "add_shot",
+    "validate_story",
+    "import_fountain",
+    "export_fountain",
+    "save_story",
+    "load_story",
+    "export_shot_list_csv",
+    "export_production_markdown",
 ]
