@@ -12,6 +12,10 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from filmtool import FFmpegRenderer, RenderManager
+from filmtool.audio import AudioChain
+from filmtool.effects import evaluate_effects, set_effects
+from filmtool.editor import timeline_inventory
+from filmtool.mixing import get_chain, set_chain
 from filmtool.timeline import timeline_duration_seconds
 from filmtool.media import (
     find_missing_media, generate_thumbnail, ingest_media, list_media,
@@ -564,6 +568,163 @@ class SubtitlePanel(ttk.Frame):
 
 
 
+
+
+class ClipInspector(ttk.Frame):
+    """Non-destructive per-clip color/transform and audio filter controls."""
+
+    def __init__(self, master, on_change=None):
+        super().__init__(master, padding=12)
+        self.project = None
+        self.clip_id = None
+        self.on_change = on_change or (lambda: None)
+        self.values = {
+            "brightness": tk.DoubleVar(value=0.0),
+            "contrast": tk.DoubleVar(value=1.0),
+            "saturation": tk.DoubleVar(value=1.0),
+            "opacity": tk.DoubleVar(value=1.0),
+            "scale": tk.DoubleVar(value=1.0),
+            "rotate": tk.DoubleVar(value=0.0),
+            "volume": tk.DoubleVar(value=1.0),
+            "eq_freq": tk.IntVar(value=1000),
+            "eq_gain": tk.DoubleVar(value=0.0),
+            "fade_in": tk.DoubleVar(value=0.0),
+            "fade_out": tk.DoubleVar(value=0.0),
+        }
+        ttk.Label(self, text="Select a timeline clip to edit its non-destructive settings.").pack(anchor="w")
+        video = ttk.LabelFrame(self, text="Color and transform", padding=8)
+        video.pack(fill="x", pady=6)
+        for label, key in (
+            ("Brightness (-1 to 1)", "brightness"),
+            ("Contrast (0 to 3)", "contrast"),
+            ("Saturation (0 to 3)", "saturation"),
+            ("Opacity (0 to 1)", "opacity"),
+            ("Scale (> 0)", "scale"),
+            ("Rotation (degrees)", "rotate"),
+        ):
+            row = ttk.Frame(video)
+            row.pack(fill="x", pady=2)
+            ttk.Label(row, text=label, width=24).pack(side="left")
+            ttk.Entry(row, textvariable=self.values[key], width=12).pack(side="left")
+        ttk.Button(video, text="Apply video settings", command=self.apply_video).pack(anchor="e", pady=(5, 0))
+
+        audio = ttk.LabelFrame(self, text="Audio", padding=8)
+        audio.pack(fill="x", pady=6)
+        for label, key, width in (
+            ("Volume (0 to 4)", "volume", 12),
+            ("EQ frequency (Hz)", "eq_freq", 12),
+            ("EQ gain (dB)", "eq_gain", 12),
+            ("Fade in (seconds)", "fade_in", 12),
+            ("Fade out (seconds)", "fade_out", 12),
+        ):
+            row = ttk.Frame(audio)
+            row.pack(fill="x", pady=2)
+            ttk.Label(row, text=label, width=24).pack(side="left")
+            ttk.Entry(row, textvariable=self.values[key], width=width).pack(side="left")
+        ttk.Button(audio, text="Apply audio settings", command=self.apply_audio).pack(anchor="e", pady=(5, 0))
+        self.status = tk.StringVar(value="No clip selected.")
+        ttk.Label(self, textvariable=self.status).pack(fill="x", pady=4)
+
+    def set_project(self, project):
+        self.project = project
+        self.set_selection(None)
+
+    def _selected_clip(self):
+        if self.project is None or self.clip_id is None:
+            return None
+        entry = next((item for item in timeline_inventory(self.project) if item.clip_id == self.clip_id), None)
+        if entry is None:
+            return None
+        return self.project.timeline.tracks[entry.track_index][entry.item_index]
+
+    def set_selection(self, clip_id):
+        self.clip_id = clip_id
+        clip = self._selected_clip()
+        if clip is None:
+            self.status.set("No clip selected.")
+            return
+        try:
+            values = evaluate_effects(clip, clip.duration().to_seconds() / 2)
+            for key in ("brightness", "contrast", "saturation", "opacity", "scale", "rotate"):
+                self.values[key].set(values[key])
+            chain = get_chain(clip)
+            audio_values = {"volume": 1.0, "eq_freq": 1000, "eq_gain": 0.0, "fade_in": 0.0, "fade_out": 0.0}
+            if chain:
+                for node in chain._nodes:
+                    params = node.params
+                    if node.name == "volume":
+                        audio_values["volume"] = float(params.get("volume", 1.0).removesuffix("dB"))
+                    elif node.name == "equalizer":
+                        audio_values["eq_freq"] = int(float(params.get("f", 1000)))
+                        audio_values["eq_gain"] = float(params.get("g", 0.0))
+                    elif node.name == "afade" and params.get("t") == "in":
+                        audio_values["fade_in"] = float(params.get("d", 0.0))
+                    elif node.name == "afade" and params.get("t") == "out":
+                        audio_values["fade_out"] = float(params.get("d", 0.0))
+            for key, value in audio_values.items():
+                self.values[key].set(value)
+            self.status.set(f"Editing clip {self.clip_id[:8]} · {clip.duration().to_seconds():.2f}s")
+        except Exception as exc:
+            self.status.set(f"Could not inspect clip settings: {exc}")
+
+    def apply_video(self):
+        clip = self._selected_clip()
+        if clip is None:
+            self.status.set("Select a clip first.")
+            return
+        try:
+            set_effects(
+                clip,
+                brightness=self.values["brightness"].get(),
+                contrast=self.values["contrast"].get(),
+                saturation=self.values["saturation"].get(),
+                opacity=self.values["opacity"].get(),
+                scale=self.values["scale"].get(),
+                rotate=self.values["rotate"].get(),
+            )
+            self.project.save()
+            self.status.set("Video settings saved non-destructively.")
+            self.on_change()
+        except Exception as exc:
+            self.status.set(f"Video settings rejected: {exc}")
+
+    def apply_audio(self):
+        clip = self._selected_clip()
+        if clip is None:
+            self.status.set("Select a clip first.")
+            return
+        try:
+            volume = self.values["volume"].get()
+            frequency = self.values["eq_freq"].get()
+            eq_gain = self.values["eq_gain"].get()
+            fade_in = self.values["fade_in"].get()
+            fade_out = self.values["fade_out"].get()
+            duration = clip.duration().to_seconds()
+            if not 0 <= volume <= 4:
+                raise ValueError("volume must be between 0 and 4")
+            if not 20 <= frequency <= 20000:
+                raise ValueError("EQ frequency must be between 20 and 20000 Hz")
+            if not -24 <= eq_gain <= 24:
+                raise ValueError("EQ gain must be between -24 and 24 dB")
+            if fade_in < 0 or fade_out < 0 or fade_in > duration or fade_out > duration:
+                raise ValueError("fade durations must be within the clip duration")
+            chain = AudioChain()
+            if volume != 1.0:
+                chain.volume(volume)
+            if eq_gain != 0.0:
+                chain.simple_eq(frequency, eq_gain)
+            if fade_in > 0:
+                chain.fade_in(fade_in)
+            if fade_out > 0:
+                chain.fade_out(duration - fade_out, fade_out)
+            set_chain(clip, chain)
+            self.project.save()
+            self.status.set("Audio filters saved non-destructively.")
+            self.on_change()
+        except Exception as exc:
+            self.status.set(f"Audio settings rejected: {exc}")
+
+
 class PreviewPanel(ttk.Frame):
     """In-app still-frame preview and optional FFplay playback from the playhead."""
 
@@ -764,11 +925,14 @@ class ProductionWorkspace(ttk.Notebook):
         self.script_panel = ScriptPanel(self, on_change=self.refresh_storyboard)
         self.storyboard_panel = StoryboardPanel(self, on_change=self.refresh_storyboard)
         self.subtitle_panel = SubtitlePanel(self, on_log=self.on_log)
+        self.inspector_panel = ClipInspector(self, on_change=self._clip_settings_changed)
+        self.timeline_panel.on_selection = self.inspector_panel.set_selection
         self.add(self.timeline_workspace, text="Timeline")
         self.add(self.media_panel, text="Media")
         self.add(self.script_panel, text="Screenplay")
         self.add(self.storyboard_panel, text="Storyboard / Shots")
         self.add(self.subtitle_panel, text="Subtitles")
+        self.add(self.inspector_panel, text="Audio & Effects")
 
     def set_project(self, project):
         self.timeline_workspace.set_project(project)
@@ -776,6 +940,12 @@ class ProductionWorkspace(ttk.Notebook):
         self.script_panel.set_project(project)
         self.storyboard_panel.set_project(project)
         self.subtitle_panel.set_project(project)
+        self.inspector_panel.set_project(project)
+
+    def _clip_settings_changed(self):
+        self.timeline_panel.refresh()
+        self.preview_panel.set_project(self.timeline_workspace.project)
+        self.on_log("Clip audio/effect settings saved.")
 
     def refresh_storyboard(self):
         self.storyboard_panel.story = load_story(self.script_panel.project) if self.script_panel.project else StoryProject()
