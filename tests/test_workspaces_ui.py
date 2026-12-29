@@ -3,7 +3,7 @@ import tkinter as tk
 from filmtool import Project
 from filmtool.story import load_story
 from filmtool.subtitles import parse_srt, save_subtitle_track
-from filmtool_ui.workspaces import ProductionWorkspace
+from filmtool_ui.app import App
 
 
 def test_production_workspace_tabs_and_project_workflows(tmp_path):
@@ -11,8 +11,8 @@ def test_production_workspace_tabs_and_project_workflows(tmp_path):
     root.withdraw()
     try:
         project = Project.create(tmp_path / "workspace-project")
-        workspace = ProductionWorkspace(root)
-        workspace.pack(fill="both", expand=True)
+        app = App(root)
+        workspace = app.workspace
         workspace.set_project(project)
         root.update_idletasks()
         assert len(workspace.tabs()) == 5
