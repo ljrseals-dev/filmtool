@@ -52,8 +52,10 @@ class App:
         )
         self.language_picker.pack(side="right", padx=4)
         self.language_picker.bind("<<ComboboxSelected>>", self.apply_interface_language)
-        self.log = tk.Text(root, width=80, height=20, state="disabled")
-        self.log.pack(fill="both", expand=True, padx=8, pady=8)
+        self.timeline_panel = TimelinePanel(root, on_change=lambda: self.say("Timeline saved."))
+        self.timeline_panel.pack(fill="both", expand=True, padx=8, pady=(2, 4))
+        self.log = tk.Text(root, width=80, height=6, state="disabled")
+        self.log.pack(fill="x", padx=8, pady=(0, 8))
 
     def apply_interface_language(self, _event=None) -> None:
         language = self.interface_language.get()
@@ -75,6 +77,7 @@ class App:
         try:
             exists = (Path(folder) / "project.json").exists()
             self.project = (Project.load if exists else Project.create)(Path(folder))
+            self.timeline_panel.set_project(self.project)
             self.say(str(self.project.status()))
         except Exception as e:
             self.say(f"{ui_text('open_failed', self.interface_language.get())}: {e}")
@@ -84,6 +87,7 @@ class App:
             return self.say(ui_text("open_project_first", self.interface_language.get()))
         for name in filedialog.askopenfilenames():
             self.say(describe(self.project.add_clip(name)))
+        self.timeline_panel.refresh()
 
     def render(self) -> None:
         if not self.project:
