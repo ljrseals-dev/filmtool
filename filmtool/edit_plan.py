@@ -53,7 +53,7 @@ def load_latest_undo_token(project: Any) -> UndoToken | None:
     """Recover the latest still-applied edit snapshot after an application restart."""
     history_path = Path(project.root) / ".filmtool" / "edit_history.json"
     entries = _read_history(history_path)
-    event = next((item for item in reversed(entries) if item.get("status") == "applied"), None)
+    event = next((item for item in reversed(entries) if item.get("status") in ("applied", "pending")), None)
     if event is None:
         return None
     import opentimelineio as otio
@@ -185,7 +185,7 @@ def apply_edit_plan(payload: Mapping[str, Any], project: Any, *, approved: bool 
         "created_at": datetime.now(timezone.utc).isoformat(),
         "summary": plan["summary"],
         "operations": plan["operations"],
-        "status": "applied",
+        "status": "pending",
         "applied_operations": len(plan["operations"]),
         "undo_snapshot": str(snapshot_path.relative_to(project.root)),
     }
@@ -218,6 +218,8 @@ def apply_edit_plan(payload: Mapping[str, Any], project: Any, *, approved: bool 
                     RationalTime(op["duration_frames"], rate),
                 )
         project.save()
+        event["status"] = "applied"
+        _write_history(history_path, entries)
     except Exception as exc:
         project.timeline = snapshot
         event["status"] = "failed"
@@ -239,7 +241,7 @@ def undo_edit_plan(token: UndoToken, project: Any) -> None:
     history_path = Path(token.history_path)
     entries = _read_history(history_path)
     event = next((item for item in entries if item.get("id") == token.event_id), None)
-    if event is None or event.get("status") != "applied":
+    if event is None or event.get("status") not in ("applied", "pending"):
         raise ValueError("edit history entry is missing or no longer applied")
     event["status"] = "undone"
     event["undone_at"] = datetime.now(timezone.utc).isoformat()
