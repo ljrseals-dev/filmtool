@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0 (unreleased)
+
+- Added filmmaking prompt templates, five prompt disciplines and local SQLite records.
+- Added prompt hygiene, evaluation fixtures, version history, rollback and defensive patch audit.
+- Added schema-validated edit proposals and an opt-in desktop assistant panel.
+
 ## 0.10.0 (unreleased)
 
 - Added opt-in BCP-47 language preferences for editing and caption workflows.
