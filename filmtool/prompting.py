@@ -304,7 +304,7 @@ class PromptStore:
             raise ValueError("rule and incident/failure reason are required")
         ident = str(uuid.uuid4())
         with self._connect() as db:
-            db.execute("INSERT INTO patch_rules VALUES(?,?,?,?,?,?,?,?,?)",
+            db.execute("INSERT INTO patch_rules VALUES(?,?,?,?,?,?,?,?)",
                        (ident, rule, reason, "pending", _now(), _now(), None, "[]"))
         return ident
 
