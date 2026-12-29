@@ -104,7 +104,8 @@ milestone roadmap (M1–M9), acceptance criteria, and the autonomous-agent maste
 - `.prproj` interchange not implemented; use OTIO adapters (FCPXML/AAF/EDL).
 - FCPXML drops transitions; EDL allows one video track; effects and audio
   chains are not exported.
-- Timeline edit-plan application currently supports clip reorder and source-range trim only; other edit suggestions remain advisory.\n- The desktop assistant requires an explicitly configured model provider for generation; template browsing, prompt preview and validation work offline.
+- Timeline edit-plan application currently supports clip reorder and source-range trim only; other edit suggestions remain advisory.
+- The desktop assistant requires an explicitly configured model provider for generation; template browsing, prompt preview and validation work offline.
 
 ## License
 
