@@ -104,7 +104,7 @@ class App:
             "Overwrite export", f"The file already exists. Replace {output_path}?"
         ):
             return
-        timeline_snapshot = deepcopy(self.project.timeline)
+        timeline_snapshot = deepcopy(getattr(self.project, "timeline", None))
         for button in self.buttons:
             button.state(["disabled"])
         # Tkinter variables must only be read on the UI thread. Capture the
