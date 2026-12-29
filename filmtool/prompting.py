@@ -391,7 +391,7 @@ class PromptStore:
                     row = db.execute("SELECT passed FROM eval_runs WHERE id=?", (evidence_id,)).fetchone()
                     if row:
                         outcomes.append(bool(row["passed"]))
-                normalized = re.sub(r"\\W+", " ", rule["rule"].casefold()).strip()
+                normalized = re.sub(r"\W+", " ", rule["rule"].casefold()).strip()
                 duplicate_of = seen.get(normalized)
                 seen.setdefault(normalized, rule["id"])
                 passed = sum(outcomes)
