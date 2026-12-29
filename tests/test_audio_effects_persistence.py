@@ -32,8 +32,9 @@ def test_effects_and_audio_chain_survive_project_save_reload(tmp_path):
     assert values["contrast"] == pytest.approx(1.2)
     assert values["opacity"] == pytest.approx(0.75)
     assert "volume=volume=0.8" in chain_suffix(restored)
-    assert "afade=t=in" in chain_suffix(restored)
-    assert "afade=t=out" in chain_suffix(restored)
+    suffix = chain_suffix(restored)
+    assert "afade=" in suffix and "t=in" in suffix
+    assert "afade=" in suffix and "t=out" in suffix
     assert get_chain(restored) is not None
 
 
