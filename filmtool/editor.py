@@ -36,8 +36,8 @@ def _filmtool_metadata(item: Any) -> dict[str, Any]:
 
 
 def _assert_unlocked(track: otio.schema.Track) -> None:
-    settings = track.metadata.get("filmtool", {})
-    if isinstance(settings, dict) and settings.get("locked") is True:
+    settings = track.metadata.get("filmtool")
+    if settings is not None and hasattr(settings, "get") and settings.get("locked") is True:
         raise PermissionError(f"track {track.name!r} is locked")
 
 
