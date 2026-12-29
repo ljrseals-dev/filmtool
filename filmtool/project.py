@@ -53,7 +53,11 @@ def _digest(content: bytes) -> str:
 
 def _recover_project_save(root: Path) -> dict[str, Any] | None:
     """Restore the last committed snapshot if the two-file replace was interrupted."""
-    state_path = root / ".filmtool" / "save_state.json"
+    metadata_dir = root / ".filmtool"
+    snapshots_root = metadata_dir / "snapshots"
+    if metadata_dir.is_symlink() or snapshots_root.is_symlink():
+        raise RuntimeError("project recovery directories must not be symlinks")
+    state_path = metadata_dir / "save_state.json"
     if not state_path.exists():
         return None
     try:
@@ -66,8 +70,9 @@ def _recover_project_save(root: Path) -> dict[str, Any] | None:
     if not isinstance(relative_snapshot, str) or not relative_snapshot:
         raise RuntimeError("project save manifest has no snapshot directory")
     snapshot_dir = (root / relative_snapshot).resolve()
-    if not snapshot_dir.is_relative_to(root):
-        raise RuntimeError("project save snapshot escapes the project directory")
+    resolved_snapshots_root = snapshots_root.resolve()
+    if not snapshot_dir.is_relative_to(resolved_snapshots_root):
+        raise RuntimeError("project save snapshot escapes the snapshot directory")
 
     project_path = root / "project.json"
     timeline_path = root / "timeline.otio"
@@ -179,9 +184,9 @@ class Project:
         root = Path(root).resolve()
         meta_path = root / "project.json"
         otio_path = root / "timeline.otio"
+        save_state = _recover_project_save(root)
         if not meta_path.exists():
             raise FileNotFoundError(f"No project.json in {root}")
-        save_state = _recover_project_save(root)
         data = json.loads(meta_path.read_text(encoding="utf-8"))
         timeline = None
         if not (save_state is not None and save_state.get("timeline_sha256") is None):
