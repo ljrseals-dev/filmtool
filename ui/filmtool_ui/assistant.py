@@ -65,6 +65,7 @@ def open_assistant(app) -> None:
 
     status = tk.StringVar(value="Offline. Prompt preview is local; model use is disabled.")
     ttk.Label(frame, textvariable=status).pack(anchor="w", pady=4)
+    app.assistant_status_var = status
     ttk.Label(frame, text="Prompt preview").pack(anchor="w")
     prompt_view = tk.Text(frame, height=7, wrap="word", state="disabled")
     prompt_view.pack(fill="both", expand=True)
@@ -144,10 +145,12 @@ def open_assistant(app) -> None:
                     )
                 except Exception as exc:
                     rendered += "\n\nLocal provenance recording failed: " + str(exc)
-                app.results.put(("assistant", rendered))
-                app.results.put(("assistant_status", "Response received; schema-valid." if valid else "Response received; schema validation failed."))
+                plan_json = rendered if valid and template.id == "timeline-edit-plan" else None
+                status_text = "Response received; schema-valid." if valid else "Response received; schema validation failed."
+                app.results.put(("assistant", rendered, plan_json, status_text))
 
             threading.Thread(target=worker, daemon=True).start()
+            app.root.after(200, app.poll)
         except Exception as exc:
             messagebox.showerror("Assistant request blocked", str(exc), parent=win)
 
