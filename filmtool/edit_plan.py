@@ -135,12 +135,17 @@ def apply_edit_plan(payload: Mapping[str, Any], project: Any, *, approved: bool 
             if op["kind"] == "reorder_clips":
                 track = tracks[op["track"]]
                 ordered = {clip.name: clip for clip in track}
-                track.clear()
+                for _ in range(len(track)):
+                    del track[0]
                 for name in op["clip_names"]:
                     track.append(ordered[name])
             elif op["kind"] == "trim_clip":
                 clip = clips[op["clip_name"]]
                 rate = clip.source_range.start_time.rate
+                available = getattr(clip.media_reference, "available_range", None)
+                end_frame = op["start_frame"] + op["duration_frames"]
+                if available is not None and end_frame > available.duration.value:
+                    raise ValueError("trim exceeds the source media available range")
                 from opentimelineio.opentime import RationalTime
                 clip.source_range = type(clip.source_range)(
                     RationalTime(op["start_frame"], rate),
