@@ -63,6 +63,8 @@ def test_project_load_recovers_an_interrupted_two_file_save(tmp_path: Path):
     loaded = Project.load(root)
     assert loaded.name == "Committed generation"
     assert loaded.timeline.name == "Committed timeline"
+    assert loaded.recovery_performed is True
+    assert loaded.status()["recovered_from_interrupted_save"] is True
 
 
 def test_legacy_project_without_save_manifest_still_loads(tmp_path: Path):
@@ -73,6 +75,7 @@ def test_legacy_project_without_save_manifest_still_loads(tmp_path: Path):
     loaded = Project.load(root)
     assert loaded.name == "Legacy"
     assert loaded.timeline is not None
+    assert loaded.recovery_performed is False
 
 
 def test_project_recovery_fails_closed_on_corrupt_snapshot(tmp_path: Path):
