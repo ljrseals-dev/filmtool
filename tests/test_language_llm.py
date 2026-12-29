@@ -82,3 +82,33 @@ def test_llm_provider_failure_is_reported(monkeypatch):
     result = OpenAICompatibleClient(LLMConfig(enabled=True)).complete("Outline")
     assert result.status == StageStatus.FAILED
     assert "unavailable" in result.error
+
+
+
+def test_llm_timeout_is_reported_without_retry(monkeypatch):
+    from filmtool import llm
+    calls = []
+    def timeout(*args, **kwargs):
+        calls.append(True)
+        raise TimeoutError("timed out")
+    monkeypatch.setattr(llm, "urlopen", timeout)
+    result = OpenAICompatibleClient(LLMConfig(enabled=True)).complete("Outline")
+    assert result.status == StageStatus.FAILED
+    assert "unavailable" in result.error
+    assert len(calls) == 1
+
+
+def test_llm_malformed_json_is_failed(monkeypatch):
+    from filmtool import llm
+    class Response:
+        status = 200
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self, limit):
+            return b"not-json"
+    monkeypatch.setattr(llm, "urlopen", lambda *args, **kwargs: Response())
+    result = OpenAICompatibleClient(LLMConfig(enabled=True)).complete("Outline")
+    assert result.status == StageStatus.FAILED
+    assert "invalid provider response" in result.error

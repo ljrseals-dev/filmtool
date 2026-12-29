@@ -3,7 +3,7 @@
 Agnostic, local-first filmmaking toolkit. OTIO is the canonical timeline; the
 renderer is pluggable; every stage reports honest capability status.
 
-**Version:** 0.9.0 (Alpha)
+**Version:** 0.11.0 (Alpha)
 
 ## What's implemented
 
@@ -35,7 +35,13 @@ renderer is pluggable; every stage reports honest capability status.
 - **Structured StageResult** on every stage.
 - **CI** — GitHub Actions runs pytest on Python 3.10–3.12 with FFmpeg.
 
-## Optional language and LLM assistance\n\nLanguage preferences and an OpenAI-compatible LLM client are available as explicit opt-ins. Both are disabled by default; Filmtool does not download models or send media automatically. Local Ollama/LM Studio endpoints are supported, while remote endpoints require explicit HTTPS opt-in. Model responses are advisory text and never modify timelines or execute actions. See [docs/LLM_AND_LANGUAGE.md](docs/LLM_AND_LANGUAGE.md).\n\n## Installation
+## Optional language and LLM assistance
+
+Language preferences and OpenAI-compatible LLM assistance are opt-in and disabled by default. Local Ollama/LM Studio endpoints and explicitly authorized remote HTTPS endpoints are supported. No media is attached automatically.
+
+The desktop assistant includes filmmaking prompt templates, evaluation records, prompt version history, hygiene checks, five-question diagnostics, defensive patch audits, structured edit-plan validation, preview, explicit apply and undo. See [docs/PROMPT_PLAYBOOK_INTEGRATION.md](docs/PROMPT_PLAYBOOK_INTEGRATION.md) and [docs/LLM_AND_LANGUAGE.md](docs/LLM_AND_LANGUAGE.md).
+
+## Installation
 
 ```bash
 pip install -e .
@@ -98,7 +104,8 @@ milestone roadmap (M1–M9), acceptance criteria, and the autonomous-agent maste
 - `.prproj` interchange not implemented; use OTIO adapters (FCPXML/AAF/EDL).
 - FCPXML drops transitions; EDL allows one video track; effects and audio
   chains are not exported.
-- The desktop shell only opens or creates projects, adds clips and renders.
+- Timeline edit-plan application currently supports clip reorder and source-range trim only; other edit suggestions remain advisory.
+- The desktop assistant requires an explicitly configured model provider for generation; template browsing, prompt preview and validation work offline.
 
 ## License
 
