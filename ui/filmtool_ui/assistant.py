@@ -7,7 +7,7 @@ import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from filmtool.edit_plan import apply_edit_plan, preview_edit_plan, undo_edit_plan
+from filmtool.edit_plan import apply_edit_plan, preview_edit_plan, undo_edit_plan, validate_edit_plan
 from filmtool.llm import LLMConfig, OpenAICompatibleClient
 from filmtool.prompting import (
     TEMPLATE_BY_ID, TEMPLATES, PromptStore, validate_template_output,
@@ -119,6 +119,8 @@ def open_assistant(app) -> None:
                 if result.ok:
                     try:
                         parsed = validate_template_output(template.id, str(result.data))
+                        if template.id == "timeline-edit-plan":
+                            parsed = validate_edit_plan(parsed, app.project)
                         rendered = json.dumps(parsed, ensure_ascii=False, indent=2)
                         valid = True
                     except Exception as exc:
@@ -157,6 +159,7 @@ def open_assistant(app) -> None:
     ttk.Label(frame, text="Structured edit plan JSON — preview first; only clip reorder and trim can currently be applied").pack(anchor="w", pady=(8, 0))
     plan_box = tk.Text(frame, height=5, wrap="word")
     plan_box.pack(fill="x")
+    app.assistant_plan_box = plan_box
     plan_box.insert("1.0", '{"schema_version":"1.0","summary":"Edit proposal","operations":[]}')
 
     def preview_plan():
