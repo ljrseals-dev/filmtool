@@ -45,6 +45,8 @@ class PromptTemplate:
     )
 
     def build(self, values: Mapping[str, Any], language: str = "en") -> str:
+        if not isinstance(values, Mapping):
+            raise ValueError("template inputs must be a JSON object")
         missing = [key for key in self.required_inputs
                    if key not in values or values[key] in (None, "")]
         if missing:
