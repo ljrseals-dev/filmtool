@@ -21,7 +21,7 @@ from .effects import set_effects, evaluate_effects
 from .language import LanguageSettings, normalize_language_tag
 from .llm import LLMConfig, OpenAICompatibleClient
 from .prompting import TEMPLATES, TEMPLATE_BY_ID, PromptStore, hygiene_check, diagnose, validate_template_output
-from .edit_plan import validate_edit_plan, preview_edit_plan, apply_edit_plan, undo_edit_plan
+from .edit_plan import validate_edit_plan, preview_edit_plan, apply_edit_plan, undo_edit_plan, load_latest_undo_token
 
 __all__ = [
     "StageStatus",
@@ -66,4 +66,5 @@ __all__ = [
     "preview_edit_plan",
     "apply_edit_plan",
     "undo_edit_plan",
+    "load_latest_undo_token",
 ]
