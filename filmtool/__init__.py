@@ -17,7 +17,7 @@ from .proxy import generate_proxy
 from .flattener import flatten_timeline, FilterGraph
 from .project import Project, MediaEntry
 from .mixing import set_chain, get_chain
-from .effects import set_effects, evaluate_effects
+from .effects import set_effects, evaluate_effects\nfrom .language import LanguageSettings, normalize_language_tag\nfrom .llm import LLMConfig, OpenAICompatibleClient
 
 __all__ = [
     "StageStatus",

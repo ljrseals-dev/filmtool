@@ -13,7 +13,7 @@ dependencies = [
 readme = "README.md"
 license = {text = "MIT"}
 authors = [{name = "ljrseals-dev"}]
-keywords = ["filmmaking", "nle", "opentimelineio", "ffmpeg", "keyframes", "asr"]
+keywords = ["filmmaking", "nle", "opentimelineio", "ffmpeg", "keyframes", "asr", "llm", "multilingual"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
