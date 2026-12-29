@@ -82,6 +82,9 @@ def validate_edit_plan(payload: Mapping[str, Any], project: Any | None = None) -
 def _tracks(project: Any) -> dict[str, Any]:
     if project.timeline is None:
         raise ValueError("project has no timeline")
+    names = [track.name for track in project.timeline.tracks]
+    if len(names) != len(set(names)):
+        raise ValueError("track names must be unique for edit-plan targeting")
     return {track.name: track for track in project.timeline.tracks}
 
 
@@ -144,8 +147,11 @@ def apply_edit_plan(payload: Mapping[str, Any], project: Any, *, approved: bool 
                 rate = clip.source_range.start_time.rate
                 available = getattr(clip.media_reference, "available_range", None)
                 end_frame = op["start_frame"] + op["duration_frames"]
-                if available is not None and end_frame > available.duration.value:
-                    raise ValueError("trim exceeds the source media available range")
+                if available is not None:
+                    lower = available.start_time.value
+                    upper = lower + available.duration.value
+                    if op["start_frame"] < lower or end_frame > upper:
+                        raise ValueError("trim exceeds the source media available range")
                 from opentimelineio.opentime import RationalTime
                 clip.source_range = type(clip.source_range)(
                     RationalTime(op["start_frame"], rate),
