@@ -9,6 +9,7 @@ from tkinter import filedialog, ttk
 
 from filmtool import FFmpegRenderer, Project, RenderManager
 from .assistant import open_assistant
+from filmtool.localization import ui_text
 
 
 def describe(result) -> str:
@@ -30,18 +31,36 @@ class App:
         self.assistant_window = None
         self.assistant_output = None
         self.undo_token = None
-        root.title("filmtool")
+        self.interface_language = tk.StringVar(value="en")
+        root.title(ui_text("app_title", self.interface_language.get()))
         bar = ttk.Frame(root, padding=8)
         bar.pack(fill="x")
         self.buttons = []
-        for text, command in (("Open or create project", self.open),
-                              ("Add media", self.add), ("Render", self.render),
-                              ("AI Prompt Assistant", self.open_assistant)):
-            button = ttk.Button(bar, text=text, command=command)
+        self.button_keys = []
+        for key, command in (("open_project", self.open),
+                             ("add_media", self.add), ("render", self.render),
+                             ("assistant", self.open_assistant)):
+            button = ttk.Button(bar, text=ui_text(key, self.interface_language.get()), command=command)
             button.pack(side="left", padx=4)
             self.buttons.append(button)
+            self.button_keys.append(key)
+        self.language_label = ttk.Label(bar, text=ui_text("interface_language", self.interface_language.get()))
+        self.language_label.pack(side="right", padx=(8, 2))
+        self.language_picker = ttk.Combobox(
+            bar, textvariable=self.interface_language, values=("en", "es", "fr"),
+            state="readonly", width=6,
+        )
+        self.language_picker.pack(side="right", padx=4)
+        self.language_picker.bind("<<ComboboxSelected>>", self.apply_interface_language)
         self.log = tk.Text(root, width=80, height=20, state="disabled")
         self.log.pack(fill="both", expand=True, padx=8, pady=8)
+
+    def apply_interface_language(self, _event=None) -> None:
+        language = self.interface_language.get()
+        self.root.title(ui_text("app_title", language))
+        self.language_label.configure(text=ui_text("interface_language", language))
+        for button, key in zip(self.buttons, self.button_keys):
+            button.configure(text=ui_text(key, language))
 
     def say(self, line: str) -> None:
         self.log.configure(state="normal")
@@ -58,11 +77,11 @@ class App:
             self.project = (Project.load if exists else Project.create)(Path(folder))
             self.say(str(self.project.status()))
         except Exception as e:
-            self.say(f"open failed: {e}")
+            self.say(f"{ui_text('open_failed', self.interface_language.get())}: {e}")
 
     def add(self) -> None:
         if not self.project:
-            return self.say("Open a project first.")
+            return self.say(ui_text("open_project_first", self.interface_language.get()))
         for name in filedialog.askopenfilenames():
             self.say(describe(self.project.add_clip(name)))
 
@@ -74,13 +93,13 @@ class App:
             return
         for button in self.buttons:
             button.state(["disabled"])
-        self.say("Rendering...")
+        self.say(ui_text("rendering", self.interface_language.get()))
 
         def work(project=self.project):
             try:
                 self.results.put(describe(render(project, Path(out))))
             except Exception as e:
-                self.results.put(f"render failed: {e}")
+                self.results.put(f"{ui_text('render_failed', self.interface_language.get())}: {e}")
 
         threading.Thread(target=work, daemon=True).start()
         self.root.after(200, self.poll)
