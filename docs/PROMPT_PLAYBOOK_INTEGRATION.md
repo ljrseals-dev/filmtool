@@ -59,6 +59,16 @@ timeline edit-plan templates. Each declares purpose, task, required and
 optional inputs, output contract, safety constraints, evaluation fixture IDs,
 version, provenance and limitations.
 
+## Language and localization
+
+The desktop shell exposes an offline interface-language selector for English,
+Spanish and French, with regional BCP-47 tags resolving to their primary UI
+language. The assistant response-language field accepts regional BCP-47 tags
+and is independent of the interface locale. Subtitle translation emits a
+separate translated-cue field and does not overwrite the source subtitle data.
+The assistant panel's secondary control labels remain English in this
+milestone; full application-wide UI localization is not yet complete.
+
 ## Persistence and privacy
 
 Prompt records live in the selected project's `.filmtool/prompts.sqlite3`.
