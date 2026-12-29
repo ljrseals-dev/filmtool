@@ -6,6 +6,7 @@ import pytest
 
 from filmtool.edit_plan import (
     apply_edit_plan, preview_edit_plan, undo_edit_plan, validate_edit_plan,
+    load_latest_undo_token,
 )
 
 
@@ -91,3 +92,20 @@ def test_malformed_and_ambiguous_plans_fail_closed(tmp_path):
     }]}
     with pytest.raises(ValueError):
         validate_edit_plan(bad, project)
+
+
+
+def test_undo_snapshot_and_history_survive_application_restart(tmp_path):
+    project = FakeProject(tmp_path)
+    plan = {"schema_version": "1.0", "summary": "Persisted reorder", "operations": [{
+        "kind": "reorder_clips", "track": "V1", "clip_names": ["B", "A"],
+        "rationale": "Test persistent recovery",
+    }]}
+    apply_edit_plan(plan, project, approved=True)
+    recovered = load_latest_undo_token(project)
+    assert recovered is not None
+    assert Path(recovered.snapshot_path).is_file()
+    undo_edit_plan(recovered, project)
+    assert [clip.name for clip in project.timeline.tracks[0]] == ["A", "B"]
+    history = (tmp_path / ".filmtool" / "edit_history.json").read_text()
+    assert '"status": "undone"' in history
