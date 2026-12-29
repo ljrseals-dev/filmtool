@@ -236,13 +236,13 @@ def apply_edit_plan(payload: Mapping[str, Any], project: Any, *, approved: bool 
 def undo_edit_plan(token: UndoToken, project: Any) -> None:
     if not isinstance(token, UndoToken) or token.project_root != str(project.root):
         raise ValueError("undo token does not belong to this project")
-    project.timeline = deepcopy(token.timeline_snapshot)
-    project.save()
     history_path = Path(token.history_path)
     entries = _read_history(history_path)
     event = next((item for item in entries if item.get("id") == token.event_id), None)
     if event is None or event.get("status") not in ("applied", "pending"):
         raise ValueError("edit history entry is missing or no longer applied")
+    project.timeline = deepcopy(token.timeline_snapshot)
+    project.save()
     event["status"] = "undone"
     event["undone_at"] = datetime.now(timezone.utc).isoformat()
     _write_history(history_path, entries)
