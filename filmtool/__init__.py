@@ -1,5 +1,5 @@
 """Agnostic, local-first filmmaking toolkit."""
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 from .stage import StageStatus, StageResult
 from .keyframes import Keyframe, KeyframeTrack, cubic_bezier
@@ -15,6 +15,7 @@ from .renderer import Renderer, RenderCapabilities, FFmpegRenderer
 from .render_manager import RenderManager
 from .proxy import generate_proxy
 from .flattener import flatten_timeline, FilterGraph
+from .project import Project, MediaEntry
 
 __all__ = [
     "StageStatus",
@@ -39,4 +40,6 @@ __all__ = [
     "generate_proxy",
     "flatten_timeline",
     "FilterGraph",
+    "Project",
+    "MediaEntry",
 ]

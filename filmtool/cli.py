@@ -14,6 +14,7 @@ from .captions import (
     segments_to_srt,
     segments_to_vtt,
 )
+from .project import Project
 from .render_manager import RenderManager
 from .renderer import FFmpegRenderer
 from .stage import StageStatus
@@ -59,7 +60,7 @@ def main(argv: list[str] | None = None) -> None:
 
     rp = sub.add_parser("render", help="Render a timeline")
     rp.add_argument("--project", type=Path,
-                    help="Path to an .otio timeline (omit for a 4s demo)")
+                    help="Path to a filmtool project directory or .otio file")
     rp.add_argument("--fps", type=float, default=30.0)
     rp.add_argument("--width", type=int, default=1920)
     rp.add_argument("--height", type=int, default=1080)
@@ -74,6 +75,16 @@ def main(argv: list[str] | None = None) -> None:
     cp.add_argument("--out", type=Path, required=True)
     cp.add_argument("--format", choices=["srt", "vtt"], default="srt")
 
+    pi = sub.add_parser("project-init", help="Create a new filmtool project")
+    pi.add_argument("root", type=Path)
+    pi.add_argument("--name", default=None)
+    pi.add_argument("--fps", type=float, default=30.0)
+    pi.add_argument("--width", type=int, default=1920)
+    pi.add_argument("--height", type=int, default=1080)
+
+    ps = sub.add_parser("project-status", help="Show project status")
+    ps.add_argument("root", type=Path)
+
     args = parser.parse_args(argv)
 
     if args.cmd == "capabilities":
@@ -81,13 +92,35 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(asdict(caps), indent=2))
         return
 
+    if args.cmd == "project-init":
+        proj = Project.create(
+            args.root, name=args.name, fps=args.fps,
+            width=args.width, height=args.height,
+        )
+        print(json.dumps(proj.status(), indent=2))
+        return
+
+    if args.cmd == "project-status":
+        proj = Project.load(args.root)
+        print(json.dumps(proj.status(), indent=2))
+        return
+
     if args.cmd == "render":
+        project_dir = None
         if args.project:
-            tl = _load_timeline(args.project)
-            project_dir = args.project.parent
+            p = Path(args.project)
+            if p.is_dir() and (p / "project.json").exists():
+                proj = Project.load(p)
+                tl = proj.timeline
+                project_dir = proj.root
+                args.fps = proj.fps
+                args.width = proj.width
+                args.height = proj.height
+            else:
+                tl = _load_timeline(p)
+                project_dir = p.parent
         else:
             tl = _demo_timeline(args.fps)
-            project_dir = None
 
         renderer = FFmpegRenderer(prefer_gpu=not args.no_gpu)
         mgr = RenderManager(renderer, Path(".filmtool/cache"))
