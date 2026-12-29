@@ -48,4 +48,8 @@ __all__ = [
     "set_chain",
     "get_chain",
     "evaluate_effects",
+    "LanguageSettings",
+    "normalize_language_tag",
+    "LLMConfig",
+    "OpenAICompatibleClient",
 ]
