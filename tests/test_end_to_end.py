@@ -8,7 +8,7 @@ from filmtool.project import Project
 from filmtool.render_manager import RenderManager
 from filmtool.renderer import FFmpegRenderer
 
-from .test_flattener import FPS, clip, make, pixel, timeline
+from test_flattener import FPS, clip, make, pixel, timeline
 
 pytestmark = pytest.mark.skipif(
     shutil.which("ffmpeg") is None, reason="ffmpeg not installed")

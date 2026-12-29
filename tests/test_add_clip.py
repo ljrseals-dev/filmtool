@@ -10,7 +10,7 @@ from filmtool.captions import WhisperCaptioner
 from filmtool.project import Project
 from filmtool.stage import StageStatus
 
-from .test_flattener import FPS, make
+from test_flattener import FPS, make
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")

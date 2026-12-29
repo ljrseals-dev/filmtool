@@ -8,7 +8,7 @@ from filmtool.audio import AudioChain, FilterNode
 from filmtool.flattener import flatten_timeline
 from filmtool.mixing import set_chain
 
-from .test_flattener import FPS, clip, make, render, timeline
+from test_flattener import FPS, clip, make, render, timeline
 
 
 def gain(db):

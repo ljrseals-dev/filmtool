@@ -8,7 +8,7 @@ from filmtool.effects import evaluate_effects, set_effects
 from filmtool.flattener import flatten_timeline
 from filmtool.keyframes import Keyframe, KeyframeTrack
 
-from .test_flattener import FPS, clip, make, pixel, render, timeline
+from test_flattener import FPS, clip, make, pixel, render, timeline
 
 
 def test_round_trip_through_otio():

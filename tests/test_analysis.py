@@ -7,7 +7,7 @@ import pytest
 from filmtool.analysis import retime_captions, scene_detect, track_objects
 from filmtool.stage import StageStatus
 
-from .test_flattener import FPS, clip, timeline
+from test_flattener import FPS, clip, timeline
 
 
 def test_retime_drops_and_trims(tmp_path):
