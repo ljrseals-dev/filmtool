@@ -13,10 +13,10 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def make_video(path):
+def make_video(path, color='red'):
     subprocess.run([
         "ffmpeg", "-hide_banner", "-v", "error", "-y",
-        "-f", "lavfi", "-i", "color=c=red:s=64x36:r=10:d=1",
+        "-f", "lavfi", "-i", f"color=c={color}:s=64x36:r=10:d=1",
         "-f", "lavfi", "-i", "sine=duration=1",
         "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path),
     ], check=True)
@@ -52,7 +52,7 @@ def test_duplicate_ingest_and_missing_media_detection(tmp_path):
 def test_relink_requires_checksum_match_or_explicit_override(tmp_path):
     project = Project.create(tmp_path / "project")
     original = make_video(tmp_path / "original.mp4")
-    replacement = make_video(tmp_path / "replacement.mp4")
+    replacement = make_video(tmp_path / "replacement.mp4", color="blue")
     ingest_media(project, [original])
     original.unlink()
     with pytest.raises(PermissionError, match="checksum differs"):
@@ -72,3 +72,22 @@ def test_thumbnail_is_generated_without_changing_source(tmp_path):
     assert result.ok, result.error
     assert result.data.is_file()
     assert video.read_bytes() == before
+
+
+
+def test_image_ingestion_and_timeline_placement(tmp_path):
+    project = Project.create(tmp_path / "project", fps=24)
+    image = tmp_path / "still.png"
+    subprocess.run([
+        "ffmpeg", "-hide_banner", "-v", "error", "-y",
+        "-f", "lavfi", "-i", "color=c=green:s=64x36",
+        "-frames:v", "1", str(image),
+    ], check=True)
+    imported = ingest_media(project, [image])[0]
+    assert imported.ok
+    assert project.media["still"].kind == "image"
+    placed = project.add_clip(image)
+    assert placed.ok
+    assert placed.metadata["media_kind"] == "image"
+    clip = project.timeline.tracks[0][0]
+    assert clip.source_range.duration.to_seconds() == 5.0
