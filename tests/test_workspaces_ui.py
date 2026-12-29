@@ -1,9 +1,18 @@
+import os
 import tkinter as tk
+
+import pytest
 
 from filmtool import Project
 from filmtool.story import load_story
 from filmtool.subtitles import parse_srt, save_subtitle_track
 from filmtool_ui.app import App
+
+
+pytestmark = pytest.mark.skipif(
+    not os.environ.get("DISPLAY"),
+    reason="Tk desktop smoke test requires a display server (Xvfb in CI)",
+)
 
 
 def test_production_workspace_tabs_and_project_workflows(tmp_path):
