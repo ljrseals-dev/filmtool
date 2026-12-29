@@ -188,7 +188,7 @@ def save_subtitle_track(project: Project, track: SubtitleTrack) -> Path:
     errors = validate_subtitle_track(track)
     if errors:
         raise ValueError("invalid subtitle track: " + "; ".join(errors))
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", track.id):
+    if not isinstance(track.id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", track.id):
         raise ValueError("subtitle track ID contains unsafe path characters")
     metadata_dir = project.root / ".filmtool"
     subtitle_dir = metadata_dir / "subtitles"
