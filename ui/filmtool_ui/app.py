@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import queue
 import threading
+from copy import deepcopy
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from filmtool import FFmpegRenderer, Project, RenderManager
 from .assistant import open_assistant
@@ -18,10 +19,11 @@ def describe(result) -> str:
     return f"{result.stage}: {result.status.value} {detail}"
 
 
-def render(project: Project, out: Path):
+def render(project: Project, out: Path, timeline=None):
     manager = RenderManager(FFmpegRenderer(), project.root / ".filmtool" / "cache")
+    timeline_snapshot = timeline if timeline is not None else project.timeline
     return manager.render_resumable(
-        project.timeline, out, project.fps, project.width, project.height,
+        timeline_snapshot, out, project.fps, project.width, project.height,
         project_dir=project.root)
 
 
@@ -97,6 +99,12 @@ class App:
         out = filedialog.asksaveasfilename(defaultextension=".mp4")
         if not out:
             return
+        output_path = Path(out)
+        if output_path.exists() and not messagebox.askyesno(
+            "Overwrite export", f"The file already exists. Replace {output_path}?"
+        ):
+            return
+        timeline_snapshot = deepcopy(self.project.timeline)
         for button in self.buttons:
             button.state(["disabled"])
         # Tkinter variables must only be read on the UI thread. Capture the
@@ -104,9 +112,9 @@ class App:
         render_failed = ui_text("render_failed", self.interface_language.get())
         self.say(ui_text("rendering", self.interface_language.get()))
 
-        def work(project=self.project, failure_label=render_failed):
+        def work(project=self.project, timeline=timeline_snapshot, failure_label=render_failed):
             try:
-                self.results.put(describe(render(project, Path(out))))
+                self.results.put(describe(render(project, output_path, timeline=timeline)))
             except Exception as e:
                 self.results.put(f"{failure_label}: {e}")
 
