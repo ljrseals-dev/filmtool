@@ -155,6 +155,14 @@ def hygiene_check(prompt: str) -> dict[str, Any]:
     }
 
 
+DIAGNOSTIC_QUESTIONS = (
+    ("Can the model perform the target behavior at all?", "Test a simple, clear input with a minimal prompt. Ignore edge cases for this first check."),
+    ("Does it work on the exact failing input with a clean prompt?", "Use the failing input and the simplest possible prompt. Check whether the model succeeds."),
+    ("Is the failure about response shape rather than content?", "Compare the raw response with the output contract. Check missing fields, extra prose or malformed structure."),
+    ("Does the model honor the failing constraint when stated alone?", "Isolate the constraint and test it with the same input. A failure in isolation points to a capability/input issue."),
+    ("Does the failure happen consistently across repeated runs?", "Repeat the unchanged failing case five times. Determine whether it fails every time or only intermittently."),
+)
+
 DIAGNOSTIC_OUTCOMES = {
     "capability": "The target behavior may exceed model capability; use a capable model or deterministic tool.",
     "input_capability": "The failing input type needs a fallback or narrower task contract.",
@@ -165,23 +173,42 @@ DIAGNOSTIC_OUTCOMES = {
 }
 
 
-def diagnose(answers: Iterable[bool]) -> dict[str, str]:
+def diagnose(answers: Iterable[bool]) -> dict[str, Any]:
+    """Follow the original five-question adaptive decision tree.
+
+    Stop as soon as a branch reaches a diagnosis; do not require answers to
+    questions that are not reached on that path.
+    """
     values = list(answers)
-    if len(values) != 5 or any(type(v) is not bool for v in values):
-        raise ValueError("diagnostic requires exactly five boolean answers")
-    if not values[0]:
-        outcome = "capability"
-    elif not values[1]:
-        outcome = "input_capability"
-    elif values[2]:
-        outcome = "format"
-    elif not values[3]:
-        outcome = "interference"
-    elif values[4]:
-        outcome = "behavioral"
-    else:
-        outcome = "intermittent"
-    return {"outcome": outcome, "recommendation": DIAGNOSTIC_OUTCOMES[outcome]}
+    if len(values) > len(DIAGNOSTIC_QUESTIONS) or any(type(v) is not bool for v in values):
+        raise ValueError("diagnostic accepts up to five boolean answers")
+    outcome = None
+    next_question = 0
+    for index, answer in enumerate(values):
+        next_question = index + 1
+        if index == 0 and not answer:
+            outcome = "capability"
+        elif index == 1 and not answer:
+            outcome = "input_capability"
+        elif index == 2 and answer:
+            outcome = "format"
+        elif index == 3 and not answer:
+            outcome = "interference"
+        elif index == 4:
+            outcome = "behavioral" if answer else "intermittent"
+        if outcome is not None:
+            if index != len(values) - 1:
+                raise ValueError("answers continue after the diagnostic reached a result")
+            return {
+                "complete": True, "outcome": outcome,
+                "recommendation": DIAGNOSTIC_OUTCOMES[outcome],
+            }
+    return {
+        "complete": False, "next_question": next_question,
+        "question": DIAGNOSTIC_QUESTIONS[next_question][0],
+        "hint": DIAGNOSTIC_QUESTIONS[next_question][1],
+    }
+
 
 
 class PromptStore:
@@ -300,6 +327,8 @@ class PromptStore:
     def record_diagnostic(self, answers: Iterable[bool]) -> str:
         values = list(answers)
         result = diagnose(values)
+        if not result["complete"]:
+            raise ValueError("diagnostic is incomplete")
         ident = str(uuid.uuid4())
         with self._connect() as db:
             db.execute("INSERT INTO diagnostics VALUES(?,?,?,?,?)",

@@ -11,7 +11,7 @@ from filmtool.edit_plan import apply_edit_plan, preview_edit_plan, undo_edit_pla
 from filmtool.llm import LLMConfig, OpenAICompatibleClient
 from filmtool.prompting import (
     TEMPLATE_BY_ID, TEMPLATES, PromptStore, validate_template_output,
-    hygiene_check, diagnose,
+    hygiene_check, diagnose, DIAGNOSTIC_QUESTIONS,
 )
 
 
@@ -19,8 +19,17 @@ def open_assistant(app) -> None:
     if app.project is None:
         app.say("Open a project before using the AI assistant.")
         return
-    if getattr(app, "undo_token", None) is None:
-        app.undo_token = load_latest_undo_token(app.project)
+    project = app.project
+    try:
+        if getattr(app, "undo_token", None) is None:
+            app.undo_token = load_latest_undo_token(project)
+    except Exception as exc:
+        messagebox.showerror("Edit recovery", str(exc), parent=app.root)
+        return
+
+    def ensure_same_project():
+        if app.project is not project:
+            raise RuntimeError("The active project changed. Close and reopen the assistant for the current project.")
     if getattr(app, "assistant_window", None) is not None:
         try:
             if app.assistant_window.winfo_exists():
@@ -31,6 +40,13 @@ def open_assistant(app) -> None:
 
     win = tk.Toplevel(app.root)
     app.assistant_window = win
+    def close_assistant():
+        app.assistant_window = None
+        app.assistant_output = None
+        app.assistant_plan_box = None
+        app.assistant_status_var = None
+        win.destroy()
+    win.protocol("WM_DELETE_WINDOW", close_assistant)
     win.title("Filmtool AI Prompt Assistant — opt-in")
     win.geometry("900x780")
     frame = ttk.Frame(win, padding=10)
@@ -127,7 +143,7 @@ def open_assistant(app) -> None:
                     try:
                         parsed = validate_template_output(template.id, str(result.data))
                         if template.id == "timeline-edit-plan":
-                            parsed = validate_edit_plan(parsed, app.project)
+                            parsed = validate_edit_plan(parsed, project)
                         rendered = json.dumps(parsed, ensure_ascii=False, indent=2)
                         valid = True
                     except Exception as exc:
@@ -135,7 +151,7 @@ def open_assistant(app) -> None:
                 else:
                     rendered = result.error or result.reason or result.status.value
                 try:
-                    store = PromptStore(app.project.root / ".filmtool" / "prompts.sqlite3")
+                    store = PromptStore(project.root / ".filmtool" / "prompts.sqlite3")
                     versions = store.history(template.id)
                     if not any(v["version"] == template.version for v in versions):
                         store.save_prompt_version(
@@ -169,7 +185,7 @@ def open_assistant(app) -> None:
     discipline_actions.pack(fill="x", pady=4)
 
     def store_for_project():
-        return PromptStore(app.project.root / ".filmtool" / "prompts.sqlite3")
+        return PromptStore(project.root / ".filmtool" / "prompts.sqlite3")
 
     def hygiene_report():
         try:
@@ -242,22 +258,32 @@ def open_assistant(app) -> None:
             messagebox.showerror("Evaluation case rejected", str(exc), parent=win)
 
     def diagnostic():
-        raw = simpledialog.askstring(
-            "Five-question diagnostic",
-            "Enter exactly five answers separated by commas (yes/no), in question order:",
-            parent=win,
-        )
-        if raw is None:
-            return
+        answers = []
         try:
-            parts = [part.strip().lower() for part in raw.split(",")]
-            if any(part not in ("yes", "no") for part in parts):
-                raise ValueError("Answers must be yes or no.")
-            result = diagnose([part == "yes" for part in parts])
-            store_for_project().record_diagnostic([part == "yes" for part in parts])
-            messagebox.showinfo("Diagnostic result", result["outcome"] + "\n" + result["recommendation"], parent=win)
+            while True:
+                result = diagnose(answers)
+                if result["complete"]:
+                    store_for_project().record_diagnostic(answers)
+                    messagebox.showinfo(
+                        "Diagnostic result",
+                        result["outcome"] + "\n" + result["recommendation"],
+                        parent=win,
+                    )
+                    return
+                index = result["next_question"]
+                question, hint = DIAGNOSTIC_QUESTIONS[index]
+                answer = messagebox.askyesnocancel(
+                    f"Five-question diagnostic — Q{index + 1}",
+                    question + "\n\n" + hint + "\n\nYes = works / No = fails. Cancel stops without recording.",
+                    parent=win,
+                )
+                if answer is None:
+                    status.set("Diagnostic cancelled; no result recorded.")
+                    return
+                answers.append(bool(answer))
         except Exception as exc:
             messagebox.showerror("Diagnostic input", str(exc), parent=win)
+
 
     def record_evaluation():
         store = store_for_project()
@@ -356,18 +382,20 @@ def open_assistant(app) -> None:
 
     def preview_plan():
         try:
-            preview_edit_plan(json.loads(plan_box.get("1.0", "end").strip()), app.project)
+            ensure_same_project()
+            preview_edit_plan(json.loads(plan_box.get("1.0", "end").strip()), project)
             status.set("Edit plan validated; project unchanged.")
         except Exception as exc:
             messagebox.showerror("Edit plan rejected", str(exc), parent=win)
 
     def apply_plan():
         try:
+            ensure_same_project()
             data = json.loads(plan_box.get("1.0", "end").strip())
-            preview_edit_plan(data, app.project)
+            preview_edit_plan(data, project)
             if not messagebox.askyesno("Apply edit plan", "Apply these validated timeline changes?", parent=win):
                 return
-            app.undo_token = apply_edit_plan(data, app.project, approved=True)
+            app.undo_token = apply_edit_plan(data, project, approved=True)
             status.set("Approved changes applied. Undo is available.")
         except Exception as exc:
             messagebox.showerror("Edit plan not applied", str(exc), parent=win)
@@ -377,8 +405,8 @@ def open_assistant(app) -> None:
             messagebox.showinfo("Undo", "No applied edit plan is available.", parent=win)
             return
         try:
-            undo_edit_plan(app.undo_token, app.project)
-            app.undo_token = None
+            undo_edit_plan(app.undo_token, project)
+            app.undo_token = load_latest_undo_token(project)
             status.set("Last edit plan undone and project saved.")
         except Exception as exc:
             messagebox.showerror("Undo failed", str(exc), parent=win)

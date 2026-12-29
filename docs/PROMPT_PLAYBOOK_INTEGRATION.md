@@ -17,6 +17,19 @@ substantial application-code reuse. This milestone uses the documented
 capability concepts and independently authored Python implementation; it does
 not vendor the companion's HTML application.
 
+## Companion source audit
+
+At the inspected companion `main`, the relevant application is a single
+`index.html` plus `README.md` and `LICENSE`; the repository tree has no
+`.github/workflows` prompt-evaluation workflow or separate changelog/hypothesis
+data file. Evaluation cases, changelog entries, hygiene checks, diagnostic
+branches and patch records are implemented in the browser application's
+JavaScript. Persistence is attempted through the hosted `claude.use('db')`
+capability. If that capability is unavailable, the standalone page retains
+state only in memory; it has no `localStorage`, `sessionStorage` or IndexedDB
+fallback. Filmtool therefore implements its own local SQLite persistence and
+CI-tested Python fixtures rather than depending on the hosted companion runtime.
+
 ## Integration modules
 
 - `filmtool.prompting`: versioned filmmaking templates, local prompt hygiene
@@ -58,6 +71,16 @@ translation/localization, color/VFX, editing/export QA, and structured
 timeline edit-plan templates. Each declares purpose, task, required and
 optional inputs, output contract, safety constraints, evaluation fixture IDs,
 version, provenance and limitations.
+
+## Language and localization
+
+The desktop shell exposes an offline interface-language selector for English,
+Spanish and French, with regional BCP-47 tags resolving to their primary UI
+language. The assistant response-language field accepts regional BCP-47 tags
+and is independent of the interface locale. Subtitle translation emits a
+separate translated-cue field and does not overwrite the source subtitle data.
+The assistant panel's secondary control labels remain English in this
+milestone; full application-wide UI localization is not yet complete.
 
 ## Persistence and privacy
 

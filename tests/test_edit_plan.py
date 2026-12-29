@@ -109,3 +109,25 @@ def test_undo_snapshot_and_history_survive_application_restart(tmp_path):
     assert [clip.name for clip in project.timeline.tracks[0]] == ["A", "B"]
     history = (tmp_path / ".filmtool" / "edit_history.json").read_text()
     assert '"status": "undone"' in history
+
+
+
+def test_undo_can_walk_back_multiple_applied_plans(tmp_path):
+    project = FakeProject(tmp_path)
+    reorder = {"schema_version": "1.0", "summary": "Reorder", "operations": [{
+        "kind": "reorder_clips", "track": "V1", "clip_names": ["B", "A"],
+        "rationale": "Chronology",
+    }]}
+    trim = {"schema_version": "1.0", "summary": "Trim", "operations": [{
+        "kind": "trim_clip", "clip_name": "B", "start_frame": 8,
+        "duration_frames": 16, "rationale": "Remove dead air",
+    }]}
+    apply_edit_plan(reorder, project, approved=True)
+    apply_edit_plan(trim, project, approved=True)
+    latest = load_latest_undo_token(project)
+    undo_edit_plan(latest, project)
+    previous = load_latest_undo_token(project)
+    assert previous is not None
+    undo_edit_plan(previous, project)
+    assert [clip.name for clip in project.timeline.tracks[0]] == ["A", "B"]
+    assert project.timeline.tracks[0][1].source_range.start_time.value == 0
