@@ -30,20 +30,23 @@ def test_prompt_builder_requires_inputs_and_marks_data_untrusted():
 
 
 @pytest.mark.parametrize("answers,outcome", [
-    ([False, False, False, False, False], "capability"),
-    ([True, False, False, False, False], "input_capability"),
-    ([True, True, True, False, False], "format"),
-    ([True, True, False, False, False], "interference"),
+    ([False], "capability"),
+    ([True, False], "input_capability"),
+    ([True, True, True], "format"),
+    ([True, True, False, False], "interference"),
     ([True, True, False, True, True], "behavioral"),
     ([True, True, False, True, False], "intermittent"),
 ])
 def test_five_question_diagnostic_routes_failures(answers, outcome):
-    assert diagnose(answers)["outcome"] == outcome
+    result = diagnose(answers)
+    assert result["complete"] is True
+    assert result["outcome"] == outcome
 
 
 def test_diagnostic_rejects_incomplete_or_non_boolean_answers():
-    with pytest.raises(ValueError):
-        diagnose([True] * 4)
+    incomplete = diagnose([True] * 4)
+    assert incomplete["complete"] is False
+    assert incomplete["next_question"] == 4
     with pytest.raises(ValueError):
         diagnose([True, 1, False, False, False])
 
