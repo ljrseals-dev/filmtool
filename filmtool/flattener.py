@@ -23,6 +23,8 @@ from typing import Any
 
 import opentimelineio as otio
 
+from .effects import evaluate_effects
+
 _probe_cache: dict[str, bool] = {}
 
 
@@ -143,16 +145,44 @@ def _add_segment(
         start = max(0.0, start)
         idx = add_input("file", url)
         pad_color = ":color=black@0" if alpha else ""
+        fx = evaluate_effects(seg.item, seg.dur / 2)
+        grade = ""
+        if (fx["brightness"], fx["contrast"], fx["saturation"]) != (0.0, 1.0, 1.0):
+            grade = (f"eq=brightness={fx['brightness']}:contrast={fx['contrast']}"
+                     f":saturation={fx['saturation']},")
+        moved = (fx["opacity"], fx["x"], fx["y"], fx["scale"], fx["rotate"]) != (
+            1.0, 0.0, 0.0, 1.0, 0.0)
+        out_label = f"{tag}pre" if moved else vlab
         filter_parts.append(
             f"[{idx}:v]trim=start={start}:duration={length - lead},"
-            f"setpts=PTS-STARTPTS,format={pix},"
+            f"setpts=PTS-STARTPTS,{grade}format={pix},"
             f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
             f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2{pad_color},"
             f"setsar=1,fps={fps},"
             f"tpad=start_mode=clone:start_duration={lead}"
             f":stop_mode=clone:stop_duration={length},"
-            f"trim=duration={length},setpts=PTS-STARTPTS,settb=AVTB[{vlab}]"
+            f"trim=duration={length},setpts=PTS-STARTPTS,settb=AVTB[{out_label}]"
         )
+        if moved:
+            angle = f"{fx['rotate']}*PI/180"
+            canvas = "black@0.0" if alpha else "black"
+            canvas_pix = "rgba" if alpha else "rgb24"
+            filter_parts.append(
+                f"[{out_label}]format=rgba,"
+                f"colorchannelmixer=aa={fx['opacity']},"
+                f"scale=w='max(1,iw*{fx['scale']})':h='max(1,ih*{fx['scale']})',"
+                f"rotate=a='{angle}':ow='rotw({angle})':oh='roth({angle})'"
+                f":c=black@0[{tag}fg]"
+            )
+            filter_parts.append(
+                f"color=c={canvas}:s={width}x{height}:r={fps}:d={length},"
+                f"format={canvas_pix}[{tag}bg]"
+            )
+            filter_parts.append(
+                f"[{tag}bg][{tag}fg]overlay=x='(W-w)/2+({fx['x']})'"
+                f":y='(H-h)/2+({fx['y']})':format=auto:shortest=1,"
+                f"format={pix},setsar=1,fps={fps},settb=AVTB[{vlab}]"
+            )
     else:
         idx = add_input("lavfi", f"color=c=black:s={width}x{height}:d={length}:r={fps}")
         clear = "format=rgba,colorchannelmixer=aa=0," if alpha else ""

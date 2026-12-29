@@ -3,7 +3,7 @@
 Agnostic, local-first filmmaking toolkit. OTIO is the canonical timeline; the
 renderer is pluggable; every stage reports honest capability status.
 
-**Version:** 0.3.0 (Alpha)
+**Version:** 0.4.0 (Alpha)
 
 ## What's implemented
 
@@ -20,6 +20,8 @@ renderer is pluggable; every stage reports honest capability status.
 - **Local ASR captions** via `faster-whisper` (optional). SRT/VTT export.
 - **Proxy media generation**.
 - **Project model** — `Project` with media registry, save/load, proxy batching.
+- **Clip effects** — opacity, x/y, scale, rotate and brightness/contrast/
+  saturation via `set_effects(clip, ...)`, sampled at the clip midpoint.
 - **Structured StageResult** on every stage.
 - **CI** — GitHub Actions runs pytest on Python 3.10–3.12 with FFmpeg.
 
@@ -47,7 +49,7 @@ filmtool captions in.wav --out cap.srt
 Versions follow `MAJOR.MINOR.PATCH`: bump MINOR per milestone and PATCH for
 fixes, in both `pyproject.toml` and `filmtool/__init__.py`. Recommended branch
 protection on `main`: require a pull request and passing CI.
-Tagged releases do not build wheels automatically yet.
+Pushing a `v*` tag builds a wheel and attaches it to a GitHub release.
 
 ## Architecture work order
 
@@ -58,11 +60,10 @@ milestone roadmap (M1–M9), acceptance criteria, and the autonomous-agent maste
 
 - Advanced transitions TBD: only dissolves between two items; others are hard cuts.
 - Dedicated audio tracks are not rendered; only audio in video-track clips (M4).
-- `project proxies` covers registered media only, not every timeline reference.
 - Chunked renders rebuild the full graph per chunk (slow on long timelines),
   and AAC joins between chunks may be audible.
 - Cache keys do not detect a source file replaced under the same name.
-- Per-frame keyframed effects / color grade not yet injected into the graph (M3).
+- Keyframed effects hold one value per clip; no per-frame animation yet.
 - `gpu_filters` is `False`; CUDA scale path not wired (M8).
 - `.prproj` interchange not implemented; use OTIO adapters (FCPXML/AAF/EDL) (M5).
 - No GUI in the core package (M9 is a separate shell).

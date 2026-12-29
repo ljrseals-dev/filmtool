@@ -169,6 +169,7 @@ class Project:
         results: list[StageResult] = []
         proxy_dir = self.root / "proxies"
         proxy_dir.mkdir(exist_ok=True)
+        self._register_timeline_media()
         for mid, entry in self.media.items():
             src = self.resolve_path(entry.path)
             if not src.exists():
@@ -183,6 +184,27 @@ class Project:
             results.append(result)
         self.save()
         return results
+
+    def _register_timeline_media(self) -> None:
+        """Add external references found on the timeline to the registry."""
+        if self.timeline is None:
+            return
+        known = {self.resolve_path(e.path).resolve() for e in self.media.values()}
+        for track in self.timeline.tracks:
+            for clip in track:
+                if not isinstance(clip, otio.schema.Clip):
+                    continue
+                url = getattr(clip.media_reference, "target_url", None)
+                if not url:
+                    continue
+                path = self.resolve_path(url).resolve()
+                if path in known:
+                    continue
+                media_id, n = path.stem, 2
+                while media_id in self.media:
+                    media_id, n = f"{path.stem}_{n}", n + 1
+                self.register_media(media_id, path)
+                known.add(path)
 
     # ------------------------------------------------------------------
     # Status helpers

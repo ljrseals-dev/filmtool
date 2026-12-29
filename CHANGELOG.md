@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- M3: per-clip opacity, transform and color grade from keyframes.
+- `generate_proxies()` now includes media referenced only by the timeline.
+- Workflow to build a wheel on `v*` tags.
+
 ## 0.3.0 (unreleased)
 
 - Multi-track compositing; upper tracks are transparent in gaps.
