@@ -119,7 +119,7 @@ class MediaEntry:
     """One media asset known to the project."""
     id: str
     path: str  # absolute or project-relative
-    kind: str = "video"  # video | audio | image
+    kind: str = "video"  # video | audio | image | document
     proxy_path: str | None = None
     duration_seconds: float | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -309,7 +309,11 @@ class Project:
                 capture_output=True, text=True, check=True, timeout=30,
             )
             info = json.loads(run.stdout)
-            seconds = float(info["format"]["duration"])
+            is_image = src.suffix.lower() in {
+                ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".webp"
+            }
+            duration_value = info.get("format", {}).get("duration")
+            seconds = float(duration_value) if duration_value not in (None, "N/A") else (5.0 if is_image else 0.0)
             kinds = {s["codec_type"] for s in info["streams"]}
         except (OSError, subprocess.SubprocessError, ValueError, KeyError) as e:
             return StageResult.failed("add-clip", error=f"cannot read media: {e}")
@@ -317,9 +321,9 @@ class Project:
         if frames < 1 or not kinds & {"video", "audio"}:
             return StageResult.failed("add-clip", error="no usable video or audio")
 
-        kind = "video" if "video" in kinds else "audio"
-        wanted = (otio.schema.TrackKind.Video if kind == "video"
-                  else otio.schema.TrackKind.Audio)
+        kind = ("image" if is_image else "video") if "video" in kinds else "audio"
+        wanted = (otio.schema.TrackKind.Audio if kind == "audio"
+                  else otio.schema.TrackKind.Video)
         track = next((t for t in self.timeline.tracks if t.kind == wanted), None)
         if track is None:
             self.timeline.tracks.append(
@@ -341,8 +345,10 @@ class Project:
                 duration=otio.opentime.RationalTime(frames, self.fps)),
         ))
         self.save()
-        return StageResult.procedural("add-clip", data=known.id,
-                                      seconds=frames / self.fps, track=kind)
+        return StageResult.procedural(
+            "add-clip", data=known.id, seconds=frames / self.fps,
+            track="audio" if kind == "audio" else "video", media_kind=kind,
+        )
 
     # ------------------------------------------------------------------
     # Proxies

@@ -1,0 +1,74 @@
+import shutil
+import subprocess
+import hashlib
+
+import pytest
+
+from filmtool.media import find_missing_media, generate_thumbnail, ingest_media, list_media, relink_media, verify_media
+from filmtool.project import Project
+
+pytestmark = pytest.mark.skipif(
+    shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
+    reason="ffmpeg/ffprobe not installed",
+)
+
+
+def make_video(path):
+    subprocess.run([
+        "ffmpeg", "-hide_banner", "-v", "error", "-y",
+        "-f", "lavfi", "-i", "color=c=red:s=64x36:r=10:d=1",
+        "-f", "lavfi", "-i", "sine=duration=1",
+        "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path),
+    ], check=True)
+    return path
+
+
+def test_ingest_video_and_document_with_provenance(tmp_path):
+    project = Project.create(tmp_path / "project")
+    video = make_video(tmp_path / "scene.mp4")
+    document = tmp_path / "script.fountain"
+    document.write_text("INT. ROOM - DAY\n\nA scene.", encoding="utf-8")
+    source_hash = hashlib.sha256(video.read_bytes()).hexdigest()
+    results = ingest_media(project, [video, document])
+    assert [result.ok for result in results] == [True, True]
+    assert project.media["scene"].kind == "video"
+    assert project.media["scene"].metadata["sha256"] == source_hash
+    assert project.media["script"].kind == "document"
+    assert list_media(project, kind="document")[0].id == "script"
+    assert verify_media(project)[0]["status"] == "verified"
+
+
+def test_duplicate_ingest_and_missing_media_detection(tmp_path):
+    project = Project.create(tmp_path / "project")
+    video = make_video(tmp_path / "scene.mp4")
+    first = ingest_media(project, [video])[0]
+    second = ingest_media(project, [video])[0]
+    assert first.ok
+    assert second.status.value == "skipped"
+    video.unlink()
+    assert find_missing_media(project) == [first.data]
+
+
+def test_relink_requires_checksum_match_or_explicit_override(tmp_path):
+    project = Project.create(tmp_path / "project")
+    original = make_video(tmp_path / "original.mp4")
+    replacement = make_video(tmp_path / "replacement.mp4")
+    ingest_media(project, [original])
+    original.unlink()
+    with pytest.raises(PermissionError, match="checksum differs"):
+        relink_media(project, "original", replacement)
+    relink_media(project, "original", replacement, allow_checksum_mismatch=True)
+    assert project.media["original"].path == str(replacement.resolve())
+    assert project.media["original"].proxy_path is None
+    assert verify_media(project)[0]["status"] == "verified"
+
+
+def test_thumbnail_is_generated_without_changing_source(tmp_path):
+    project = Project.create(tmp_path / "project")
+    video = make_video(tmp_path / "scene.mp4")
+    before = video.read_bytes()
+    ingest_media(project, [video])
+    result = generate_thumbnail(project, "scene")
+    assert result.ok, result.error
+    assert result.data.is_file()
+    assert video.read_bytes() == before
