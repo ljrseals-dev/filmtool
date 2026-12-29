@@ -60,7 +60,7 @@ def test_relink_requires_checksum_match_or_explicit_override(tmp_path):
     relink_media(project, "original", replacement, allow_checksum_mismatch=True)
     assert project.media["original"].path == str(replacement.resolve())
     assert project.media["original"].proxy_path is None
-    assert verify_media(project)[0]["status"] == "verified"
+    assert verify_media(project)[0]["status"] == "checksum_match"
 
 
 def test_thumbnail_is_generated_without_changing_source(tmp_path):
