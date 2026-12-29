@@ -102,8 +102,8 @@ class App:
             if len(item) > 2 and item[2] is not None and getattr(self, "assistant_plan_box", None) is not None:
                 self.assistant_plan_box.delete("1.0", "end")
                 self.assistant_plan_box.insert("end", item[2])
-        elif isinstance(item, tuple) and item[0] == "assistant_status":
-            pass
+            if len(item) > 3 and getattr(self, "assistant_status_var", None) is not None:
+                self.assistant_status_var.set(item[3])
         else:
             self.say(str(item))
         for button in self.buttons:
