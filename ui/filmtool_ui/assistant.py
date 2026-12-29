@@ -406,7 +406,7 @@ def open_assistant(app) -> None:
             return
         try:
             undo_edit_plan(app.undo_token, project)
-            app.undo_token = None
+            app.undo_token = load_latest_undo_token(project)
             status.set("Last edit plan undone and project saved.")
         except Exception as exc:
             messagebox.showerror("Undo failed", str(exc), parent=win)
