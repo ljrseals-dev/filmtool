@@ -5,12 +5,13 @@ import hashlib
 import json
 import threading
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import messagebox, simpledialog, ttk
 
 from filmtool.edit_plan import apply_edit_plan, preview_edit_plan, undo_edit_plan, validate_edit_plan
 from filmtool.llm import LLMConfig, OpenAICompatibleClient
 from filmtool.prompting import (
     TEMPLATE_BY_ID, TEMPLATES, PromptStore, validate_template_output,
+    hygiene_check, diagnose,
 )
 
 
@@ -39,7 +40,10 @@ def open_assistant(app) -> None:
     template_box = ttk.Combobox(frame, state="readonly", values=choices)
     template_box.current(0)
     template_box.pack(fill="x", pady=(0, 8))
-    template_box.bind("<<ComboboxSelected>>", lambda _e: template_var.set(template_box.get().split(" — ", 1)[0]))
+    def template_changed(_event=None):
+        template_var.set(template_box.get().split(" — ", 1)[0])
+        prompt_editor.delete("1.0", "end")
+    template_box.bind("<<ComboboxSelected>>", template_changed)
 
     settings = ttk.Frame(frame)
     settings.pack(fill="x")
@@ -67,28 +71,28 @@ def open_assistant(app) -> None:
     ttk.Label(frame, textvariable=status).pack(anchor="w", pady=4)
     app.assistant_status_var = status
     ttk.Label(frame, text="Prompt preview").pack(anchor="w")
-    prompt_view = tk.Text(frame, height=7, wrap="word", state="disabled")
-    prompt_view.pack(fill="both", expand=True)
+    prompt_editor = tk.Text(frame, height=7, wrap="word")
+    prompt_editor.pack(fill="both", expand=True)
 
     ttk.Label(frame, text="Model response — validated preview only").pack(anchor="w", pady=(8, 0))
     output = tk.Text(frame, height=7, wrap="word", state="disabled")
     output.pack(fill="both", expand=True)
     app.assistant_output = output
 
-    def get_prompt():
+    def get_prompt(rebuild=False):
         template = TEMPLATE_BY_ID[template_var.get()]
-        values = json.loads(inputs.get("1.0", "end").strip() or "{}")
-        prompt = template.build(values, language.get().strip())
-        prompt_view.configure(state="normal")
-        prompt_view.delete("1.0", "end")
-        prompt_view.insert("end", prompt)
-        prompt_view.configure(state="disabled")
-        return template, prompt
+        existing = prompt_editor.get("1.0", "end").strip()
+        if rebuild or not existing:
+            values = json.loads(inputs.get("1.0", "end").strip() or "{}")
+            existing = template.build(values, language.get().strip())
+            prompt_editor.delete("1.0", "end")
+            prompt_editor.insert("end", existing)
+        return template, existing
 
     def preview():
         try:
-            get_prompt()
-            status.set("Prompt validated locally. No network request was made.")
+            get_prompt(rebuild=True)
+            status.set("Prompt rebuilt and validated locally. No network request was made.")
         except Exception as exc:
             messagebox.showerror("Prompt validation", str(exc), parent=win)
 
@@ -97,7 +101,7 @@ def open_assistant(app) -> None:
             messagebox.showwarning("Model disabled", "Explicitly enable the model for this request first.", parent=win)
             return
         try:
-            template, prompt = get_prompt()
+            template, prompt = get_prompt(rebuild=False)
             url = endpoint.get().strip()
             local = url.startswith(("http://127.0.0.1", "http://localhost", "http://[::1]"))
             if not local and not remote.get():
@@ -158,6 +162,124 @@ def open_assistant(app) -> None:
     actions.pack(fill="x", pady=5)
     ttk.Button(actions, text="Build local preview", command=preview).pack(side="left", padx=3)
     ttk.Button(actions, text="Generate suggestion (opt-in)", command=generate).pack(side="left", padx=3)
+
+    discipline_actions = ttk.Frame(frame)
+    discipline_actions.pack(fill="x", pady=4)
+
+    def store_for_project():
+        return PromptStore(app.project.root / ".filmtool" / "prompts.sqlite3")
+
+    def hygiene_report():
+        try:
+            report = hygiene_check(prompt_editor.get("1.0", "end"))
+            failed = [item["label"] for item in report["checks"] if not item["passed"]]
+            messagebox.showinfo(
+                "Prompt hygiene",
+                f'{report["passed"]}/{report["total"]} checks ({report["pass_rate"]}%).\n'
+                + ("Needs attention: " + "; ".join(failed) if failed else "All heuristic checks passed.")
+                + "\n\nThis is a structural heuristic, not proof of correctness.",
+                parent=win,
+            )
+        except Exception as exc:
+            messagebox.showerror("Hygiene check", str(exc), parent=win)
+
+    def save_prompt_version():
+        template, body = get_prompt(rebuild=False)
+        version = simpledialog.askstring("Prompt version", "Version label (e.g. 1.0.1):", parent=win)
+        if not version:
+            return
+        hypothesis = simpledialog.askstring("Change hypothesis", "What change are you testing?", parent=win)
+        if hypothesis is None:
+            return
+        if not messagebox.askyesno(
+            "Store prompt version locally",
+            "This stores the complete prompt editor text, including any entered production data, in the project's local SQLite database. Continue?",
+            parent=win,
+        ):
+            return
+        try:
+            store_for_project().save_prompt_version(template.id, version, body, hypothesis)
+            status.set("Prompt version saved locally.")
+        except Exception as exc:
+            messagebox.showerror("Version not saved", str(exc), parent=win)
+
+    def prompt_history():
+        template = TEMPLATE_BY_ID[template_var.get()]
+        rows = store_for_project().history(template.id)
+        if not rows:
+            messagebox.showinfo("Prompt history", "No saved versions for this template.", parent=win)
+            return
+        lines = [f'{row["version"]} — {row["created_at"]}\nHypothesis: {row["hypothesis"]}' for row in rows]
+        messagebox.showinfo("Prompt version history", "\n\n".join(lines), parent=win)
+
+    def evaluation_report():
+        report = store_for_project().evaluation_report(template_var.get())
+        messagebox.showinfo(
+            "Evaluation results",
+            f'Runs: {report["runs"]}; passed: {report["passed"]}; failed: {report["failed"]}; '
+            f'pass rate: {report["pass_rate"] if report["pass_rate"] is not None else "not yet measured"}%.\n'
+            "Only explicitly recorded evaluation outcomes are counted.",
+            parent=win,
+        )
+
+    def add_evaluation_case():
+        template = TEMPLATE_BY_ID[template_var.get()]
+        case_input = simpledialog.askstring("Evaluation input", "Input JSON object for this test case:", parent=win)
+        if not case_input:
+            return
+        expected = simpledialog.askstring("Expected properties", "Comma-separated properties required for a pass:", parent=win)
+        if not expected:
+            return
+        try:
+            store_for_project().add_eval_case(
+                template.id, json.loads(case_input),
+                [item.strip() for item in expected.split(",") if item.strip()],
+            )
+            status.set("Evaluation case saved. Record a result only after running and checking it.")
+        except Exception as exc:
+            messagebox.showerror("Evaluation case rejected", str(exc), parent=win)
+
+    def diagnostic():
+        raw = simpledialog.askstring(
+            "Five-question diagnostic",
+            "Enter exactly five answers separated by commas (yes/no), in question order:",
+            parent=win,
+        )
+        if raw is None:
+            return
+        try:
+            parts = [part.strip().lower() for part in raw.split(",")]
+            if any(part not in ("yes", "no") for part in parts):
+                raise ValueError("Answers must be yes or no.")
+            result = diagnose([part == "yes" for part in parts])
+            store_for_project().record_diagnostic([part == "yes" for part in parts])
+            messagebox.showinfo("Diagnostic result", result["outcome"] + "\n" + result["recommendation"], parent=win)
+        except Exception as exc:
+            messagebox.showerror("Diagnostic input", str(exc), parent=win)
+
+    def patch_audit():
+        report = store_for_project().patch_audit_report()
+        if not report:
+            messagebox.showinfo("Defensive patch audit", "No defensive rules have been recorded.", parent=win)
+            return
+        lines = [
+            f'{item["status"]}: {item["rule"]} | evals={item["evidence_runs"]}, '
+            f'pass={item["passed"]}, fail={item["failed"]}, '
+            f'possible_harm={item["possible_harm"]}, redundant={item["possible_redundancy"]}'
+            for item in report
+        ]
+        messagebox.showinfo("Defensive patch audit", "\n".join(lines) + "\n\nCandidates require human review; nothing is automatically retired.", parent=win)
+
+    for label, callback in (
+        ("Hygiene check", hygiene_report),
+        ("Save prompt version", save_prompt_version),
+        ("Version history", prompt_history),
+        ("Evaluation report", evaluation_report),
+        ("Add evaluation case", add_evaluation_case),
+        ("Five-question diagnostic", diagnostic),
+        ("Patch audit", patch_audit),
+    ):
+        ttk.Button(discipline_actions, text=label, command=callback).pack(side="left", padx=2)
 
     ttk.Label(frame, text="Structured edit plan JSON — preview first; only clip reorder and trim can currently be applied").pack(anchor="w", pady=(8, 0))
     plan_box = tk.Text(frame, height=5, wrap="word")
