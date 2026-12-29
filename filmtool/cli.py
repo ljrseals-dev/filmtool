@@ -9,6 +9,7 @@ from pathlib import Path
 
 import opentimelineio as otio
 
+from .analysis import detect_scenes, retime_captions
 from .captions import (
     WhisperCaptioner,
     segments_to_srt,
@@ -76,6 +77,13 @@ def main(argv: list[str] | None = None) -> None:
     cp.add_argument("--out", type=Path, required=True)
     cp.add_argument("--format", choices=["srt", "vtt"], default="srt")
 
+    cp.add_argument("--timeline", type=Path,
+                    help=".otio file: re-time captions to this edit")
+
+    sc = sub.add_parser("scenes", help="Detect scene cuts in a video")
+    sc.add_argument("video", type=Path)
+    sc.add_argument("--threshold", type=float, default=0.3)
+
     pi = sub.add_parser("project-init", help="Create a new filmtool project")
     pi.add_argument("root", type=Path)
     pi.add_argument("--name", default=None)
@@ -105,6 +113,11 @@ def main(argv: list[str] | None = None) -> None:
         else:
             export = export_edl if args.verb == "export-edl" else export_fcpxml
             result = export(_load_timeline(args.source), args.destination)
+        print(_result_json(result))
+        sys.exit(0 if result.ok else 1)
+
+    if args.cmd == "scenes":
+        result = detect_scenes(args.video, args.threshold)
         print(_result_json(result))
         sys.exit(0 if result.ok else 1)
 
@@ -159,6 +172,11 @@ def main(argv: list[str] | None = None) -> None:
         if not result.ok:
             print(_result_json(result))
             sys.exit(1)
+        if args.timeline:
+            result.data = retime_captions(
+                result.data, _load_timeline(args.timeline), args.audio,
+                project_dir=args.timeline.parent,
+            )
         text = (
             segments_to_srt(result.data)
             if args.format == "srt"

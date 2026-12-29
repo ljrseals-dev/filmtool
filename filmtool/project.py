@@ -8,6 +8,7 @@ from typing import Any
 
 import opentimelineio as otio
 
+from .paths import media_path
 from .proxy import generate_proxy
 from .stage import StageResult
 from .timeline import timeline_hash, timeline_duration_seconds
@@ -197,7 +198,7 @@ class Project:
                 url = getattr(clip.media_reference, "target_url", None)
                 if not url:
                     continue
-                path = self.resolve_path(url).resolve()
+                path = media_path(url, self.root).resolve()
                 if path in known:
                     continue
                 media_id, n = path.stem, 2

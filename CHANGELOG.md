@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 (unreleased)
+
+- M7: scene detection, tracking hook, caption re-timing.
+- Fixed: `file://` media references were treated as relative paths.
+
 ## 0.6.0 (unreleased)
 
 - M5: `filmtool interchange import-fcpxml|export-fcpxml|export-edl`.

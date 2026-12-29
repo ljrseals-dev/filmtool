@@ -3,7 +3,7 @@
 Agnostic, local-first filmmaking toolkit. OTIO is the canonical timeline; the
 renderer is pluggable; every stage reports honest capability status.
 
-**Version:** 0.6.0 (Alpha)
+**Version:** 0.7.0 (Alpha)
 
 ## What's implemented
 
@@ -29,6 +29,9 @@ renderer is pluggable; every stage reports honest capability status.
   `filmtool interchange export-edl in.otio out.edl`
   (`pip install -e '.[interchange]'`). AAF: install `otio-aaf-adapter` and
   convert with OTIO's `otioconvert`; filmtool does not wrap or test it.
+- **Analysis** — `filmtool scenes video.mp4`; caption re-timing with
+  `filmtool captions in.wav --timeline edit.otio --out cap.srt`; a plug-in
+  hook for object tracking.
 - **Structured StageResult** on every stage.
 - **CI** — GitHub Actions runs pytest on Python 3.10–3.12 with FFmpeg.
 
@@ -65,6 +68,9 @@ milestone roadmap (M1–M9), acceptance criteria, and the autonomous-agent maste
 
 ## Known limitations
 
+- Scene detection is an FFmpeg pixel heuristic, reported as procedural.
+- No object tracker is included; tracking reports skipped without one.
+- A caption split by a cut repeats its full text in each part.
 - Advanced transitions TBD: only dissolves between two items; others are hard cuts.
 - Loudnorm is single-pass, so measured loudness may miss the target.
 - Audio chains accept only listed filters with plain values.

@@ -24,6 +24,7 @@ from typing import Any
 import opentimelineio as otio
 
 from .effects import evaluate_effects
+from .paths import media_path
 from .mixing import chain_suffix, master_filters
 
 _probe_cache: dict[str, bool] = {}
@@ -138,8 +139,7 @@ def _add_segment(
         if ref is None or not hasattr(ref, "target_url"):
             raise ValueError(f"clip {seg.item.name!r} has no external target_url")
         url = ref.target_url
-        if project_dir and not Path(url).is_absolute():
-            url = str(project_dir / url)
+        url = str(media_path(url, project_dir))
         rng = seg.item.source_range
         start = (rng.start_time.to_seconds() if rng else 0.0) - seg.head
         lead = max(0.0, -start)  # head handle the source does not have
@@ -265,8 +265,7 @@ def _flatten_audio_track(
             url = getattr(seg.item.media_reference, "target_url", None)
             if url is None:
                 raise ValueError(f"clip {seg.item.name!r} has no external target_url")
-            if project_dir and not Path(url).is_absolute():
-                url = str(project_dir / url)
+            url = str(media_path(url, project_dir))
             rng = seg.item.source_range
             start = (rng.start_time.to_seconds() if rng else 0.0) - seg.head
             lead, start = max(0.0, -start), max(0.0, start)
