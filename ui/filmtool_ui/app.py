@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import queue
 import threading
-from copy import deepcopy
+from copy import copy, deepcopy
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -105,6 +105,9 @@ class App:
         ):
             return
         timeline_snapshot = deepcopy(getattr(self.project, "timeline", None))
+        render_project = copy(self.project)
+        if timeline_snapshot is not None:
+            render_project.timeline = timeline_snapshot
         for button in self.buttons:
             button.state(["disabled"])
         # Tkinter variables must only be read on the UI thread. Capture the
@@ -112,9 +115,9 @@ class App:
         render_failed = ui_text("render_failed", self.interface_language.get())
         self.say(ui_text("rendering", self.interface_language.get()))
 
-        def work(project=self.project, timeline=timeline_snapshot, failure_label=render_failed):
+        def work(project=render_project, failure_label=render_failed):
             try:
-                self.results.put(describe(render(project, output_path, timeline=timeline)))
+                self.results.put(describe(render(project, output_path)))
             except Exception as e:
                 self.results.put(f"{failure_label}: {e}")
 
