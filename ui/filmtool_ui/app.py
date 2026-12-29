@@ -8,6 +8,7 @@ from pathlib import Path
 from tkinter import filedialog, ttk
 
 from filmtool import FFmpegRenderer, Project, RenderManager
+from .assistant import open_assistant
 
 
 def describe(result) -> str:
@@ -26,12 +27,16 @@ class App:
     def __init__(self, root: tk.Tk):
         self.root, self.project = root, None
         self.results: queue.Queue = queue.Queue()
+        self.assistant_window = None
+        self.assistant_output = None
+        self.undo_token = None
         root.title("filmtool")
         bar = ttk.Frame(root, padding=8)
         bar.pack(fill="x")
         self.buttons = []
         for text, command in (("Open or create project", self.open),
-                              ("Add media", self.add), ("Render", self.render)):
+                              ("Add media", self.add), ("Render", self.render),
+                              ("AI Prompt Assistant", self.open_assistant)):
             button = ttk.Button(bar, text=text, command=command)
             button.pack(side="left", padx=4)
             self.buttons.append(button)
@@ -80,11 +85,24 @@ class App:
         threading.Thread(target=work, daemon=True).start()
         self.root.after(200, self.poll)
 
+    def open_assistant(self) -> None:
+        open_assistant(self)
+
     def poll(self) -> None:
         if self.results.empty():
             self.root.after(200, self.poll)
             return
-        self.say(self.results.get())
+        item = self.results.get()
+        if isinstance(item, tuple) and item[0] == "assistant":
+            if self.assistant_output is not None:
+                self.assistant_output.configure(state="normal")
+                self.assistant_output.delete("1.0", "end")
+                self.assistant_output.insert("end", item[1])
+                self.assistant_output.configure(state="disabled")
+        elif isinstance(item, tuple) and item[0] == "assistant_status":
+            pass
+        else:
+            self.say(str(item))
         for button in self.buttons:
             button.state(["!disabled"])
 
