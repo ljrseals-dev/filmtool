@@ -7,7 +7,7 @@ import threading
 import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
 
-from filmtool.edit_plan import apply_edit_plan, preview_edit_plan, undo_edit_plan, validate_edit_plan
+from filmtool.edit_plan import apply_edit_plan, preview_edit_plan, undo_edit_plan, validate_edit_plan, load_latest_undo_token
 from filmtool.llm import LLMConfig, OpenAICompatibleClient
 from filmtool.prompting import (
     TEMPLATE_BY_ID, TEMPLATES, PromptStore, validate_template_output,
@@ -19,6 +19,8 @@ def open_assistant(app) -> None:
     if app.project is None:
         app.say("Open a project before using the AI assistant.")
         return
+    if getattr(app, "undo_token", None) is None:
+        app.undo_token = load_latest_undo_token(app.project)
     if getattr(app, "assistant_window", None) is not None:
         try:
             if app.assistant_window.winfo_exists():
