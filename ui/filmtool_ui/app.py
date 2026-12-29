@@ -99,6 +99,9 @@ class App:
                 self.assistant_output.delete("1.0", "end")
                 self.assistant_output.insert("end", item[1])
                 self.assistant_output.configure(state="disabled")
+            if len(item) > 2 and item[2] is not None and getattr(self, "assistant_plan_box", None) is not None:
+                self.assistant_plan_box.delete("1.0", "end")
+                self.assistant_plan_box.insert("end", item[2])
         elif isinstance(item, tuple) and item[0] == "assistant_status":
             pass
         else:
