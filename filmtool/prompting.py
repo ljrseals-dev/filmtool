@@ -378,6 +378,34 @@ class PromptStore:
                         prompt_sha256, output_sha256, int(output_valid), _now()))
         return ident
 
+    def patch_audit_report(self) -> list[dict[str, Any]]:
+        """Report recorded evidence and review candidates; never auto-retire rules."""
+        with self._connect() as db:
+            rules = db.execute("SELECT * FROM patch_rules ORDER BY created_at").fetchall()
+            reports = []
+            seen: dict[str, str] = {}
+            for rule in rules:
+                evidence_ids = json.loads(rule["evidence_json"])
+                outcomes = []
+                for evidence_id in evidence_ids:
+                    row = db.execute("SELECT passed FROM eval_runs WHERE id=?", (evidence_id,)).fetchone()
+                    if row:
+                        outcomes.append(bool(row["passed"]))
+                normalized = re.sub(r"\\W+", " ", rule["rule"].casefold()).strip()
+                duplicate_of = seen.get(normalized)
+                seen.setdefault(normalized, rule["id"])
+                passed = sum(outcomes)
+                failed = len(outcomes) - passed
+                reports.append({
+                    "id": rule["id"], "rule": rule["rule"], "status": rule["status"],
+                    "evidence_runs": len(outcomes), "passed": passed, "failed": failed,
+                    "possible_harm": bool(outcomes) and failed > passed,
+                    "possible_redundancy": duplicate_of is not None,
+                    "duplicate_of": duplicate_of,
+                    "review_required": True,
+                })
+        return reports
+
     def history(self, template_id: str) -> list[dict[str, Any]]:
         with self._connect() as db:
             rows = db.execute(
