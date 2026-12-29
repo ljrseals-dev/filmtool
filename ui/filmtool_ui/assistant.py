@@ -11,7 +11,7 @@ from filmtool.edit_plan import apply_edit_plan, preview_edit_plan, undo_edit_pla
 from filmtool.llm import LLMConfig, OpenAICompatibleClient
 from filmtool.prompting import (
     TEMPLATE_BY_ID, TEMPLATES, PromptStore, validate_template_output,
-    hygiene_check, diagnose,
+    hygiene_check, diagnose, DIAGNOSTIC_QUESTIONS,
 )
 
 
@@ -258,22 +258,32 @@ def open_assistant(app) -> None:
             messagebox.showerror("Evaluation case rejected", str(exc), parent=win)
 
     def diagnostic():
-        raw = simpledialog.askstring(
-            "Five-question diagnostic",
-            "Enter exactly five answers separated by commas (yes/no), in question order:",
-            parent=win,
-        )
-        if raw is None:
-            return
+        answers = []
         try:
-            parts = [part.strip().lower() for part in raw.split(",")]
-            if any(part not in ("yes", "no") for part in parts):
-                raise ValueError("Answers must be yes or no.")
-            result = diagnose([part == "yes" for part in parts])
-            store_for_project().record_diagnostic([part == "yes" for part in parts])
-            messagebox.showinfo("Diagnostic result", result["outcome"] + "\n" + result["recommendation"], parent=win)
+            while True:
+                result = diagnose(answers)
+                if result["complete"]:
+                    store_for_project().record_diagnostic(answers)
+                    messagebox.showinfo(
+                        "Diagnostic result",
+                        result["outcome"] + "\n" + result["recommendation"],
+                        parent=win,
+                    )
+                    return
+                index = result["next_question"]
+                question, hint = DIAGNOSTIC_QUESTIONS[index]
+                answer = messagebox.askyesnocancel(
+                    f"Five-question diagnostic — Q{index + 1}",
+                    question + "\n\n" + hint + "\n\nYes = works / No = fails. Cancel stops without recording.",
+                    parent=win,
+                )
+                if answer is None:
+                    status.set("Diagnostic cancelled; no result recorded.")
+                    return
+                answers.append(bool(answer))
         except Exception as exc:
             messagebox.showerror("Diagnostic input", str(exc), parent=win)
+
 
     def record_evaluation():
         store = store_for_project()
