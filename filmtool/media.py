@@ -149,12 +149,18 @@ def verify_media(project: Project) -> list[dict]:
             continue
         expected = entry.metadata.get("sha256")
         actual = sha256_file(path) if expected else None
+        status = (
+            "no_checksum_baseline" if expected is None
+            else "checksum_match" if actual == expected
+            else "checksum_mismatch"
+        )
         results.append({
             "id": media_id,
-            "status": "verified" if expected is None or actual == expected else "changed",
+            "status": status,
             "path": str(path),
             "expected_sha256": expected,
             "actual_sha256": actual,
+            "integrity_note": "A matching checksum establishes byte identity only, not source authenticity or truth.",
         })
     return results
 
@@ -180,6 +186,9 @@ def relink_media(project: Project, media_id: str, new_path: str | Path, *, allow
         "sha256": actual,
         "size_bytes": path.stat().st_size,
     })
+    if changed:
+        metadata["previous_sha256"] = expected
+        metadata["checksum_mismatch_approved"] = True
     entry.metadata = metadata
     if changed:
         entry.proxy_path = None
