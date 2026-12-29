@@ -257,6 +257,68 @@ def open_assistant(app) -> None:
         except Exception as exc:
             messagebox.showerror("Diagnostic input", str(exc), parent=win)
 
+    def record_evaluation():
+        store = store_for_project()
+        case_id = simpledialog.askstring("Record evaluation", "Existing evaluation case ID:", parent=win)
+        if not case_id:
+            return
+        versions = store.history(template_var.get())
+        if not versions:
+            messagebox.showwarning("Evaluation", "Save a prompt version first.", parent=win)
+            return
+        version_id = simpledialog.askstring(
+            "Prompt version ID",
+            "Enter the prompt version ID to associate with this run:\n" +
+            "\n".join(f'{v["version"]}: {v["id"]}' for v in versions),
+            parent=win,
+        )
+        if not version_id:
+            return
+        model_name = model.get().strip() or "manual"
+        locale = language.get().strip() or "en"
+        passed = messagebox.askyesno("Evaluation result", "Did the output satisfy every expected property?", parent=win)
+        observed = simpledialog.askstring("Observed result", "Observed result JSON (or plain text):", parent=win)
+        if observed is None:
+            return
+        try:
+            try:
+                observed_value = json.loads(observed)
+            except json.JSONDecodeError:
+                observed_value = {"notes": observed}
+            store.record_eval(case_id, version_id, model_name, locale, passed, observed_value)
+            status.set("Evaluation outcome recorded.")
+        except Exception as exc:
+            messagebox.showerror("Evaluation not recorded", str(exc), parent=win)
+
+    def add_patch_rule():
+        rule = simpledialog.askstring("Defensive rule", "Exact rule text to audit:", parent=win)
+        if not rule:
+            return
+        reason = simpledialog.askstring("Rule provenance", "Specific incident or failure this rule prevents:", parent=win)
+        if not reason:
+            return
+        try:
+            rule_id = store_for_project().add_patch_rule(rule, reason)
+            messagebox.showinfo("Patch rule logged", "Pending rule ID:\n" + rule_id, parent=win)
+        except Exception as exc:
+            messagebox.showerror("Patch rule rejected", str(exc), parent=win)
+
+    def review_patch_rule():
+        store = store_for_project()
+        rule_id = simpledialog.askstring("Review patch rule", "Patch rule ID:", parent=win)
+        if not rule_id:
+            return
+        decision = simpledialog.askstring("Review decision", "Enter activate or retire:", parent=win)
+        review_id = simpledialog.askstring("Review identifier", "Independent review record/reference:", parent=win)
+        evidence = simpledialog.askstring("Evaluation evidence", "Comma-separated recorded evaluation run IDs:", parent=win)
+        if not decision or not review_id or not evidence:
+            return
+        try:
+            store.review_patch_rule(rule_id, decision.strip().lower(), review_id, [x.strip() for x in evidence.split(",") if x.strip()])
+            status.set("Defensive rule review recorded.")
+        except Exception as exc:
+            messagebox.showerror("Patch review rejected", str(exc), parent=win)
+
     def patch_audit():
         report = store_for_project().patch_audit_report()
         if not report:
@@ -276,8 +338,11 @@ def open_assistant(app) -> None:
         ("Version history", prompt_history),
         ("Evaluation report", evaluation_report),
         ("Add evaluation case", add_evaluation_case),
+        ("Record evaluation", record_evaluation),
         ("Five-question diagnostic", diagnostic),
         ("Patch audit", patch_audit),
+        ("Add defensive rule", add_patch_rule),
+        ("Review defensive rule", review_patch_rule),
     ):
         ttk.Button(discipline_actions, text=label, command=callback).pack(side="left", padx=2)
 
