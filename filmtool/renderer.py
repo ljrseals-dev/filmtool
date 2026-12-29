@@ -1,12 +1,4 @@
-"""
-Abstract Renderer interface + concrete FFmpeg backend.
-
-The renderer never owns the timeline.  It receives an OTIO Timeline (or a
-flattened description of it) and produces media for a requested frame range.
-GPU encode/decode/filter availability is probed at runtime and reported
-honestly.
-"""
-
+"""Abstract renderer interface + honest FFmpeg implementation."""
 from __future__ import annotations
 
 import shutil
@@ -14,202 +6,144 @@ import subprocess
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+
+from .flattener import flatten_timeline
+from .stage import StageResult
 
 
 @dataclass
 class RenderCapabilities:
-    """Honest report of what a backend can actually do on this machine."""
-
     backend: str
+    ffmpeg_version: str = ""
     gpu_encode: bool = False
     gpu_decode: bool = False
     gpu_filters: bool = False
+    vcodec: str = "libx264"
     notes: str = ""
 
-
-@dataclass
-class StageResult:
-    """Structured result for every pipeline stage (honest capability reporting)."""
-
-    status: str  # executed_procedurally | executed_neurally | skipped_with_reason | failed_with_error
-    message: str = ""
-    data: dict[str, Any] | None = None
+    def fingerprint(self) -> str:
+        """Identity of the render backend. Include in cache keys."""
+        return (
+            f"{self.backend}|{self.ffmpeg_version}|"
+            f"{self.vcodec}|gpu={int(self.gpu_encode)}"
+        )
 
 
 class Renderer(ABC):
-    """Abstract rendering backend."""
-
     @abstractmethod
     def capabilities(self) -> RenderCapabilities: ...
 
     @abstractmethod
     def render_part(
         self,
-        timeline: Any,
+        timeline,
         output_path: Path,
         frame_start: int,
         frame_end: int,
         fps: float,
         width: int,
         height: int,
-        *,
-        source_media: Path | None = None,
-        audio_filter: str | None = None,
-    ) -> Path: ...
+        project_dir: Path | None = None,
+    ) -> StageResult: ...
 
 
 class FFmpegRenderer(Renderer):
-    """
-    Reference backend using FFmpeg.
+    """Uses NVENC when present, falls back to libx264 and reports the truth."""
 
-    Probes for NVENC / CUDA filters and falls back to CPU with an explicit
-    capability report.  The full OTIO → filter-graph flattening is left as
-    an extension point; the skeleton correctly handles single-clip slices
-    and demonstrates the GPU/CPU decision path.
-    """
-
-    def __init__(
-        self,
-        prefer_gpu: bool = True,
-        ffmpeg_bin: str | None = None,
-    ) -> None:
+    def __init__(self, prefer_gpu: bool = True, ffmpeg_bin: str = "ffmpeg"):
         self.prefer_gpu = prefer_gpu
-        self.ffmpeg_bin = ffmpeg_bin or shutil.which("ffmpeg") or "ffmpeg"
+        self.ffmpeg_bin = ffmpeg_bin
         self._caps: RenderCapabilities | None = None
 
     def capabilities(self) -> RenderCapabilities:
         if self._caps is not None:
             return self._caps
 
-        try:
-            encoders = subprocess.run(
-                [self.ffmpeg_bin, "-hide_banner", "-encoders"],
-                capture_output=True,
-                text=True,
-                timeout=10,
-            ).stdout
-            filters = subprocess.run(
-                [self.ffmpeg_bin, "-hide_banner", "-filters"],
-                capture_output=True,
-                text=True,
-                timeout=10,
-            ).stdout
-        except (OSError, subprocess.TimeoutExpired) as exc:
+        if shutil.which(self.ffmpeg_bin) is None:
             self._caps = RenderCapabilities(
-                backend="ffmpeg",
-                notes=f"FFmpeg probe failed: {exc}",
+                backend="ffmpeg", notes="ffmpeg binary not found"
             )
             return self._caps
 
-        gpu_encode = "h264_nvenc" in encoders or "hevc_nvenc" in encoders
-        gpu_filters = "scale_cuda" in filters or "tonemap_cuda" in filters
-        # Many builds expose nvdec for decode; treat presence of nvenc as proxy
-        gpu_decode = gpu_encode
+        version = subprocess.run(
+            [self.ffmpeg_bin, "-hide_banner", "-version"],
+            capture_output=True, text=True,
+        ).stdout.splitlines()[0]
 
-        use_gpu = self.prefer_gpu and gpu_encode
+        encoders = subprocess.run(
+            [self.ffmpeg_bin, "-hide_banner", "-encoders"],
+            capture_output=True, text=True,
+        ).stdout
+
+        gpu_encode = (
+            "h264_nvenc" in encoders or "hevc_nvenc" in encoders
+        ) and self.prefer_gpu
+
+        # We do NOT implement scale_cuda in this release; report False honestly.
         self._caps = RenderCapabilities(
             backend="ffmpeg",
-            gpu_encode=use_gpu,
-            gpu_decode=use_gpu and gpu_decode,
-            gpu_filters=use_gpu and gpu_filters,
-            notes=(
-                "NVENC/CUDA detected and preferred"
-                if use_gpu
-                else (
-                    "NVENC available but prefer_gpu=False"
-                    if gpu_encode
-                    else "CPU-only fallback (no NVENC)"
-                )
-            ),
+            ffmpeg_version=version,
+            gpu_encode=gpu_encode,
+            gpu_decode=gpu_encode,
+            gpu_filters=False,
+            vcodec="h264_nvenc" if gpu_encode else "libx264",
+            notes="NVENC detected" if gpu_encode else "CPU-only",
         )
         return self._caps
 
     def render_part(
         self,
-        timeline: Any,
+        timeline,
         output_path: Path,
         frame_start: int,
         frame_end: int,
         fps: float,
         width: int,
         height: int,
-        *,
-        source_media: Path | None = None,
-        audio_filter: str | None = None,
-    ) -> Path:
-        """
-        Render a contiguous frame range.
-
-        Parameters
-        ----------
-        timeline :
-            OTIO Timeline (used for metadata; full flattening is an extension).
-        output_path :
-            Destination file for this part.
-        frame_start, frame_end :
-            Inclusive-exclusive frame indices.
-        fps, width, height :
-            Output parameters.
-        source_media :
-            Optional concrete media file.  When omitted a colour-bar
-            placeholder is generated so the pipeline remains testable
-            without real assets.
-        audio_filter :
-            Pre-compiled FFmpeg ``-af`` string (from AudioChain).
-        """
+        project_dir: Path | None = None,
+    ) -> StageResult:
         caps = self.capabilities()
-        output_path = Path(output_path)
-        output_path.parent.mkdir(parents=True, exist_ok=True)
+        if not caps.ffmpeg_version:
+            return StageResult.failed("render", error=caps.notes)
 
-        start_sec = frame_start / fps
-        duration_sec = (frame_end - frame_start) / fps
-
-        if caps.gpu_encode:
-            vcodec = ["-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq"]
-            # scale_cuda requires hwupload; keep it simple for the skeleton
-            vf = f"scale={width}:{height}"
-        else:
-            vcodec = ["-c:v", "libx264", "-preset", "fast", "-crf", "18"]
-            vf = f"scale={width}:{height}"
-
-        cmd: list[str] = [self.ffmpeg_bin, "-y", "-hide_banner", "-loglevel", "error"]
-
-        if source_media and Path(source_media).exists():
-            cmd += [
-                "-ss",
-                f"{start_sec:.6f}",
-                "-t",
-                f"{duration_sec:.6f}",
-                "-i",
-                str(source_media),
-            ]
-        else:
-            # Procedural colour bars / sine tone so unit tests need no media
-            cmd += [
-                "-f",
-                "lavfi",
-                "-i",
-                f"color=c=blue:s={width}x{height}:d={duration_sec:.6f}:r={fps}",
-                "-f",
-                "lavfi",
-                "-i",
-                f"sine=frequency=440:duration={duration_sec:.6f}",
-            ]
-
-        cmd += ["-vf", vf, *vcodec, "-r", str(fps)]
-
-        if audio_filter:
-            cmd += ["-af", audio_filter]
-        else:
-            cmd += ["-c:a", "aac", "-b:a", "192k"]
-
-        cmd.append(str(output_path))
-
-        result = subprocess.run(cmd, capture_output=True, text=True)
-        if result.returncode != 0:
-            raise RuntimeError(
-                f"FFmpeg render_part failed (rc={result.returncode}):\n"
-                f"{result.stderr or result.stdout}"
+        try:
+            graph = flatten_timeline(
+                timeline, fps, width, height,
+                start_frame=frame_start,
+                end_frame=frame_end,
+                project_dir=project_dir,
             )
-        return output_path
+        except Exception as e:
+            return StageResult.failed("render", error=f"flatten failed: {e}")
+
+        vcodec_args = (
+            ["-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq"]
+            if caps.gpu_encode else
+            ["-c:v", "libx264", "-preset", "fast", "-crf", "18"]
+        )
+
+        cmd = [
+            self.ffmpeg_bin, "-y",
+            *graph.input_args(),
+            "-filter_complex", graph.filter_complex,
+            "-map", graph.video_label,
+            "-map", graph.audio_label,
+            *vcodec_args,
+            "-c:a", "aac", "-b:a", "192k",
+            "-r", str(fps),
+            "-frames:v", str(frame_end - frame_start),
+            str(output_path),
+        ]
+
+        try:
+            subprocess.run(cmd, check=True, capture_output=True, text=True)
+            return StageResult.procedural(
+                "render",
+                data=output_path,
+                frames=frame_end - frame_start,
+                vcodec=caps.vcodec,
+                fingerprint=caps.fingerprint(),
+            )
+        except subprocess.CalledProcessError as e:
+            tail = (e.stderr or "")[-800:]
+            return StageResult.failed("render", error=tail or str(e))

@@ -1,43 +1,33 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "filmtool"
-version = "0.1.0"
-description = "Agnostic, local-first filmmaking toolkit – OTIO timeline, resumable GPU-aware rendering, bezier keyframes, non-destructive audio chains, and local ASR captions."
-readme = "README.md"
+version = "0.2.0"
+description = "Agnostic, local-first filmmaking toolkit"
 requires-python = ">=3.10"
-license = {text = "MIT"}
-authors = [
-    {name = "ljrseals-dev"},
+dependencies = [
+    "opentimelineio>=0.15",
 ]
-keywords = ["filmmaking", "nle", "opentimelineio", "ffmpeg", "keyframes", "asr", "whisper"]
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "ljrseals-dev"}]
+keywords = ["filmmaking", "nle", "opentimelineio", "ffmpeg", "keyframes", "asr"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
-    "Intended Audience :: End Users/Desktop",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Topic :: Multimedia :: Video",
-    "Topic :: Multimedia :: Sound/Audio",
-]
-dependencies = [
-    "opentimelineio>=0.15",
-    "numpy>=1.24",
 ]
 
 [project.optional-dependencies]
-whisper = [
-    "faster-whisper>=1.0.0",
-]
-dev = [
-    "pytest>=7.0",
-    "pytest-cov>=4.0",
-]
+whisper = ["faster-whisper>=1.0"]
+dev = ["pytest>=7"]
 
 [project.scripts]
 filmtool = "filmtool.cli:main"
@@ -45,7 +35,6 @@ filmtool = "filmtool.cli:main"
 [project.urls]
 Homepage = "https://github.com/ljrseals-dev/filmtool"
 Repository = "https://github.com/ljrseals-dev/filmtool"
-Issues = "https://github.com/ljrseals-dev/filmtool/issues"
 
 [tool.setuptools.packages.find]
 where = ["."]

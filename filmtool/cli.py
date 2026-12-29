@@ -1,144 +1,114 @@
-"""
-Minimal command-line entry point for filmtool.
-"""
-
+"""Command-line interface for filmtool."""
 from __future__ import annotations
 
 import argparse
 import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
-from .timeline import ScriptLine, build_timeline_from_script, timeline_hash
-from .renderer import FFmpegRenderer
+import opentimelineio as otio
+
+from .captions import (
+    WhisperCaptioner,
+    segments_to_srt,
+    segments_to_vtt,
+)
 from .render_manager import RenderManager
-from .audio import AudioChain, FilterNode
-from .captions import WhisperCaptioner, write_captions, segments_to_srt
-from .keyframes import Keyframe, KeyframeTrack
+from .renderer import FFmpegRenderer
+from .stage import StageStatus
 
 
-def cmd_capabilities(_: argparse.Namespace) -> int:
-    caps = FFmpegRenderer().capabilities()
-    print(
-        f"backend={caps.backend}\n"
-        f"gpu_encode={caps.gpu_encode}\n"
-        f"gpu_decode={caps.gpu_decode}\n"
-        f"gpu_filters={caps.gpu_filters}\n"
-        f"notes={caps.notes}"
+def _load_timeline(path: Path) -> otio.schema.Timeline:
+    return otio.adapters.read_from_file(str(path))
+
+
+def _demo_timeline(fps: float) -> otio.schema.Timeline:
+    tl = otio.schema.Timeline(name="demo")
+    track = otio.schema.Track(name="V1", kind=otio.schema.TrackKind.Video)
+    for _ in range(2):
+        track.append(
+            otio.schema.Gap(
+                duration=otio.opentime.RationalTime(int(fps * 2), fps)
+            )
+        )
+    tl.tracks.append(track)
+    return tl
+
+
+def _result_json(r) -> str:
+    return json.dumps(
+        {
+            "stage": r.stage,
+            "status": r.status.value,
+            "data": str(r.data) if r.data is not None and not isinstance(r.data, (list, dict)) else r.data,
+            "reason": r.reason,
+            "error": r.error,
+            "metadata": r.metadata,
+        },
+        indent=2,
+        default=str,
     )
-    return 0
 
 
-def cmd_render(args: argparse.Namespace) -> int:
-    lines = [
-        ScriptLine("l1", "A", "Hello from filmtool", measured_duration=2.0),
-        ScriptLine("l2", "B", "Resumable GPU-aware rendering", measured_duration=2.5),
-    ]
-    tl = build_timeline_from_script(lines, fps=args.fps)
-    print(f"timeline_hash={timeline_hash(tl)}")
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="filmtool")
+    sub = parser.add_subparsers(dest="cmd", required=True)
 
-    renderer = FFmpegRenderer(prefer_gpu=not args.cpu)
-    mgr = RenderManager(renderer, Path(args.cache))
-    out = mgr.render_resumable(
-        tl,
-        Path(args.out),
-        fps=args.fps,
-        width=args.width,
-        height=args.height,
-        chunk_frames=args.chunk,
-    )
-    print(f"wrote {out}")
-    return 0
+    sub.add_parser("capabilities", help="Print renderer capabilities")
 
+    rp = sub.add_parser("render", help="Render a timeline")
+    rp.add_argument("--project", type=Path,
+                    help="Path to an .otio timeline (omit for a 4s demo)")
+    rp.add_argument("--fps", type=float, default=30.0)
+    rp.add_argument("--width", type=int, default=1920)
+    rp.add_argument("--height", type=int, default=1080)
+    rp.add_argument("--out", type=Path, required=True)
+    rp.add_argument("--no-gpu", action="store_true")
+    rp.add_argument("--chunk-frames", type=int, default=300)
 
-def cmd_demo_keyframes(_: argparse.Namespace) -> int:
-    track = KeyframeTrack(
-        [
-            Keyframe(0.0, 0.0, out_handle=(0.42, 0.0)),
-            Keyframe(1.0, 1.0, in_handle=(0.58, 1.0)),
-            Keyframe(2.0, 0.5, in_handle=(0.3, 0.5), out_handle=(0.7, 0.5)),
-        ]
-    )
-    for t in [0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0]:
-        print(f"t={t:.2f}  value={track.value_at(t):.4f}")
-    return 0
+    cp = sub.add_parser("captions", help="Generate captions")
+    cp.add_argument("audio", type=Path)
+    cp.add_argument("--model", default="base")
+    cp.add_argument("--language", default="en")
+    cp.add_argument("--out", type=Path, required=True)
+    cp.add_argument("--format", choices=["srt", "vtt"], default="srt")
 
-
-def cmd_demo_audio(_: argparse.Namespace) -> int:
-    chain = (
-        AudioChain()
-        .add(FilterNode("loudnorm", {"I": "-16", "TP": "-1.5", "LRA": "11"}))
-        .add(FilterNode("equalizer", {"f": "1000", "width_type": "o", "width": "1", "g": "3"}))
-    )
-    print("FFmpeg -af:", chain.compile_ffmpeg_af())
-    print("metadata:", json.dumps(chain.to_metadata(), indent=2))
-    return 0
-
-
-def cmd_captions(args: argparse.Namespace) -> int:
-    audio = Path(args.audio)
-    if not audio.exists():
-        print(f"error: audio file not found: {audio}", file=sys.stderr)
-        return 1
-    try:
-        captioner = WhisperCaptioner(model=args.model)
-        segments = captioner.transcribe(audio, language=args.language)
-    except NotImplementedError as exc:
-        print(f"skipped_with_reason: {exc}", file=sys.stderr)
-        return 2
-    out = write_captions(segments, Path(args.out), fmt=args.format)
-    print(f"wrote {out}  ({len(segments)} segments)")
-    return 0
-
-
-def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(
-        prog="filmtool",
-        description="Agnostic local-first filmmaking toolkit",
-    )
-    sub = p.add_subparsers(dest="cmd", required=True)
-
-    # capabilities
-    sub.add_parser("capabilities", help="Probe FFmpeg GPU/CPU capabilities")
-
-    # render
-    r = sub.add_parser("render", help="Render a demo script-driven timeline")
-    r.add_argument("--fps", type=float, default=30.0)
-    r.add_argument("--width", type=int, default=1280)
-    r.add_argument("--height", type=int, default=720)
-    r.add_argument("--out", type=Path, required=True)
-    r.add_argument("--cache", type=str, default=".filmtool/cache")
-    r.add_argument("--chunk", type=int, default=90, help="Frames per resumable part")
-    r.add_argument("--cpu", action="store_true", help="Force CPU-only encode")
-
-    # demos
-    sub.add_parser("demo-keyframes", help="Show bezier keyframe evaluation")
-    sub.add_parser("demo-audio", help="Show audio-chain compilation")
-
-    # captions
-    c = sub.add_parser("captions", help="Transcribe audio to SRT/VTT (requires whisper extra)")
-    c.add_argument("--audio", type=Path, required=True)
-    c.add_argument("--out", type=Path, required=True)
-    c.add_argument("--model", default="base")
-    c.add_argument("--language", default="en")
-    c.add_argument("--format", choices=["srt", "vtt"], default="srt")
-
-    args = p.parse_args(argv)
+    args = parser.parse_args(argv)
 
     if args.cmd == "capabilities":
-        return cmd_capabilities(args)
+        caps = FFmpegRenderer().capabilities()
+        print(json.dumps(asdict(caps), indent=2))
+        return
+
     if args.cmd == "render":
-        return cmd_render(args)
-    if args.cmd == "demo-keyframes":
-        return cmd_demo_keyframes(args)
-    if args.cmd == "demo-audio":
-        return cmd_demo_audio(args)
+        if args.project:
+            tl = _load_timeline(args.project)
+            project_dir = args.project.parent
+        else:
+            tl = _demo_timeline(args.fps)
+            project_dir = None
+
+        renderer = FFmpegRenderer(prefer_gpu=not args.no_gpu)
+        mgr = RenderManager(renderer, Path(".filmtool/cache"))
+        result = mgr.render_resumable(
+            tl, args.out, args.fps, args.width, args.height,
+            chunk_frames=args.chunk_frames,
+            project_dir=project_dir,
+        )
+        print(_result_json(result))
+        sys.exit(0 if result.status != StageStatus.FAILED else 1)
+
     if args.cmd == "captions":
-        return cmd_captions(args)
-
-    p.print_help()
-    return 1
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+        cap = WhisperCaptioner(model=args.model)
+        result = cap.transcribe(args.audio, language=args.language)
+        if not result.ok:
+            print(_result_json(result))
+            sys.exit(1)
+        text = (
+            segments_to_srt(result.data)
+            if args.format == "srt"
+            else segments_to_vtt(result.data)
+        )
+        args.out.write_text(text)
+        print(f"wrote {args.out} ({len(result.data)} segments)")

@@ -1,26 +1,19 @@
-"""
-Resumable, hash-verified rendering.
-
-Renders are split into frame-range parts.  On restart a part is reused only
-when the render-input hash (timeline JSON hash + fps + resolution + frame
-range + backend version) matches.  Completed work is never silently discarded.
-"""
-
+"""Resumable, content-addressed render manager."""
 from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import subprocess
 from pathlib import Path
-from typing import Any
 
-from .timeline import timeline_hash
+from .stage import StageResult
 
 
 class RenderManager:
-    def __init__(self, renderer: Any, cache_dir: Path) -> None:
+    def __init__(self, renderer, cache_dir: Path):
         self.renderer = renderer
-        self.cache_dir = Path(cache_dir)
+        self.cache_dir = cache_dir
         self.cache_dir.mkdir(parents=True, exist_ok=True)
 
     def _part_key(
@@ -31,118 +24,95 @@ class RenderManager:
         h: int,
         start: int,
         end: int,
-        backend: str,
+        fingerprint: str,
     ) -> str:
         payload = json.dumps(
-            [tl_hash, fps, w, h, start, end, backend],
-            sort_keys=True,
+            [tl_hash, fps, w, h, start, end, fingerprint], sort_keys=True
         )
-        return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:24]
+        return hashlib.sha256(payload.encode()).hexdigest()[:24]
 
     def render_resumable(
         self,
-        timeline: Any,
+        timeline,
         output: Path,
         fps: float,
         width: int,
         height: int,
         chunk_frames: int = 300,
-        *,
-        source_media: Path | None = None,
-        audio_filter: str | None = None,
-    ) -> Path:
-        """
-        Render *timeline* to *output*, reusing any previously completed parts
-        whose content-addressed keys still match.
-        """
-        output = Path(output)
-        output.parent.mkdir(parents=True, exist_ok=True)
+        allow_placeholder: bool = False,
+        project_dir: Path | None = None,
+    ) -> StageResult:
+        from .timeline import timeline_duration_seconds, timeline_hash
 
         tl_hash = timeline_hash(timeline)
-        backend = self.renderer.capabilities().backend
+        caps = self.renderer.capabilities()
+        fingerprint = caps.fingerprint()
 
-        # OTIO Timeline.duration() returns a RationalTime
-        try:
-            total_frames = int(timeline.duration().to_frames())
-        except Exception:
-            # Fallback for empty / malformed timelines
-            total_frames = 0
+        total_secs = timeline_duration_seconds(timeline)
+        total_frames = int(round(total_secs * fps))
 
         if total_frames <= 0:
-            # Demo / empty timeline – produce a short placeholder
-            total_frames = int(fps * 2)  # 2 seconds of colour bars
+            if not allow_placeholder:
+                return StageResult.failed(
+                    "render",
+                    error="timeline has no duration (pass allow_placeholder=True to render 2s of black)",
+                )
+            total_frames = int(round(fps * 2))
 
         parts: list[Path] = []
         for start in range(0, total_frames, chunk_frames):
             end = min(start + chunk_frames, total_frames)
-            key = self._part_key(tl_hash, fps, width, height, start, end, backend)
+            key = self._part_key(
+                tl_hash, fps, width, height, start, end, fingerprint
+            )
             part = self.cache_dir / f"part_{key}.mp4"
-
             if part.exists() and part.stat().st_size > 0:
                 parts.append(part)
                 continue
 
             tmp = part.with_suffix(".tmp.mp4")
-            self.renderer.render_part(
-                timeline,
-                tmp,
-                start,
-                end,
-                fps,
-                width,
-                height,
-                source_media=source_media,
-                audio_filter=audio_filter,
+            result = self.renderer.render_part(
+                timeline, tmp, start, end, fps, width, height,
+                project_dir=project_dir,
             )
+            if not result.ok:
+                tmp.unlink(missing_ok=True)
+                return StageResult.failed(
+                    "render",
+                    error=f"part {start}-{end} failed: {result.error}",
+                )
             tmp.rename(part)
             parts.append(part)
 
         if len(parts) == 1:
-            # Single part – just copy / rename
-            if parts[0] != output:
-                import shutil
-
-                shutil.copy2(parts[0], output)
-            return output
-
-        # Concatenate with the concat demuxer (stream-copy, no re-encode)
-        concat_list = self.cache_dir / f"concat_{tl_hash}.txt"
-        # Use absolute paths so FFmpeg can find the files regardless of cwd
-        lines = [f"file '{p.resolve()}'" for p in parts]
-        concat_list.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-        ffmpeg = getattr(self.renderer, "ffmpeg_bin", "ffmpeg")
-        cmd = [
-            ffmpeg,
-            "-y",
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-f",
-            "concat",
-            "-safe",
-            "0",
-            "-i",
-            str(concat_list),
-            "-c",
-            "copy",
-            str(output),
-        ]
-        result = subprocess.run(cmd, capture_output=True, text=True)
-        if result.returncode != 0:
-            raise RuntimeError(
-                f"FFmpeg concat failed (rc={result.returncode}):\n"
-                f"{result.stderr or result.stdout}"
+            shutil.copy2(parts[0], output)
+        else:
+            concat_list = (
+                self.cache_dir
+                / f"concat_{tl_hash}_{fingerprint.replace('|', '_')}.txt"
             )
-        return output
+            concat_list.write_text(
+                "\n".join(f"file '{p.resolve()}'" for p in parts)
+            )
+            cmd = [
+                "ffmpeg", "-y",
+                "-f", "concat", "-safe", "0",
+                "-i", str(concat_list),
+                "-c", "copy",
+                str(output),
+            ]
+            try:
+                subprocess.run(cmd, check=True, capture_output=True, text=True)
+            except subprocess.CalledProcessError as e:
+                return StageResult.failed(
+                    "concat",
+                    error=(e.stderr or "")[-800:] or str(e),
+                )
 
-    def clear_cache(self) -> int:
-        """Remove all cached parts.  Returns number of files deleted."""
-        count = 0
-        for p in self.cache_dir.glob("part_*.mp4"):
-            p.unlink(missing_ok=True)
-            count += 1
-        for p in self.cache_dir.glob("concat_*.txt"):
-            p.unlink(missing_ok=True)
-            count += 1
-        return count
+        return StageResult.procedural(
+            "render",
+            data=output,
+            frames=total_frames,
+            parts=len(parts),
+            fingerprint=fingerprint,
+        )

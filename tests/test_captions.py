@@ -1,43 +1,26 @@
-"""Tests for caption helpers (no Whisper model required)."""
-
-from __future__ import annotations
-
-from pathlib import Path
-
-from filmtool.captions import segments_to_srt, segments_to_vtt, write_captions
+from filmtool.captions import segments_to_srt, segments_to_vtt
 
 
-SAMPLE = [
-    {"start": 0.0, "end": 1.5, "text": "Hello world"},
-    {"start": 1.6, "end": 3.0, "text": "This is a test"},
-]
-
-
-def test_segments_to_srt():
-    srt = segments_to_srt(SAMPLE)
-    assert "1\n" in srt
+def test_srt_basic():
+    srt = segments_to_srt([{"start": 0.0, "end": 1.5, "text": "hi"}])
     assert "00:00:00,000 --> 00:00:01,500" in srt
-    assert "Hello world" in srt
-    assert "2\n" in srt
-    assert "This is a test" in srt
+    assert srt.startswith("1\n")
 
 
-def test_segments_to_vtt():
-    vtt = segments_to_vtt(SAMPLE)
+def test_srt_boundary_rollover():
+    # 59.9996s must roll to 00:01:00,000 — not 00:00:59,1000
+    srt = segments_to_srt([{"start": 59.9996, "end": 61.0, "text": "x"}])
+    assert "00:01:00,000" in srt
+    assert "1000" not in srt
+
+
+def test_vtt_header_and_dots():
+    vtt = segments_to_vtt([{"start": 0.0, "end": 1.5, "text": "hi"}])
     assert vtt.startswith("WEBVTT")
     assert "00:00:00.000 --> 00:00:01.500" in vtt
-    assert "Hello world" in vtt
 
 
-def test_write_captions_srt(tmp_path: Path):
-    out = write_captions(SAMPLE, tmp_path / "caps", fmt="srt")
-    assert out.suffix == ".srt"
-    text = out.read_text(encoding="utf-8")
-    assert "Hello world" in text
-
-
-def test_write_captions_vtt(tmp_path: Path):
-    out = write_captions(SAMPLE, tmp_path / "caps.vtt", fmt="vtt")
-    assert out.suffix == ".vtt"
-    text = out.read_text(encoding="utf-8")
-    assert text.startswith("WEBVTT")
+def test_vtt_boundary_rollover():
+    vtt = segments_to_vtt([{"start": 3599.9996, "end": 3600.0, "text": "x"}])
+    assert "01:00:00.000" in vtt
+    assert "1000" not in vtt

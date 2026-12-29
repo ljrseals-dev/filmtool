@@ -1,31 +1,19 @@
-"""
-OTIO-centric timeline model.
-
-The timeline is the single source of truth.  No rendering backend owns
-editorial state.  An optional script-to-timeline pipeline turns measured
-voice durations into frame-accurate clip start/end times so that
-re-recording a line shifts everything downstream automatically.
-"""
-
+"""OTIO canonical timeline model, script-driven timing, robust duration."""
 from __future__ import annotations
 
 import hashlib
-import json
 from dataclasses import dataclass, field
-from typing import Any
 
 import opentimelineio as otio
 
 
 @dataclass
 class ScriptLine:
-    """One spoken line that may become a clip on the timeline."""
-
     id: str
     speaker: str
     text: str
-    measured_duration: float | None = None  # seconds, filled by voice stage
-    marks: list[float] = field(default_factory=list)  # sentence start offsets
+    measured_duration: float | None = None
+    marks: list[float] = field(default_factory=list)
 
 
 def build_timeline_from_script(
@@ -33,29 +21,15 @@ def build_timeline_from_script(
     fps: float,
     pauses: dict[str, float] | None = None,
 ) -> otio.schema.Timeline:
-    """
-    Build an OTIO Timeline from a list of script lines.
-
-    The script is the single source of truth.  No fixed absolute times
-    are baked in; durations come from measured audio (or remain gaps
-    until measurement occurs).
-    """
+    """Build a Timeline where each line becomes a clip (or placeholder gap)."""
     tl = otio.schema.Timeline(name="script-driven")
     track = otio.schema.Track(name="V1", kind=otio.schema.TrackKind.Video)
 
     for line in lines:
         dur = line.measured_duration or 0.0
         if dur <= 0:
-            # No measured audio yet → represent as a gap with metadata.
-            gap = otio.schema.Gap(
-                duration=otio.opentime.RationalTime(1, fps)
-            )
-            gap.metadata["filmtool"] = {
-                "line_id": line.id,
-                "pending_measure": True,
-                "speaker": line.speaker,
-                "text": line.text,
-            }
+            gap = otio.schema.Gap(duration=otio.opentime.RationalTime(1, fps))
+            gap.metadata["filmtool"] = {"line_id": line.id, "pending_measure": True}
             track.append(gap)
             continue
 
@@ -72,7 +46,7 @@ def build_timeline_from_script(
         clip.metadata["filmtool"] = {
             "speaker": line.speaker,
             "text": line.text,
-            "marks_seconds": line.marks,
+            "marks_seconds": list(line.marks),
         }
         track.append(clip)
 
@@ -88,49 +62,29 @@ def build_timeline_from_script(
 
 
 def timeline_hash(tl: otio.schema.Timeline) -> str:
-    """
-    Stable content hash of editorial data for resumable-render keys.
-
-    Uses the OTIO JSON serialisation so that any change to clips,
-    transitions, or metadata produces a different hash.
-    """
+    """Stable hash of editorial data for resumable render keys."""
     payload = otio.adapters.write_to_string(tl, "otio_json")
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
 
-def attach_audio_chain(
-    item: otio.core.Composable,
-    chain_metadata: list[dict[str, Any]],
-) -> None:
-    """Store an AudioChain serialisation inside OTIO item metadata."""
-    meta = item.metadata.setdefault("filmtool", {})
-    meta["audio_chain"] = chain_metadata
+def timeline_duration_seconds(tl: otio.schema.Timeline) -> float:
+    """Robust duration: try Timeline.duration(), fall back to summing children."""
+    try:
+        d = tl.duration()
+        if d is not None:
+            secs = d.to_seconds()
+            if secs > 0:
+                return secs
+    except Exception:
+        pass
 
-
-def get_audio_chain_metadata(
-    item: otio.core.Composable,
-) -> list[dict[str, Any]] | None:
-    """Retrieve a previously stored AudioChain serialisation."""
-    meta = item.metadata.get("filmtool", {})
-    return meta.get("audio_chain")
-
-
-def attach_keyframe_track(
-    item: otio.core.Composable,
-    property_name: str,
-    track_data: list[dict],
-) -> None:
-    """Store a KeyframeTrack serialisation for a named property."""
-    meta = item.metadata.setdefault("filmtool", {})
-    kfs = meta.setdefault("keyframes", {})
-    kfs[property_name] = track_data
-
-
-def get_keyframe_track_data(
-    item: otio.core.Composable,
-    property_name: str,
-) -> list[dict] | None:
-    """Retrieve a KeyframeTrack serialisation for a named property."""
-    meta = item.metadata.get("filmtool", {})
-    kfs = meta.get("keyframes", {})
-    return kfs.get(property_name)
+    total = 0.0
+    for track in tl.tracks:
+        for child in track:
+            try:
+                dur = child.duration()
+                if dur is not None:
+                    total += dur.to_seconds()
+            except Exception:
+                continue
+    return total
