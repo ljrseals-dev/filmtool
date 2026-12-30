@@ -124,3 +124,14 @@ def test_all_hidden_video_tracks_render_black(tmp_path):
     out = render(tl, tmp_path / "all-hidden.mp4", 0, 20)
     sample = pixel(out, 1.0)
     assert max(sample) < 30
+
+
+
+def test_hidden_lower_track_keeps_visible_upper_track_composited(tmp_path):
+    red = make(tmp_path / "hidden-red.mp4", "red")
+    blue = make(tmp_path / "visible-blue.mp4", "blue")
+    tl = timeline([clip(red, 0, 4)], [clip(blue, 0, 4)])
+    tl.tracks[0].metadata["filmtool"] = {"visible": False}
+    out = render(tl, tmp_path / "hidden-lower.mp4", 0, 20)
+    sample = pixel(out, 1.0)
+    assert sample[2] > sample[0] + 80
