@@ -365,6 +365,8 @@ def flatten_timeline(
     )
 
     def with_track_chain(label: str, track, name: str) -> str:
+        if not label:
+            return label
         suffix = chain_suffix(track)
         muted, solo = _track_audio_flags(track)
         silence = muted or (solo_active and not solo)
@@ -380,7 +382,8 @@ def flatten_timeline(
         v, a = _flatten_track(segs, graph, filter_parts, fps, width, height,
                               project_dir, i > 0, f"t{i}_", gpu_scale)
         videos.append(v)
-        audios.append(with_track_chain(a, track, f"vchain{i}"))
+        if a:
+            audios.append(with_track_chain(a, track, f"vchain{i}"))
     for i, (track, segs) in enumerate(sound):
         a = _flatten_audio_track(segs, graph, filter_parts, project_dir, f"s{i}_")
         audios.append(with_track_chain(a, track, f"achain{i}"))

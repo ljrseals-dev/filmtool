@@ -70,3 +70,16 @@ def test_audio_track_renders(tmp_path):
     tl = with_audio_track(clip(red, 0, 2), clip(red, 0, 3))
     set_chain(tl.tracks[1], gain(-3))
     assert render(tl, tmp_path / "out.mp4", 0, 30).stat().st_size > 0
+
+
+
+def test_audio_only_solo_track_does_not_create_empty_video_audio_input():
+    tl = otio.schema.Timeline(name="audio-only")
+    track = otio.schema.Track(name="A1", kind=otio.schema.TrackKind.Audio)
+    track.append(clip("music.wav", 0, 2))
+    track.metadata["filmtool"] = {"solo": True}
+    tl.tracks.append(track)
+    graph = flatten_timeline(tl, FPS, 64, 36).filter_complex
+    assert "volume=0[vchain0]" not in graph
+    assert "amix=inputs=2" not in graph
+    assert "[achain0]" in graph
