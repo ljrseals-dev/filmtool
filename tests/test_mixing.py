@@ -27,7 +27,11 @@ def test_two_gains_mix_and_loudnorm():
     a, b = clip("a.mp4", 0, 2), clip("b.wav", 0, 2)
     set_chain(a, gain(-6))
     set_chain(b, gain(3))
-    graph = flatten_timeline(with_audio_track(a, b), FPS, 64, 36).filter_complex
+    tl = with_audio_track(a, b)
+    # Loudness normalization is explicit: silent timelines must not receive
+    # an implicit loudnorm filter that can generate NaN samples in FFmpeg.
+    set_chain(tl, AudioChain([FilterNode("loudnorm", {})]), key="master_chain")
+    graph = flatten_timeline(tl, FPS, 64, 36).filter_complex
     for text in ("volume=volume=-6dB", "volume=volume=3dB", "amix", "loudnorm"):
         assert text in graph
     assert graph.index("amix") < graph.index("loudnorm")
