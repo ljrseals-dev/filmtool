@@ -390,8 +390,18 @@ def flatten_timeline(
     graph = FilterGraph()
     filter_parts: list[str] = []
 
+    def track_video_visible(track: otio.schema.Track) -> bool:
+        metadata = track.metadata.get("filmtool") or {}
+        if not hasattr(metadata, "get"):
+            raise ValueError("track filmtool metadata must be a mapping")
+        visible = metadata.get("visible", True)
+        if type(visible) is not bool:
+            raise ValueError("track visible metadata must be a boolean")
+        return visible
+
     video_tracks = [
-        t for t in tl.tracks if t.kind != otio.schema.TrackKind.Audio
+        t for t in tl.tracks
+        if t.kind != otio.schema.TrackKind.Audio and track_video_visible(t)
     ]
     video = [(t, s) for t in video_tracks if (s := _segments(t))]
     sound = [
