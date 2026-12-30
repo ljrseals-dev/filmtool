@@ -210,7 +210,6 @@ class TimelinePanel(ttk.Frame):
         if not 0 <= target_track < len(self.project.timeline.tracks):
             self.refresh()
             return
-        track = self.project.timeline.tracks[target_track]
         target_time = max(0.0, (x - LEFT) / self.zoom)
         try:
             move_clip_to_frame(
