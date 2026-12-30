@@ -277,7 +277,12 @@ def place_clip(
             raise ValueError("destination track contains an item not aligned to project frames")
         next_cursor = cursor + int(rounded_duration)
         if start_frame == cursor:
-            insert_at = index
+            if isinstance(item, otio.schema.Gap):
+                if duration_frames > rounded_duration:
+                    raise ValueError("placement exceeds the available gap; use another track for overlap")
+                split_gap = (index, 0, int(rounded_duration) - duration_frames)
+            else:
+                insert_at = index
             break
         if cursor < start_frame < next_cursor:
             if not isinstance(item, otio.schema.Gap):

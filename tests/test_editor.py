@@ -120,3 +120,18 @@ def test_place_clip_rejects_collision_and_locked_track(tmp_path):
     set_track_locked(project, 0, True)
     with pytest.raises(PermissionError, match="locked"):
         place_clip(project, make_clip("locked"), 0, 300)
+
+
+
+def test_place_clip_at_start_of_gap_consumes_gap(tmp_path):
+    project = Project.create(tmp_path / "gap-start-project", fps=25)
+    project.timeline.tracks[0].append(
+        otio.schema.Gap(duration=otio.opentime.RationalTime(100, 25))
+    )
+    project.save()
+    place_clip(project, make_clip("gap-start", frames=40), 0, 0)
+    track = project.timeline.tracks[0]
+    assert isinstance(track[0], otio.schema.Clip)
+    assert track[0].name == "gap-start"
+    assert isinstance(track[1], otio.schema.Gap)
+    assert track[1].duration().value == 60
