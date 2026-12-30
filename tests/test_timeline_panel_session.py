@@ -65,3 +65,45 @@ def test_timeline_panel_undo_redo_ripple_delete_and_visibility(tmp_path):
         assert project.timeline.tracks[0].metadata["filmtool"]["visible"] is False
     finally:
         root.destroy()
+
+
+def test_track_mute_solo_are_undoable_and_persisted(tmp_path):
+    from filmtool.editor import add_track
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        project = Project.create(tmp_path / "timeline-audio-ui")
+        audio_index = add_track(project, "A1", "audio")
+        project.timeline.tracks[audio_index].append(_clip("voice"))
+        project.save()
+
+        panel = TimelinePanel(root)
+        panel.pack(fill="both", expand=True)
+        panel.set_project(project)
+        audio_id = next(
+            item.clip_id for item in timeline_inventory(project)
+            if item.name == "voice"
+        )
+        panel.selected_clip_id = audio_id
+        panel.refresh()
+
+        panel.toggle_mute()
+        assert project.timeline.tracks[audio_index].metadata["filmtool"]["muted"] is True
+        assert panel.session.can_undo
+        panel.undo()
+        assert project.timeline.tracks[audio_index].metadata.get("filmtool", {}).get("muted", False) is False
+        panel.redo()
+        assert project.timeline.tracks[audio_index].metadata["filmtool"]["muted"] is True
+
+        panel.toggle_solo()
+        assert project.timeline.tracks[audio_index].metadata["filmtool"]["solo"] is True
+        panel.undo()
+        assert project.timeline.tracks[audio_index].metadata["filmtool"]["solo"] is False
+
+        reopened = Project.load(project.root)
+        settings = reopened.timeline.tracks[audio_index].metadata["filmtool"]
+        assert settings["muted"] is True
+        assert settings["solo"] is False
+    finally:
+        root.destroy()
