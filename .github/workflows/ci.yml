@@ -32,7 +32,7 @@ jobs:
       - name: Compile every file
         run: python -m compileall -q filmtool tests
       - name: Run all tests and acceptance suite with coverage
-        run: python -m pytest tests/ -v -rs --tb=short --junitxml=acceptance-results-${{ matrix.python-version }}.xml --cov=filmtool --cov-report=term-missing
+        run: FILMTOOL_EVIDENCE_DIR=acceptance-evidence python -m pytest tests/ -v -rs --tb=short --junitxml=acceptance-results-${{ matrix.python-version }}.xml --cov=filmtool --cov-report=term-missing
       - name: Record and validate renderer capability inventory
         if: always()
         run: |
@@ -69,6 +69,7 @@ jobs:
             renderer-capabilities-${{ matrix.python-version }}.json
             ffmpeg-version-${{ matrix.python-version }}.txt
             ffprobe-version-${{ matrix.python-version }}.txt
+            acceptance-evidence/
           if-no-files-found: warn
       - name: Desktop workspace smoke test
         run: xvfb-run -a pytest -v tests/test_workspaces_ui.py
