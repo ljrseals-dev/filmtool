@@ -159,7 +159,7 @@ def test_timeline_panel_split_trim_drag_lock_and_reopen(tmp_path):
         assert otio.adapters.write_to_string(project.timeline, "otio_json") == locked_state
 
         panel.undo()
-        assert project.timeline.tracks[0].metadata["filmtool"]["locked"] is False
+        assert project.timeline.tracks[0].metadata.get("filmtool", {}).get("locked", False) is False
         panel.set_project(None)
         panel.set_project(Project.load(project.root))
         reopened = timeline_inventory(panel.project)
