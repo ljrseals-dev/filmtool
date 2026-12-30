@@ -31,8 +31,20 @@ jobs:
           python -c "import filmtool_ui.app"
       - name: Compile every file
         run: python -m compileall -q filmtool tests
-      - name: Run all tests with coverage
-        run: pytest -v -rs --tb=short --cov=filmtool --cov-report=term-missing
+      - name: Run all tests and acceptance suite with coverage
+        run: python -m pytest tests/ -v -rs --tb=short --junitxml=acceptance-results-${{ matrix.python-version }}.xml --cov=filmtool --cov-report=term-missing
+      - name: Record renderer capability inventory
+        if: always()
+        run: python -m filmtool.cli capabilities > renderer-capabilities-${{ matrix.python-version }}.json
+      - name: Upload acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: filmtool-acceptance-python-${{ matrix.python-version }}
+          path: |
+            acceptance-results-${{ matrix.python-version }}.xml
+            renderer-capabilities-${{ matrix.python-version }}.json
+          if-no-files-found: warn
       - name: Desktop workspace smoke test
         run: xvfb-run -a pytest -v tests/test_workspaces_ui.py
       - name: CLI smoke test
