@@ -1,8 +1,12 @@
 """Project model: timeline + media root + proxy map + persistence."""
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import subprocess
+import tempfile
+import uuid
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 from typing import Any
@@ -15,12 +19,107 @@ from .stage import StageResult
 from .timeline import timeline_hash, timeline_duration_seconds
 
 
+def _atomic_write(path: Path, content: bytes) -> None:
+    """Write one file with fsync + atomic replacement in the same directory."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
+    )
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_name, path)
+        try:
+            directory_fd = os.open(str(path.parent), os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        except OSError:
+            pass
+    except Exception:
+        try:
+            os.unlink(temporary_name)
+        except OSError:
+            pass
+        raise
+
+
+def _digest(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def _recover_project_save(root: Path) -> tuple[dict[str, Any] | None, bool]:
+    """Restore the last committed snapshot if the two-file replace was interrupted."""
+    metadata_dir = root / ".filmtool"
+    snapshots_root = metadata_dir / "snapshots"
+    if metadata_dir.is_symlink() or snapshots_root.is_symlink():
+        raise RuntimeError("project recovery directories must not be symlinks")
+    state_path = metadata_dir / "save_state.json"
+    if not state_path.exists():
+        return None, False
+    try:
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"project save manifest is unreadable: {exc}") from exc
+    if not isinstance(state, dict) or state.get("schema_version") != 1:
+        raise RuntimeError("unsupported or malformed project save manifest")
+    relative_snapshot = state.get("snapshot_dir")
+    if not isinstance(relative_snapshot, str) or not relative_snapshot:
+        raise RuntimeError("project save manifest has no snapshot directory")
+    snapshot_dir = (root / relative_snapshot).resolve()
+    resolved_snapshots_root = snapshots_root.resolve()
+    if not snapshot_dir.is_relative_to(resolved_snapshots_root):
+        raise RuntimeError("project save snapshot escapes the snapshot directory")
+
+    project_path = root / "project.json"
+    timeline_path = root / "timeline.otio"
+    expected_project = state.get("project_sha256")
+    expected_timeline = state.get("timeline_sha256")
+    if not isinstance(expected_project, str) or len(expected_project) != 64:
+        raise RuntimeError("project save manifest has an invalid project checksum")
+
+    def matches(path: Path, expected: str | None) -> bool:
+        if expected is None:
+            return True
+        try:
+            return _digest(path.read_bytes()) == expected
+        except OSError:
+            return False
+
+    if matches(project_path, expected_project) and matches(timeline_path, expected_timeline):
+        return state, False
+
+    try:
+        project_bytes = (snapshot_dir / "project.json").read_bytes()
+    except OSError as exc:
+        raise RuntimeError("project save snapshot is missing; refusing a partial load") from exc
+    if _digest(project_bytes) != expected_project:
+        raise RuntimeError("project save snapshot checksum mismatch; refusing partial recovery")
+
+    timeline_bytes = None
+    if expected_timeline is not None:
+        try:
+            timeline_bytes = (snapshot_dir / "timeline.otio").read_bytes()
+        except OSError as exc:
+            raise RuntimeError("timeline save snapshot is missing; refusing partial recovery") from exc
+        if _digest(timeline_bytes) != expected_timeline:
+            raise RuntimeError("timeline save snapshot checksum mismatch; refusing partial recovery")
+
+    _atomic_write(project_path, project_bytes)
+    if timeline_bytes is not None:
+        _atomic_write(timeline_path, timeline_bytes)
+    return state, True
+
+
 @dataclass
 class MediaEntry:
     """One media asset known to the project."""
     id: str
     path: str  # absolute or project-relative
-    kind: str = "video"  # video | audio | image
+    kind: str = "video"  # video | audio | image | document
     proxy_path: str | None = None
     duration_seconds: float | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -46,6 +145,7 @@ class Project:
     width: int = 1920
     height: int = 1080
     metadata: dict[str, Any] = field(default_factory=dict)
+    recovery_performed: bool = False
 
     # ------------------------------------------------------------------
     # Construction / persistence
@@ -85,12 +185,14 @@ class Project:
         root = Path(root).resolve()
         meta_path = root / "project.json"
         otio_path = root / "timeline.otio"
+        save_state, recovered = _recover_project_save(root)
         if not meta_path.exists():
             raise FileNotFoundError(f"No project.json in {root}")
         data = json.loads(meta_path.read_text(encoding="utf-8"))
         timeline = None
-        if otio_path.exists():
-            timeline = otio.adapters.read_from_file(str(otio_path))
+        if not (save_state is not None and save_state.get("timeline_sha256") is None):
+            if otio_path.exists():
+                timeline = otio.adapters.read_from_file(str(otio_path))
         media = {
             mid: MediaEntry(**entry)
             for mid, entry in data.get("media", {}).items()
@@ -104,10 +206,19 @@ class Project:
             width=data.get("width", 1920),
             height=data.get("height", 1080),
             metadata=data.get("metadata", {}),
+            recovery_performed=recovered,
         )
 
     def save(self) -> None:
+        """Persist a recoverable project snapshot and atomically replace canonical files."""
         self.root.mkdir(parents=True, exist_ok=True)
+        metadata_dir = self.root / ".filmtool"
+        if metadata_dir.is_symlink():
+            raise ValueError("project metadata directory must not be a symlink")
+        snapshots_dir = metadata_dir / "snapshots"
+        if snapshots_dir.is_symlink():
+            raise ValueError("project snapshots directory must not be a symlink")
+
         meta = {
             "name": self.name,
             "fps": self.fps,
@@ -118,13 +229,36 @@ class Project:
                 mid: asdict(entry) for mid, entry in self.media.items()
             },
         }
-        (self.root / "project.json").write_text(
-            json.dumps(meta, indent=2), encoding="utf-8"
+        project_bytes = json.dumps(meta, indent=2, ensure_ascii=False).encode("utf-8")
+        timeline_bytes = (
+            otio.adapters.write_to_string(self.timeline, "otio_json").encode("utf-8")
+            if self.timeline is not None else None
         )
-        if self.timeline is not None:
-            otio.adapters.write_to_file(
-                self.timeline, str(self.root / "timeline.otio")
-            )
+        generation = uuid.uuid4().hex
+        snapshot_dir = snapshots_dir / generation
+        _atomic_write(snapshot_dir / "project.json", project_bytes)
+        timeline_hash_value = None
+        if timeline_bytes is not None:
+            _atomic_write(snapshot_dir / "timeline.otio", timeline_bytes)
+            timeline_hash_value = _digest(timeline_bytes)
+
+        state = {
+            "schema_version": 1,
+            "generation": generation,
+            "snapshot_dir": str(snapshot_dir.relative_to(self.root)),
+            "project_sha256": _digest(project_bytes),
+            "timeline_sha256": timeline_hash_value,
+        }
+        # Commit the snapshot manifest before replacing canonical files. A crash
+        # between replacements is repaired by Project.load.
+        _atomic_write(
+            metadata_dir / "save_state.json",
+            json.dumps(state, indent=2, ensure_ascii=False).encode("utf-8"),
+        )
+        _atomic_write(self.root / "project.json", project_bytes)
+        if timeline_bytes is not None:
+            _atomic_write(self.root / "timeline.otio", timeline_bytes)
+        self.recovery_performed = False
 
     # ------------------------------------------------------------------
     # Media registry
@@ -175,7 +309,13 @@ class Project:
                 capture_output=True, text=True, check=True, timeout=30,
             )
             info = json.loads(run.stdout)
-            seconds = float(info["format"]["duration"])
+            is_image = src.suffix.lower() in {
+                ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".webp"
+            }
+            duration_value = info.get("format", {}).get("duration")
+            seconds = 5.0 if is_image else (
+                float(duration_value) if duration_value not in (None, "N/A") else 0.0
+            )
             kinds = {s["codec_type"] for s in info["streams"]}
         except (OSError, subprocess.SubprocessError, ValueError, KeyError) as e:
             return StageResult.failed("add-clip", error=f"cannot read media: {e}")
@@ -183,9 +323,9 @@ class Project:
         if frames < 1 or not kinds & {"video", "audio"}:
             return StageResult.failed("add-clip", error="no usable video or audio")
 
-        kind = "video" if "video" in kinds else "audio"
-        wanted = (otio.schema.TrackKind.Video if kind == "video"
-                  else otio.schema.TrackKind.Audio)
+        kind = ("image" if is_image else "video") if "video" in kinds else "audio"
+        wanted = (otio.schema.TrackKind.Audio if kind == "audio"
+                  else otio.schema.TrackKind.Video)
         track = next((t for t in self.timeline.tracks if t.kind == wanted), None)
         if track is None:
             self.timeline.tracks.append(
@@ -207,8 +347,10 @@ class Project:
                 duration=otio.opentime.RationalTime(frames, self.fps)),
         ))
         self.save()
-        return StageResult.procedural("add-clip", data=known.id,
-                                      seconds=frames / self.fps, track=kind)
+        return StageResult.procedural(
+            "add-clip", data=known.id, seconds=frames / self.fps,
+            track="audio" if kind == "audio" else "video", media_kind=kind,
+        )
 
     # ------------------------------------------------------------------
     # Proxies
@@ -279,5 +421,6 @@ class Project:
             "tracks": tracks,
             "clips": clips,
             "media_assets": len(self.media),
+            "recovered_from_interrupted_save": self.recovery_performed,
             "timeline_hash": timeline_hash(self.timeline) if self.timeline else None,
         }
