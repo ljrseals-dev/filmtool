@@ -17,3 +17,17 @@ def sha256(path):
  with Path(path).open("rb") as f:
   for b in iter(lambda:f.read(1048576),b""):h.update(b)
  return h.hexdigest()
+
+def extract_frame(path, seconds, destination):
+    destination=Path(destination)
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    subprocess.run(["ffmpeg","-y","-v","error","-ss",str(seconds),"-i",str(path),"-frames:v","1",str(destination)],check=True)
+    if not destination.is_file() or destination.stat().st_size==0:
+        raise AssertionError("frame extraction produced no image")
+    return destination
+
+def audio_peak_db(path):
+    r=subprocess.run(["ffmpeg","-hide_banner","-i",str(path),"-vn","-af","volumedetect","-f","null","-"],capture_output=True,text=True)
+    m=re.search(r"max_volume:\\s*(-?[0-9.]+) dB",r.stderr)
+    if not m: raise AssertionError("FFmpeg did not report an audio peak")
+    return float(m.group(1))
