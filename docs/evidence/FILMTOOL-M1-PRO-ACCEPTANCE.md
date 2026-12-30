@@ -1,0 +1,122 @@
+# Filmtool M1 Professional Timeline Acceptance Report
+
+Work order: `FILMTOOL-M1-TIMELINE-PRO-ENGINEERING-004`  
+Repository: `ljrseals-dev/filmtool`  
+Report status: **IN PROGRESS — NOT ACCEPTED**  
+Last reconciled: 2026-12-30
+
+## Ground truth and dependency chain
+
+The current `main` ref was compared with the recorded PR #26 base and is identical:
+
+- `main`: `7b12948d597bf1a62d76464a1c9e082026b5fe14`
+- PR #26: `filmtool/hitfilm-acceptance-001` → `main`
+- PR #27: `filmtool/m1-timeline-editing-001` → PR #26 branch
+- PR #28: `filmtool/m1-timeline-ui-session-001` → PR #27 branch
+
+All three PRs remain open and draft. None was merged, closed, or retargeted.
+
+| PR | Head SHA | Base SHA | Commits | Changed files | State |
+|---|---|---|---:|---:|---|
+| #26 | `3b940acf87de000f25f3c444bddb3867195c523d` | `7b12948d597bf1a62d76464a1c9e082026b5fe14` | 46 | 33 | Open / draft |
+| #27 | `79f7a309205ff8b205b98964c840f155fed71332` | `3b940acf87de000f25f3c444bddb3867195c523d` | 4 | 3 | Open / draft |
+| #28 | `25446cdbb1873ce491d38b6478e5391dc0b297dd`* | `79f7a309205ff8b205b98964c840f155fed71332` | 7* | 3* | Open / draft |
+
+`*` PR #28 values are the latest inspected state before this report commit. Re-fetch PR metadata for the final report head and file count.
+
+All PRs reported mergeable at reconciliation. No review submissions were present at that time.
+
+## CI evidence
+
+### PR #26
+
+- PR workflow: [52839107949](https://github.com/ljrseals-dev/filmtool/actions/runs/52839107949) — PASS, five jobs.
+- Push workflow: [52839931840](https://github.com/ljrseals-dev/filmtool/actions/runs/52839931840) — PASS, five jobs.
+- Reported Python matrix: 163 passed, 10 skipped per version (3.10, 3.11, 3.12).
+- Package build/clean install, optional Whisper import, Xvfb workspace smoke, CLI smoke and renderer capability validation reported passing.
+- This is foundation evidence, not proof of M1 editor acceptance.
+
+### PR #27
+
+- Exact-head workflow: [52840328027](https://github.com/ljrseals-dev/filmtool/actions/runs/52840328027) — PASS.
+- The PR adds video-track visibility filtering in the render flattener, a session-backed OTIO editing facade, ripple trim/delete, snapping helper, bounded in-memory undo/redo and unit tests.
+- The engine tests cover persistence, undo/redo, locked-track rejection, visibility filtering and snap helper behavior.
+- Advanced editing and UI integration are not established by this engine CI alone.
+
+### PR #28
+
+- Original inspected head: `e02291161a8f31d91c8e7f440cc77dfc66347ee9`.
+- Initial PR workflow: [52842527190](https://github.com/ljrseals-dev/filmtool/actions/runs/52842527190). Python 3.10 and 3.11 jobs passed; package and Whisper jobs passed; Python 3.12 was still running at the last poll. No all-green conclusion is recorded.
+- The Xvfb job on Python 3.11 executed `tests/test_workspaces_ui.py` and `tests/test_timeline_panel_session.py`: 2 passed.
+- CLI smoke rendered generated media and exported EDL. This is a smoke test, not a full M1 render acceptance test.
+- Follow-up code commits:
+  - `014d9e8f7a75be1e7583d163fa41e8bcd9f44ea3` — add track audio state to the session operation allow-list.
+  - `c4560ed16da09880e2e81d68e17015891da6bb91` — route UI mute/solo through session-backed undo history.
+  - `25446cdbb1873ce491d38b6478e5391dc0b297dd` — add Xvfb test for mute/solo undo, redo and persistence.
+- New-head push workflow: [52843768577](https://github.com/ljrseals-dev/filmtool/actions/runs/52843768577).
+- New-head PR workflow: [52843773854](https://github.com/ljrseals-dev/filmtool/actions/runs/52843773854).
+- Both new-head workflows were queued/in progress at the last recorded poll. **No passing result is claimed for the new head until these exact-head workflows finish.**
+
+## Capability inventory
+
+Status terms: PASS = executed and verified for the stated scope; FAIL = executed and failed; BLOCKED = not implemented or safely unsupported; NOT RUN = not executed; PARTIAL = implementation or evidence covers only part of the requested behavior.
+
+| Capability | Implementation / evidence | Status |
+|---|---|---|
+| OTIO project timeline as editing source of truth | PR #27 session operations and PR #28 panel integration | PARTIAL |
+| Clip identity | Persistent clip IDs in editor inventory | PASS for engine tests |
+| Clip selection | Single-clip canvas selection | PARTIAL |
+| Multi-selection | No implementation identified | BLOCKED |
+| Playhead navigation | Canvas click moves playhead; frame/timecode display | PARTIAL |
+| Timeline zoom and horizontal scrolling | Zoom scale and scrollbars in panel | PARTIAL |
+| Frame snapping | Engine helper tested; no visible snap guide or drag integration established | PARTIAL |
+| Drag-and-drop | Release handler invokes frame placement; visual drag preview not implemented; end-to-end test absent | PARTIAL |
+| Split at playhead | Session operation wired to UI | PARTIAL; dedicated UI test absent |
+| Source trim | UI trim controls call session operation | PARTIAL |
+| Ripple delete | Engine and UI; Xvfb undo/redo test | PASS for tested scenario |
+| Ripple trim | Engine operation and tests | PARTIAL; no dedicated UI control |
+| Undo/redo | Session snapshot stack; tested for ripple delete/visibility | PARTIAL |
+| Undo/redo for mute/solo | Added session allow-list integration and Xvfb regression test | WRITTEN — CI PENDING |
+| Track locking | Engine and UI controls | PARTIAL; dedicated UI rejection test absent |
+| Video track visibility | Session operation and render flattener filtering | PASS for engine test; UI test partial |
+| Mute/solo rendering semantics | Existing track audio metadata and renderer behavior | NOT FULLY ACCEPTED |
+| Save/reopen project | Engine persistence tests exist | PASS for engine scope; full desktop close/reopen NOT RUN |
+| Roll edit | Not implemented | BLOCKED |
+| Slip edit | Not implemented | BLOCKED |
+| Slide edit | Not implemented | BLOCKED |
+| Insert / overwrite edit | Not implemented as professional editing operations | BLOCKED |
+| Rate adjustment | Not implemented | BLOCKED |
+| Linked audio/video movement | Not implemented | BLOCKED |
+| J-cuts / L-cuts | Not implemented | BLOCKED |
+| Visible snap guides and frame ruler | Not implemented | BLOCKED |
+| Clip thumbnails / waveforms | Not implemented in the inspected panel | BLOCKED |
+| Track height adjustment / context menus | Not implemented | BLOCKED |
+| Audio gain, fades, keyframes and automation | Not accepted | BLOCKED |
+| Real rendered M1 edit acceptance | No output artifact tied to an M1 editing scenario | NOT RUN |
+| Large timeline/performance/recovery tests | No evidence in this milestone's inspected changes | NOT RUN |
+
+## Known implementation boundaries
+
+- Undo history is in-memory and session-local. Project edits persist; undo history does not survive application restart.
+- The timeline panel currently exposes one selected clip at a time.
+- The current canvas drag interaction has no visible drag preview or snap guide.
+- Ripple operations reject tracks containing transitions rather than attempting unsafe transition rewrites.
+- Ripple trim is limited to shortening within the current source range. Extending requires verified source handles and is not inferred.
+- The desktop tests currently cover a narrow Xvfb scenario, not the full requested desktop workflow.
+- The UI panel does not yet demonstrate a complete project open/create/save/close/reopen acceptance path.
+- Existing CI render evidence from PR #26 validates the general renderer foundation, not each M1 timeline edit.
+
+## Required next acceptance work
+
+1. Wait for and inspect both exact-head PR #28 workflows `52843768577` and `52843773854`, including all jobs and failed/cancelled steps.
+2. Add/verify Xvfb coverage for selection, split, drag positioning, trim, track lock rejection, keyboard shortcuts, and project save/close/reopen.
+3. Ensure all supported track state edits route through `TimelineSession`, including mute/solo.
+4. Implement multi-selection, frame ruler, visible snap guides and frame-accurate playhead/drag behavior.
+5. Implement advanced operations only with source-handle, synchronization, transition, lock and rollback tests.
+6. Add renderer-level output tests for edited video and synchronized audio, including output metadata, decoded-frame/sample checks and SHA-256.
+7. Run Python 3.10, 3.11 and 3.12, package build/install, CLI and Xvfb desktop acceptance on the final PR head.
+8. Reconcile all PR heads/bases and dependency CI again. Keep PRs draft until acceptance passes.
+
+## Definition-of-done assessment
+
+**NOT COMPLETE.** The timeline session engine and desktop integration are real, but this milestone does not yet meet the requested professional editing, full desktop workflow, advanced-operation, renderer, audio/video synchronization, or complete acceptance requirements. No production-readiness or HitFilm-parity claim is made.
