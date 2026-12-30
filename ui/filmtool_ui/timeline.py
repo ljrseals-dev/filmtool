@@ -6,10 +6,8 @@ from tkinter import ttk
 
 import opentimelineio as otio
 
-from filmtool.editor import (
-    add_track, move_clip, move_clip_to_frame, set_track_audio_state, set_track_locked, split_clip,
-    timeline_inventory, trim_clip,
-)
+from filmtool.editor import move_clip, timeline_inventory
+from filmtool.timeline_session import TimelineSession
 
 
 LEFT = 112
@@ -29,11 +27,12 @@ def format_timecode(seconds: float, fps: float) -> str:
 
 
 class TimelinePanel(ttk.Frame):
-    """Timeline view with selection, split, trim, reorder, track creation and locks."""
+    """Timeline view with session-backed editing, ripple delete and undo/redo."""
 
     def __init__(self, master, on_change=None, on_selection=None):
         super().__init__(master)
         self.project = None
+        self.session = None
         self.on_change = on_change
         self.on_selection = on_selection
         self.selected_clip_id = None
@@ -46,13 +45,20 @@ class TimelinePanel(ttk.Frame):
         toolbar.pack(fill="x")
         self.selection_label = ttk.Label(toolbar, text="No clip selected")
         self.selection_label.pack(side="left", padx=(0, 10))
+        self.undo_button = ttk.Button(toolbar, text="Undo", command=self.undo, state="disabled")
+        self.undo_button.pack(side="left", padx=2)
+        self.redo_button = ttk.Button(toolbar, text="Redo", command=self.redo, state="disabled")
+        self.redo_button.pack(side="left", padx=2)
         ttk.Button(toolbar, text="Split at playhead", command=self.split_selected).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Ripple delete", command=self.ripple_delete_selected).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Move earlier", command=lambda: self.nudge(-1)).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Move later", command=lambda: self.nudge(1)).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Add video track", command=lambda: self.add_track("video")).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Add audio track", command=lambda: self.add_track("audio")).pack(side="left", padx=2)
         self.lock_button = ttk.Button(toolbar, text="Lock track", command=self.toggle_lock)
         self.lock_button.pack(side="left", padx=2)
+        self.visibility_button = ttk.Button(toolbar, text="Hide track", command=self.toggle_visibility)
+        self.visibility_button.pack(side="left", padx=2)
         self.mute_button = ttk.Button(toolbar, text="Mute track", command=self.toggle_mute)
         self.mute_button.pack(side="left", padx=2)
         self.solo_button = ttk.Button(toolbar, text="Solo track", command=self.toggle_solo)
@@ -87,24 +93,62 @@ class TimelinePanel(ttk.Frame):
         self.canvas.bind("<Button-1>", self._on_click)
         self.canvas.bind("<B1-Motion>", self._on_drag)
         self.canvas.bind("<ButtonRelease-1>", self._on_release)
+        self.canvas.bind("<Control-z>", self._undo_key)
+        self.canvas.bind("<Control-y>", self._redo_key)
         self.status = ttk.Label(self, text="Open or create a project to edit its timeline.", padding=(8, 2))
         self.status.pack(fill="x")
 
     def set_project(self, project) -> None:
         self.project = project
+        self.session = TimelineSession(project) if project is not None else None
         self.selected_clip_id = None
         self.playhead_seconds = 0.0
+        self._update_history_controls()
         self.refresh()
+
+    def _undo_key(self, _event):
+        self.undo()
+        return "break"
+
+    def _redo_key(self, _event):
+        self.redo()
+        return "break"
+
+    def _update_history_controls(self) -> None:
+        self.undo_button.configure(state="normal" if self.session and self.session.can_undo else "disabled")
+        self.redo_button.configure(state="normal" if self.session and self.session.can_redo else "disabled")
+
+    def _apply(self, operation: str, *args, **kwargs):
+        if self.session is None:
+            raise ValueError("open a project first")
+        result = self.session.apply(operation, *args, **kwargs)
+        self._update_history_controls()
+        return result
+
+    def undo(self) -> None:
+        if self.session is None or not self.session.undo():
+            self.status.configure(text="Nothing to undo.")
+            return
+        if self.selected_clip_id and not any(
+            item.clip_id == self.selected_clip_id for item in timeline_inventory(self.project)
+        ):
+            self.selected_clip_id = None
+        self.status.configure(text="Timeline edit undone.")
+        self._notify()
+
+    def redo(self) -> None:
+        if self.session is None or not self.session.redo():
+            self.status.configure(text="Nothing to redo.")
+            return
+        self.status.configure(text="Timeline edit redone.")
+        self._notify()
 
     def _zoom_changed(self, value) -> None:
         self.zoom = float(value)
         self.refresh()
 
     def _track_duration(self, track) -> float:
-        total = 0.0
-        for item in track:
-            total += item.duration().to_seconds()
-        return total
+        return sum(item.duration().to_seconds() for item in track)
 
     def _clip_start(self, track, item_index: int) -> float:
         return sum(track[i].duration().to_seconds() for i in range(item_index))
@@ -115,6 +159,7 @@ class TimelinePanel(ttk.Frame):
         if self.project is None or self.project.timeline is None:
             self.canvas.create_text(18, 18, anchor="nw", fill="#aab4c0", text="No project loaded")
             self.canvas.configure(scrollregion=(0, 0, 900, 320))
+            self._update_history_controls()
             return
         timeline = self.project.timeline
         inventory = timeline_inventory(self.project)
@@ -130,10 +175,13 @@ class TimelinePanel(ttk.Frame):
             y = TOP + track_index * TRACK_HEIGHT
             self.canvas.create_text(6, y + 17, anchor="w", fill="#dce3eb", text=track.name)
             self.canvas.create_line(LEFT, y + TRACK_HEIGHT - 4, width, y + TRACK_HEIGHT - 4, fill="#303844")
-            locked = track.metadata.get("filmtool")
-            locked = bool(locked.get("locked")) if locked is not None and hasattr(locked, "get") else False
-            if locked:
+            settings = track.metadata.get("filmtool") or {}
+            if not hasattr(settings, "get"):
+                settings = {}
+            if settings.get("locked") is True:
                 self.canvas.create_text(6, y + 36, anchor="w", fill="#d29922", text="LOCKED")
+            if settings.get("visible", True) is False:
+                self.canvas.create_text(6, y + 49, anchor="w", fill="#d29922", text="HIDDEN")
             cursor = 0.0
             for item_index, item in enumerate(track):
                 duration = item.duration().to_seconds()
@@ -159,29 +207,32 @@ class TimelinePanel(ttk.Frame):
         self.canvas.configure(scrollregion=(0, 0, width, height))
         self.timecode_label.configure(text=format_timecode(self.playhead_seconds, self.project.fps))
         self._update_selection_label()
+        self._update_history_controls()
 
     def _update_selection_label(self) -> None:
         if not self.selected_clip_id or self.project is None:
             self.selection_label.configure(text="No clip selected")
-            self.mute_button.state(["disabled"])
-            self.solo_button.state(["disabled"])
+            for button in (self.mute_button, self.solo_button, self.visibility_button, self.lock_button):
+                button.state(["disabled"])
             return
         entry = next((x for x in timeline_inventory(self.project) if x.clip_id == self.selected_clip_id), None)
         if entry is None:
             self.selected_clip_id = None
             self.selection_label.configure(text="No clip selected")
-            self.mute_button.state(["disabled"])
-            self.solo_button.state(["disabled"])
+            for button in (self.mute_button, self.solo_button, self.visibility_button, self.lock_button):
+                button.state(["disabled"])
             return
         self.selection_label.configure(text=f"{entry.name or entry.clip_id[:8]} · {entry.duration_frames} frames")
         self.mute_button.state(["!disabled"])
         self.solo_button.state(["!disabled"])
-        raw_settings = self.project.timeline.tracks[entry.track_index].metadata.get("filmtool")
+        self.lock_button.state(["!disabled"])
+        track = self.project.timeline.tracks[entry.track_index]
+        self.visibility_button.state(["!disabled"] if track.kind == otio.schema.TrackKind.Video else ["disabled"])
+        raw_settings = track.metadata.get("filmtool")
         settings = {} if raw_settings is None else raw_settings
-        if hasattr(settings, "get"):
-            muted, solo = settings.get("muted", False), settings.get("solo", False)
-        else:
-            muted, solo = None, None
+        if not hasattr(settings, "get"):
+            settings = {}
+        muted, solo = settings.get("muted", False), settings.get("solo", False)
         if type(muted) is not bool or type(solo) is not bool:
             self.mute_button.state(["disabled"])
             self.solo_button.state(["disabled"])
@@ -189,6 +240,8 @@ class TimelinePanel(ttk.Frame):
         else:
             self.mute_button.configure(text="Unmute track" if muted else "Mute track")
             self.solo_button.configure(text="Unsolo track" if solo else "Solo track")
+        visible = settings.get("visible", True)
+        self.visibility_button.configure(text="Hide track" if visible is True else "Show track")
         self.trim_start.set(0)
         self.trim_end.set(entry.duration_frames)
         self.lock_button.configure(text="Unlock track" if self._is_locked(entry.track_index) else "Lock track")
@@ -234,11 +287,9 @@ class TimelinePanel(ttk.Frame):
             self.refresh()
             return
         target_time = max(0.0, (x - LEFT) / self.zoom)
+        target_frame = round(target_time * self.project.fps)
         try:
-            move_clip_to_frame(
-                self.project, clip_id, target_track,
-                round(target_time * self.project.fps),
-            )
+            self._apply("move_clip_to_frame", clip_id, target_track, target_frame)
             self.status.configure(text="Clip moved; source media was not modified.")
             self._notify()
         except Exception as exc:
@@ -251,14 +302,26 @@ class TimelinePanel(ttk.Frame):
             self.status.configure(text="Select a clip before splitting.")
             return
         track = self.project.timeline.tracks[entry.track_index]
-        clip_start = self._clip_start(track, entry.item_index)
-        offset = round((self.playhead_seconds - clip_start) * self.project.fps)
+        offset = round((self.playhead_seconds - self._clip_start(track, entry.item_index)) * self.project.fps)
         try:
-            split_clip(self.project, entry.clip_id, offset)
+            self._apply("split_clip", entry.clip_id, offset)
             self.status.configure(text="Clip split at the playhead.")
             self._notify()
         except Exception as exc:
             self.status.configure(text=f"Split rejected: {exc}")
+
+    def ripple_delete_selected(self) -> None:
+        entry = self._selected_entry()
+        if entry is None:
+            self.status.configure(text="Select a clip before ripple deleting.")
+            return
+        try:
+            self._apply("ripple_delete_clip", entry.clip_id)
+            self.selected_clip_id = None
+            self.status.configure(text="Clip removed; following items closed the gap.")
+            self._notify()
+        except Exception as exc:
+            self.status.configure(text=f"Ripple delete rejected: {exc}")
 
     def apply_trim(self) -> None:
         entry = self._selected_entry()
@@ -266,7 +329,7 @@ class TimelinePanel(ttk.Frame):
             self.status.configure(text="Select a clip before trimming.")
             return
         try:
-            trim_clip(self.project, entry.clip_id, self.trim_start.get(), self.trim_end.get())
+            self._apply("trim_clip", entry.clip_id, self.trim_start.get(), self.trim_end.get())
             self.status.configure(text="Source range trimmed; original media preserved.")
             self._notify()
         except Exception as exc:
@@ -278,7 +341,7 @@ class TimelinePanel(ttk.Frame):
             self.status.configure(text="Select a clip before moving it.")
             return
         try:
-            move_clip(self.project, entry.clip_id, entry.track_index, entry.item_index + direction)
+            self._apply("move_clip", entry.clip_id, entry.track_index, entry.item_index + direction)
             self.status.configure(text="Clip order updated.")
             self._notify()
         except Exception as exc:
@@ -294,11 +357,35 @@ class TimelinePanel(ttk.Frame):
         while f"{prefix}{number}" in names:
             number += 1
         try:
-            add_track(self.project, f"{prefix}{number}", kind)
+            self._apply("add_track", f"{prefix}{number}", kind)
             self.status.configure(text=f"Added {kind} track {prefix}{number}.")
             self._notify()
         except Exception as exc:
             self.status.configure(text=f"Track creation failed: {exc}")
+
+    def toggle_visibility(self) -> None:
+        entry = self._selected_entry()
+        if entry is None:
+            self.status.configure(text="Select a video clip to change track visibility.")
+            return
+        track = self.project.timeline.tracks[entry.track_index]
+        if track.kind != otio.schema.TrackKind.Video:
+            self.status.configure(text="Visibility applies only to video tracks.")
+            return
+        settings = track.metadata.get("filmtool") or {}
+        if not hasattr(settings, "get"):
+            self.status.configure(text="Invalid track metadata; refusing to change visibility.")
+            return
+        visible = settings.get("visible", True)
+        if type(visible) is not bool:
+            self.status.configure(text="Invalid visibility metadata; refusing to change track state.")
+            return
+        try:
+            self._apply("set_track_visible", entry.track_index, not visible)
+            self.status.configure(text="Video track visibility updated.")
+            self._notify()
+        except Exception as exc:
+            self.status.configure(text=f"Visibility change failed: {exc}")
 
     def toggle_mute(self) -> None:
         entry = self._selected_entry()
@@ -306,8 +393,8 @@ class TimelinePanel(ttk.Frame):
             self.status.configure(text="Select a clip before muting its track.")
             return
         track = self.project.timeline.tracks[entry.track_index]
-        raw_settings = track.metadata.get("filmtool")
-        settings = {} if raw_settings is None else raw_settings
+        settings = track.metadata.get("filmtool")
+        settings = {} if settings is None else settings
         if not hasattr(settings, "get"):
             self.status.configure(text="Invalid track metadata; refusing to change mute state.")
             return
@@ -316,7 +403,7 @@ class TimelinePanel(ttk.Frame):
             self.status.configure(text="Invalid mute metadata; refusing to change track state.")
             return
         try:
-            set_track_audio_state(self.project, entry.track_index, muted=not current)
+            self._apply("set_track_audio_state", entry.track_index, muted=not current)
             self.status.configure(text="Track mute state updated.")
             self._notify()
         except Exception as exc:
@@ -337,7 +424,7 @@ class TimelinePanel(ttk.Frame):
             self.status.configure(text="Invalid solo metadata; refusing to change track state.")
             return
         try:
-            set_track_audio_state(self.project, entry.track_index, solo=not current)
+            self._apply("set_track_audio_state", entry.track_index, solo=not current)
             self.status.configure(text="Track solo state updated.")
             self._notify()
         except Exception as exc:
@@ -349,7 +436,7 @@ class TimelinePanel(ttk.Frame):
             self.status.configure(text="Select a clip to lock or unlock its track.")
             return
         try:
-            set_track_locked(self.project, entry.track_index, not self._is_locked(entry.track_index))
+            self._apply("set_track_locked", entry.track_index, not self._is_locked(entry.track_index))
             self.status.configure(text="Track lock state updated.")
             self._notify()
         except Exception as exc:
