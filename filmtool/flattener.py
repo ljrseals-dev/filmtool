@@ -463,10 +463,10 @@ def flatten_timeline(
         audios.append(with_track_chain(a, track, f"achain{i}"))
 
     if not videos or visible_base_needed:
-        black_idx = add_input(
-            "lavfi",
-            f"color=c=black:s={width}x{height}:d={longest}:r={fps}",
-        )
+        black_idx = len(graph.inputs)
+        graph.inputs.append(InputSpec(
+            "lavfi", f"color=c=black:s={width}x{height}:d={longest}:r={fps}"
+        ))
         filter_parts.append(
             f"[{black_idx}:v]format=yuv420p,setsar=1[hiddenbase]"
         )

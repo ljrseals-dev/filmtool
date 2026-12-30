@@ -224,7 +224,8 @@ def test_video_track_visibility_persists_and_validates(tmp_path):
     project = make_project(tmp_path)
     set_track_visibility(project, 0, False)
     assert project.timeline.tracks[0].metadata["filmtool"]["visible"] is False
-    assert Project.load(project.root).timeline.tracks[0].metadata["filmtool"]["visible"] is False
+    loaded = Project.load(project.root)
+    assert loaded.timeline.tracks[0].metadata["filmtool"]["visible"] is False
     with pytest.raises(ValueError, match="visible must be a boolean"):
         set_track_visibility(project, 0, 1)
     audio_index = add_track(project, "A1", "audio")
