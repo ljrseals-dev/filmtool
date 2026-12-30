@@ -99,7 +99,7 @@ Status terms: PASS = executed and verified for the stated scope; FAIL = executed
 | Ripple delete | Engine and UI; Xvfb undo/redo test | PASS for tested scenario |
 | Ripple trim | Engine operation; UI test currently exercises source trim, not ripple trim | PARTIAL |
 | Undo/redo | Session snapshot stack; tested for ripple delete/visibility | PARTIAL |
-| Undo/redo for mute/solo | Added session allow-list integration and Xvfb regression test | WRITTEN — CI PENDING |
+| Undo/redo for mute/solo | Xvfb tests verify mute/solo undo, redo and persistence across all supported Python versions | PASS for tested scenario |
 | Track locking | Xvfb test verifies locked edit rejection without mutation and undo unlock | PASS for tested scenario |
 | Video track visibility | Session operation and render flattener filtering | PASS for engine test; UI test partial |
 | Mute/solo rendering semantics | Existing track audio metadata and renderer behavior | NOT FULLY ACCEPTED |
