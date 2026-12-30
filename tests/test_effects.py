@@ -98,3 +98,19 @@ def test_keyframed_brightness_changes_between_rendered_frames(tmp_path):
     early = pixel(out, 0.1)
     late = pixel(out, 1.8)
     assert sum(late) > sum(early) + 80
+
+
+
+def test_keyframed_transform_parameters_use_frame_evaluated_filters():
+    c = clip("a.mp4", 0, 2)
+    set_effects(
+        c,
+        x=KeyframeTrack([Keyframe(0, -12), Keyframe(2, 12)]),
+        scale=KeyframeTrack([Keyframe(0, 0.5), Keyframe(2, 1.5)]),
+        rotate=KeyframeTrack([Keyframe(0, -10), Keyframe(2, 10)]),
+    )
+    graph = flatten_timeline(timeline([c]), FPS, 64, 36).filter_complex
+    assert "eval=frame" in graph
+    assert "rotate=a='(if(lt(t," in graph
+    assert "overlay=x='(W-w)/2+(if(lt(t," in graph
+    assert "max(0.001,clip(" in graph

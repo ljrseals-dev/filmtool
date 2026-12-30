@@ -22,7 +22,7 @@ RANGES = {
     "opacity": (0.0, 1.0),
 }
 _EXPRESSION_SUBDIVISIONS = 16
-_MAX_KEYFRAMES = 512
+_MAX_KEYFRAMES = 64
 
 
 def _metadata_effects(clip) -> dict[str, Any]:

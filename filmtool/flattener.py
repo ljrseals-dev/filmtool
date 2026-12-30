@@ -77,7 +77,7 @@ def _probe_audio(path: str) -> bool:
 def _number_for_filter(value: float) -> str:
     """Format a validated numeric effect value for an FFmpeg expression."""
     numeric = float(value)
-    if not __import__("math").isfinite(numeric):
+    if not math.isfinite(numeric):
         raise ValueError("effect value must be finite")
     return format(numeric, ".12g")
 
