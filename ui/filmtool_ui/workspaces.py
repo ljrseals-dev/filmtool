@@ -742,7 +742,9 @@ class PreviewPanel(ttk.Frame):
         self._image = None
         controls = ttk.Frame(self)
         controls.pack(fill="x")
+        ttk.Button(controls, text="Previous frame", command=lambda: self.step_frame(-1)).pack(side="left", padx=2)
         ttk.Button(controls, text="Preview frame", command=self.preview_frame).pack(side="left", padx=2)
+        ttk.Button(controls, text="Next frame", command=lambda: self.step_frame(1)).pack(side="left", padx=2)
         ttk.Button(controls, text="Play from playhead", command=self.play_from_playhead).pack(side="left", padx=2)
         ttk.Button(controls, text="Stop playback", command=self.stop_playback).pack(side="left", padx=2)
         self.status = tk.StringVar(value="Select a timeline position and preview its rendered frame.")
@@ -765,6 +767,30 @@ class PreviewPanel(ttk.Frame):
             raise ValueError("timeline has no renderable frames")
         frame = round(self.timeline_panel.playhead_seconds * self.project.fps)
         return min(max(0, frame), total_frames - 1)
+
+    def step_frame(self, direction: int) -> None:
+        """Move the timeline playhead by exactly one project frame."""
+        if type(direction) is not int or direction not in (-1, 1):
+            self.status.set("Frame step must be -1 or 1.")
+            return
+        if self._busy:
+            self.status.set("A preview task is already running.")
+            return
+        try:
+            frame = self._frame_position()
+            total_frames = max(
+                1,
+                math.ceil(
+                    timeline_duration_seconds(self.project.timeline)
+                    * self.project.fps
+                ),
+            )
+            target = min(max(frame + direction, 0), total_frames - 1)
+            self.timeline_panel.playhead_seconds = target / self.project.fps
+            self.timeline_panel.refresh()
+            self.preview_frame()
+        except Exception as exc:
+            self.status.set(f"Frame navigation unavailable: {exc}")
 
     def preview_frame(self):
         if self._busy:
