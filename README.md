@@ -20,8 +20,9 @@ renderer is pluggable; every stage reports honest capability status.
 - **Local ASR captions** via `faster-whisper` (optional). SRT/VTT export.
 - **Proxy media generation**.
 - **Project model** — `Project` with media registry, save/load, proxy batching.
-- **Clip effects** — opacity, x/y, scale, rotate and brightness/contrast/
-  saturation via `set_effects(clip, ...)`, sampled at the clip midpoint.
+- **Animated clip effects** — opacity, x/y, scale, rotate and brightness/
+  contrast/saturation via `set_effects(clip, ...)`; Bezier keyframes are
+  evaluated per frame using deterministic FFmpeg expressions.
 - **Mixing and mastering** — dedicated audio tracks, clip/track/master chains
   via `set_chain`; loudnorm (-16 LUFS target) on the mix unless the master
   chain is set otherwise.
@@ -102,7 +103,9 @@ milestone roadmap (M1–M9), acceptance criteria, and the autonomous-agent maste
 - Chunked renders rebuild the full graph per chunk (slow on long timelines),
   and AAC joins between chunks may be audible.
 - Cache keys do not detect a source file replaced under the same name.
-- Keyframed effects hold one value per clip; no per-frame animation yet.
+- Bezier keyframe curves are approximated at 16 deterministic subdivisions per
+  key interval; crop, animated LUTs and animated effect-stack ordering remain
+  unsupported.
 - CUDA covers scaling of the bottom video track only; decoding, compositing
   and effects run on the CPU, so speed may not improve.
 - Future backends, not implemented or probed: Vulkan (`scale_vulkan`) and
