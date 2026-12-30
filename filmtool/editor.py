@@ -330,3 +330,57 @@ def place_clip(
         project.timeline = snapshot
         raise
     return clip_id
+
+
+
+def move_clip_to_frame(
+    project: Project,
+    clip_id: str,
+    destination_track: int,
+    start_frame: int,
+) -> None:
+    """Move a clip to an absolute frame while preserving all other clip positions.
+
+    The source location becomes a gap of equal duration (non-ripple move).
+    Placement collisions are rejected; use a different track for overlaps.
+    Tracks containing transitions are rejected so transition relationships are
+    never silently reassigned.
+    """
+    if project.timeline is None:
+        raise ValueError("project has no timeline")
+    if type(destination_track) is not int or not 0 <= destination_track < len(project.timeline.tracks):
+        raise IndexError("destination track does not exist")
+    if type(start_frame) is not int or start_frame < 0:
+        raise ValueError("start_frame must be a non-negative integer")
+    source_track, source_index, clip = _locate(project, clip_id)
+    target = project.timeline.tracks[destination_track]
+    _assert_unlocked(source_track)
+    _assert_unlocked(target)
+    if source_track.kind != target.kind:
+        raise ValueError("clips cannot move between video and audio tracks")
+    if any(isinstance(item, otio.schema.Transition) for item in source_track):
+        raise ValueError("source track contains transitions; refusing to orphan transition relationships")
+    if any(isinstance(item, otio.schema.Transition) for item in target):
+        raise ValueError("destination track contains transitions; refusing to rewire transition relationships")
+
+    rate = float(project.fps)
+    if not math.isfinite(rate) or rate <= 0:
+        raise ValueError("project frame rate must be finite and positive")
+    duration = clip.duration().rescaled_to(
+        otio.opentime.RationalTime(1, rate)
+    ).value
+    duration_frames = round(duration)
+    if duration_frames <= 0 or abs(duration - duration_frames) > 1e-6:
+        raise ValueError("clip duration must be a positive whole number of project frames")
+
+    snapshot = deepcopy(project.timeline)
+    moved = deepcopy(clip)
+    try:
+        del source_track[source_index]
+        source_track.insert(source_index, otio.schema.Gap(
+            duration=otio.opentime.RationalTime(duration_frames, rate)
+        ))
+        place_clip(project, moved, destination_track, start_frame)
+    except Exception:
+        project.timeline = snapshot
+        raise
