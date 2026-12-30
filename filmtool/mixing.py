@@ -15,16 +15,17 @@ from .audio import AudioChain, FilterNode
 
 ALLOWED = {
     "volume", "equalizer", "highpass", "lowpass", "acompressor", "alimiter",
-    "loudnorm",
+    "loudnorm", "afade",
 }
 _SAFE = re.compile(r"[A-Za-z0-9._+\- ]+")
 
 
 def set_chain(obj, chain: AudioChain, key: str = "audio_chain") -> None:
     """Store a chain on a clip or track (key="master_chain" for a timeline)."""
-    if "filmtool" not in obj.metadata:
-        obj.metadata["filmtool"] = {}
-    obj.metadata["filmtool"][key] = chain.to_metadata()
+    metadata = obj.metadata.get("filmtool")
+    metadata = dict(metadata.items()) if metadata is not None and hasattr(metadata, "items") else {}
+    metadata[key] = chain.to_metadata()
+    obj.metadata["filmtool"] = metadata
 
 
 def get_chain(obj, key: str = "audio_chain") -> AudioChain | None:

@@ -34,7 +34,9 @@ class App:
         self.assistant_window = None
         self.assistant_output = None
         self.undo_token = None
+        self.root = root
         self.interface_language = tk.StringVar(value="en")
+        root.protocol("WM_DELETE_WINDOW", self.close)
         root.title(ui_text("app_title", self.interface_language.get()))
         root.geometry("1280x860")
         bar = ttk.Frame(root, padding=8)
@@ -67,6 +69,11 @@ class App:
         self.language_label.configure(text=ui_text("interface_language", language))
         for button, key in zip(self.buttons, self.button_keys):
             button.configure(text=ui_text(key, language))
+
+    def close(self) -> None:
+        if hasattr(self, "workspace"):
+            self.workspace.stop_playback()
+        self.root.destroy()
 
     def say(self, line: str) -> None:
         self.log.configure(state="normal")

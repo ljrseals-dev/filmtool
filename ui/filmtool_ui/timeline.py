@@ -31,10 +31,11 @@ def format_timecode(seconds: float, fps: float) -> str:
 class TimelinePanel(ttk.Frame):
     """Timeline view with selection, split, trim, reorder, track creation and locks."""
 
-    def __init__(self, master, on_change=None):
+    def __init__(self, master, on_change=None, on_selection=None):
         super().__init__(master)
         self.project = None
         self.on_change = on_change
+        self.on_selection = on_selection
         self.selected_clip_id = None
         self.playhead_seconds = 0.0
         self.zoom = 80.0
@@ -189,6 +190,8 @@ class TimelinePanel(ttk.Frame):
         self.selected_clip_id = selected
         self._drag_origin = (selected, x, y) if selected else None
         self.refresh()
+        if self.on_selection:
+            self.on_selection(self.selected_clip_id)
 
     def _on_drag(self, event) -> None:
         if self._drag_origin and self._drag_origin[0]:
@@ -302,5 +305,7 @@ class TimelinePanel(ttk.Frame):
 
     def _notify(self) -> None:
         self.refresh()
+        if self.on_selection:
+            self.on_selection(self.selected_clip_id)
         if self.on_change:
             self.on_change()
