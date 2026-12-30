@@ -1,7 +1,7 @@
 import opentimelineio as otio
 import pytest
 
-from filmtool.editor import add_track, ensure_clip_ids, move_clip, move_clip_to_frame, place_clip, ripple_delete_clip, set_track_audio_state, set_track_locked, split_clip, timeline_inventory, trim_clip
+from filmtool.editor import add_track, ensure_clip_ids, move_clip, move_clip_to_frame, place_clip, ripple_delete_clip, set_track_audio_state, set_track_visibility, set_track_locked, split_clip, timeline_inventory, trim_clip
 from filmtool.project import Project
 
 
@@ -302,4 +302,31 @@ def test_set_track_locked_rolls_back_when_project_save_fails(tmp_path, monkeypat
     monkeypatch.setattr(project, "save", fail_save)
     with pytest.raises(OSError, match="simulated persistence failure"):
         set_track_locked(project, 0, True)
+    assert dict(project.timeline.tracks[0].metadata) == before
+
+
+def test_video_track_visibility_persists_and_validates(tmp_path):
+    project = make_project(tmp_path)
+    set_track_visibility(project, 0, False)
+    assert project.timeline.tracks[0].metadata["filmtool"]["visible"] is False
+    loaded = Project.load(project.root)
+    assert loaded.timeline.tracks[0].metadata["filmtool"]["visible"] is False
+    with pytest.raises(ValueError, match="visible must be a boolean"):
+        set_track_visibility(project, 0, 1)
+    audio_index = add_track(project, "A1", "audio")
+    with pytest.raises(ValueError, match="only to video tracks"):
+        set_track_visibility(project, audio_index, False)
+
+
+
+def test_set_track_visibility_rolls_back_when_project_save_fails(tmp_path, monkeypatch):
+    project = make_project(tmp_path)
+    before = dict(project.timeline.tracks[0].metadata)
+
+    def fail_save():
+        raise OSError("simulated persistence failure")
+
+    monkeypatch.setattr(project, "save", fail_save)
+    with pytest.raises(OSError, match="simulated persistence failure"):
+        set_track_visibility(project, 0, False)
     assert dict(project.timeline.tracks[0].metadata) == before
