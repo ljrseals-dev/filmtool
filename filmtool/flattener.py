@@ -359,6 +359,18 @@ def _flatten_audio_track(
     return audio
 
 
+def _track_video_visible(track: otio.schema.Track) -> bool:
+    metadata = track.metadata.get("filmtool")
+    if metadata is None:
+        return True
+    if not hasattr(metadata, "get"):
+        raise ValueError("filmtool track metadata must be a mapping")
+    visible = metadata.get("visible", True)
+    if type(visible) is not bool:
+        raise ValueError("track visible metadata must be a boolean")
+    return visible
+
+
 def _track_audio_flags(track: otio.schema.Track) -> tuple[bool, bool]:
     """Read validated mute/solo metadata; malformed state fails closed."""
     metadata = track.metadata.get("filmtool") or {}
@@ -413,6 +425,7 @@ def flatten_timeline(
             segs.append(_Segment(gap, short))
 
     videos: list[str] = []
+    visible_base_needed = False
     audios: list[str] = []
     audio_sources = [track for track, _ in video + sound]
     solo_active = any(
@@ -437,12 +450,27 @@ def flatten_timeline(
     for i, (track, segs) in enumerate(video):
         v, a = _flatten_track(segs, graph, filter_parts, fps, width, height,
                               project_dir, i > 0, f"t{i}_", gpu_scale)
-        videos.append(v)
+        if _track_video_visible(track):
+            if not videos and i > 0:
+                visible_base_needed = True
+            videos.append(v)
+        else:
+            filter_parts.append(f"{v}nullsink")
         if a:
             audios.append(with_track_chain(a, track, f"vchain{i}"))
     for i, (track, segs) in enumerate(sound):
         a = _flatten_audio_track(segs, graph, filter_parts, project_dir, f"s{i}_")
         audios.append(with_track_chain(a, track, f"achain{i}"))
+
+    if not videos or visible_base_needed:
+        black_idx = add_input(
+            "lavfi",
+            f"color=c=black:s={width}x{height}:d={longest}:r={fps}",
+        )
+        filter_parts.append(
+            f"[{black_idx}:v]format=yuv420p,setsar=1[hiddenbase]"
+        )
+        videos.insert(0, "[hiddenbase]")
 
     current = videos[0]
     for i, upper in enumerate(videos[1:], 1):

@@ -1,7 +1,7 @@
 import opentimelineio as otio
 import pytest
 
-from filmtool.editor import add_track, ensure_clip_ids, move_clip, move_clip_to_frame, place_clip, set_track_audio_state, set_track_locked, split_clip, timeline_inventory, trim_clip
+from filmtool.editor import add_track, ensure_clip_ids, move_clip, move_clip_to_frame, place_clip, set_track_audio_state, set_track_visibility, set_track_locked, split_clip, timeline_inventory, trim_clip
 from filmtool.project import Project
 
 
@@ -218,3 +218,15 @@ def test_place_clip_rejects_boundary_that_would_shift_existing_clip(tmp_path):
         place_clip(project, make_clip("boundary"), 0, 100)
     after = otio.adapters.write_to_string(project.timeline, "otio_json")
     assert after == before
+
+
+def test_video_track_visibility_persists_and_validates(tmp_path):
+    project = make_project(tmp_path)
+    set_track_visibility(project, 0, False)
+    assert project.timeline.tracks[0].metadata["filmtool"]["visible"] is False
+    assert Project.load(project.root).timeline.tracks[0].metadata["filmtool"]["visible"] is False
+    with pytest.raises(ValueError, match="visible must be a boolean"):
+        set_track_visibility(project, 0, 1)
+    audio_index = add_track(project, "A1", "audio")
+    with pytest.raises(ValueError, match="only video tracks"):
+        set_track_visibility(project, audio_index, False)
