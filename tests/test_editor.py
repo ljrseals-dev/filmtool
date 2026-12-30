@@ -1,7 +1,7 @@
 import opentimelineio as otio
 import pytest
 
-from filmtool.editor import add_track, ensure_clip_ids, move_clip, move_clip_to_frame, place_clip, set_track_audio_state, set_track_locked, split_clip, timeline_inventory, trim_clip
+from filmtool.editor import add_track, ensure_clip_ids, move_clip, move_clip_to_frame, place_clip, ripple_delete_clip, set_track_audio_state, set_track_locked, split_clip, timeline_inventory, trim_clip
 from filmtool.project import Project
 
 
@@ -218,3 +218,88 @@ def test_place_clip_rejects_boundary_that_would_shift_existing_clip(tmp_path):
         place_clip(project, make_clip("boundary"), 0, 100)
     after = otio.adapters.write_to_string(project.timeline, "otio_json")
     assert after == before
+
+
+
+def test_ripple_delete_removes_clip_and_closes_timeline_space(tmp_path):
+    project = make_project(tmp_path)
+    first_id = timeline_inventory(project)[0].clip_id
+    deleted_frames = ripple_delete_clip(project, first_id)
+    track = project.timeline.tracks[0]
+    assert deleted_frames == 100
+    assert [item.name for item in track if isinstance(item, otio.schema.Clip)] == ["second"]
+    assert track.duration().value == 100
+    assert Project.load(project.root).timeline.tracks[0].duration().value == 100
+
+
+def test_ripple_delete_rejects_locked_or_malformed_track_metadata(tmp_path):
+    project = make_project(tmp_path)
+    first_id = timeline_inventory(project)[0].clip_id
+    set_track_locked(project, 0, True)
+    with pytest.raises(PermissionError, match="locked"):
+        ripple_delete_clip(project, first_id)
+
+    project = make_project(tmp_path / "malformed")
+    first_id = timeline_inventory(project)[0].clip_id
+    project.timeline.tracks[0].metadata["filmtool"] = "invalid"
+    with pytest.raises(ValueError, match="invalid filmtool metadata"):
+        ripple_delete_clip(project, first_id)
+
+
+def test_ripple_delete_refuses_transition_track(tmp_path):
+    project = Project.create(tmp_path / "ripple-transition", fps=25)
+    track = project.timeline.tracks[0]
+    track.append(make_clip("left", frames=50))
+    track.append(otio.schema.Transition(
+        in_offset=otio.opentime.RationalTime(5, 25),
+        out_offset=otio.opentime.RationalTime(5, 25),
+    ))
+    track.append(make_clip("right", frames=50))
+    project.save()
+    clip_id = timeline_inventory(project)[0].clip_id
+    with pytest.raises(ValueError, match="contains transitions"):
+        ripple_delete_clip(project, clip_id)
+
+
+def test_ripple_delete_rolls_back_when_project_save_fails(tmp_path, monkeypatch):
+    project = make_project(tmp_path)
+    clip_id = timeline_inventory(project)[0].clip_id
+    before = otio.adapters.write_to_string(project.timeline, "otio_json")
+
+    def fail_save():
+        raise OSError("simulated persistence failure")
+
+    monkeypatch.setattr(project, "save", fail_save)
+    with pytest.raises(OSError, match="simulated persistence failure"):
+        ripple_delete_clip(project, clip_id)
+    after = otio.adapters.write_to_string(project.timeline, "otio_json")
+    assert after == before
+
+
+def test_move_clip_refuses_transition_relationship_changes(tmp_path):
+    project = Project.create(tmp_path / "move-transition", fps=25)
+    source = project.timeline.tracks[0]
+    source.append(make_clip("left", frames=50))
+    source.append(otio.schema.Transition(
+        in_offset=otio.opentime.RationalTime(5, 25),
+        out_offset=otio.opentime.RationalTime(5, 25),
+    ))
+    source.append(make_clip("right", frames=50))
+    destination = add_track(project, "V2", "video")
+    project.save()
+    clip_id = timeline_inventory(project)[0].clip_id
+    with pytest.raises(ValueError, match="source track contains transitions"):
+        move_clip(project, clip_id, destination, 0)
+
+
+def test_set_track_locked_rolls_back_when_project_save_fails(tmp_path, monkeypatch):
+    project = make_project(tmp_path)
+    before = dict(project.timeline.tracks[0].metadata)
+
+    def fail_save():
+        raise OSError("simulated persistence failure")
+
+    monkeypatch.setattr(project, "save", fail_save)
+    with pytest.raises(OSError, match="simulated persistence failure"):
+        set_track_locked(project, 0, True)
+    assert dict(project.timeline.tracks[0].metadata) == before
