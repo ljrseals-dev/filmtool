@@ -10,7 +10,7 @@ Supports:
 
 Limitations (documented, not silent):
   - Other transition types, and transitions at a track start/end, are hard cuts.
-  - Per-frame keyframed effects are not yet injected (see M3).
+  - Bezier keyframe curves are approximated by deterministic per-frame expressions.
   - Audio from video-track clips and dedicated audio tracks is mixed, then
     the master chain runs last.
 """
@@ -23,7 +23,7 @@ from typing import Any
 
 import opentimelineio as otio
 
-from .effects import evaluate_effects
+from .effects import DEFAULTS, effect_expression, evaluate_effects, is_animated_effect
 from .paths import media_path
 from .mixing import chain_suffix, master_filters
 
@@ -147,13 +147,32 @@ def _add_segment(
         start = max(0.0, start)
         idx = add_input("file", url)
         pad_color = ":color=black@0" if alpha else ""
-        fx = evaluate_effects(seg.item, seg.dur / 2)
+        # Read static values at clip-local zero; keyframed parameters are
+        # evaluated by FFmpeg on every frame, including transition handles.
+        fx = evaluate_effects(seg.item, 0.0)
+        expressions = {
+            name: effect_expression(seg.item, name, "t", seg.head)
+            for name in DEFAULTS
+        }
+        grade_animated = any(
+            is_animated_effect(seg.item, name)
+            for name in ("brightness", "contrast", "saturation")
+        )
         grade = ""
-        if (fx["brightness"], fx["contrast"], fx["saturation"]) != (0.0, 1.0, 1.0):
-            grade = (f"eq=brightness={fx['brightness']}:contrast={fx['contrast']}"
-                     f":saturation={fx['saturation']},")
-        moved = (fx["opacity"], fx["x"], fx["y"], fx["scale"], fx["rotate"]) != (
-            1.0, 0.0, 0.0, 1.0, 0.0)
+        if grade_animated or (fx["brightness"], fx["contrast"], fx["saturation"]) != (0.0, 1.0, 1.0):
+            grade = (
+                f"eq=brightness='clip({expressions['brightness']},-1,1)'"
+                f":contrast='clip({expressions['contrast']},0,3)'"
+                f":saturation='clip({expressions['saturation']},0,3)'"
+                f":eval=frame,"
+            )
+        transform_animated = any(
+            is_animated_effect(seg.item, name)
+            for name in ("opacity", "x", "y", "scale", "rotate")
+        )
+        moved = transform_animated or (
+            fx["opacity"], fx["x"], fx["y"], fx["scale"], fx["rotate"]
+        ) != (1.0, 0.0, 0.0, 1.0, 0.0)
         out_label = f"{tag}pre" if moved else vlab
         fit = "force_original_aspect_ratio=decrease"
         if gpu_scale and not alpha:  # transparent upper tracks stay on the CPU
@@ -172,23 +191,51 @@ def _add_segment(
             f"trim=duration={length},setpts=PTS-STARTPTS,settb=AVTB[{out_label}]"
         )
         if moved:
-            angle = f"{fx['rotate']}*PI/180"
+            opacity_animated = is_animated_effect(seg.item, "opacity")
+            scale_animated = is_animated_effect(seg.item, "scale")
+            rotate_animated = is_animated_effect(seg.item, "rotate")
+            if opacity_animated:
+                opacity_filter = (
+                    "format=rgba,"
+                    f"geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':"
+                    f"a='alpha(X,Y)*clip({effect_expression(seg.item, 'opacity', 'T', seg.head)},0,1)',"
+                )
+            else:
+                opacity_filter = f"format=rgba,colorchannelmixer=aa={fx['opacity']},"
+            scale_value = (
+                f"max(0.001,clip({expressions['scale']},0.001,1000))"
+                if scale_animated else _number_for_filter(fx["scale"])
+            )
+            scale_filter = (
+                f"scale=w='max(1,iw*({scale_value}))':"
+                f"h='max(1,ih*({scale_value}))'"
+                f"{':eval=frame' if scale_animated else ''},"
+            )
+            angle = (
+                f"({expressions['rotate']})*PI/180"
+                if rotate_animated else f"{fx['rotate']}*PI/180"
+            )
+            if scale_animated or rotate_animated:
+                rotate_filter = (
+                    f"rotate=a='{angle}':ow={width}:oh={height}:c=black@0"
+                )
+            else:
+                rotate_filter = (
+                    f"rotate=a='{angle}':ow='rotw({angle})':oh='roth({angle})':c=black@0"
+                )
             canvas = "black@0.0" if alpha else "black"
             canvas_pix = "rgba" if alpha else "rgb24"
             filter_parts.append(
-                f"[{out_label}]format=rgba,"
-                f"colorchannelmixer=aa={fx['opacity']},"
-                f"scale=w='max(1,iw*{fx['scale']})':h='max(1,ih*{fx['scale']})',"
-                f"rotate=a='{angle}':ow='rotw({angle})':oh='roth({angle})'"
-                f":c=black@0[{tag}fg]"
+                f"[{out_label}]{opacity_filter}{scale_filter}"
+                f"{rotate_filter}[{tag}fg]"
             )
             filter_parts.append(
                 f"color=c={canvas}:s={width}x{height}:r={fps}:d={length},"
                 f"format={canvas_pix}[{tag}bg]"
             )
             filter_parts.append(
-                f"[{tag}bg][{tag}fg]overlay=x='(W-w)/2+({fx['x']})'"
-                f":y='(H-h)/2+({fx['y']})':format=auto:shortest=1,"
+                f"[{tag}bg][{tag}fg]overlay=x='(W-w)/2+({expressions['x']})'"
+                f":y='(H-h)/2+({expressions['y']})':format=auto:shortest=1,"
                 f"format={pix},setsar=1,fps={fps},settb=AVTB[{vlab}]"
             )
     else:
