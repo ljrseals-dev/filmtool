@@ -31,8 +31,46 @@ jobs:
           python -c "import filmtool_ui.app"
       - name: Compile every file
         run: python -m compileall -q filmtool tests
-      - name: Run all tests with coverage
-        run: pytest -v -rs --tb=short --cov=filmtool --cov-report=term-missing
+      - name: Run all tests and acceptance suite with coverage
+        run: FILMTOOL_EVIDENCE_DIR=acceptance-evidence python -m pytest tests/ -v -rs --tb=short --junitxml=acceptance-results-${{ matrix.python-version }}.xml --cov=filmtool --cov-report=term-missing
+      - name: Record and validate renderer capability inventory
+        if: always()
+        run: |
+          renderer_file="renderer-capabilities-${{ matrix.python-version }}.json"
+          filmtool capabilities > "$renderer_file"
+          python - "$renderer_file" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          if not path.is_file() or path.stat().st_size == 0:
+              raise SystemExit("renderer capability inventory is empty")
+          data = json.loads(path.read_text())
+          required = ("backend", "ffmpeg_version", "gpu_encode", "gpu_decode", "gpu_filters", "vcodec", "notes")
+          missing = [key for key in required if key not in data]
+          if missing:
+              raise SystemExit(f"renderer capability inventory missing fields: {missing}")
+          if data["backend"] != "ffmpeg" or not data["ffmpeg_version"]:
+              raise SystemExit("renderer capability inventory lacks a usable FFmpeg identity")
+          print(json.dumps({"inventory": str(path), "validated_fields": list(required)}, indent=2))
+          PY
+          ffmpeg -version | head -n 1 > "ffmpeg-version-${{ matrix.python-version }}.txt"
+          ffprobe -version | head -n 1 > "ffprobe-version-${{ matrix.python-version }}.txt"
+          test -s "ffmpeg-version-${{ matrix.python-version }}.txt"
+          test -s "ffprobe-version-${{ matrix.python-version }}.txt"
+      - name: Upload acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: filmtool-acceptance-python-${{ matrix.python-version }}
+          path: |
+            acceptance-results-${{ matrix.python-version }}.xml
+            renderer-capabilities-${{ matrix.python-version }}.json
+            ffmpeg-version-${{ matrix.python-version }}.txt
+            ffprobe-version-${{ matrix.python-version }}.txt
+            acceptance-evidence/
+          if-no-files-found: warn
       - name: Desktop workspace smoke test
         run: xvfb-run -a pytest -v tests/test_workspaces_ui.py
       - name: CLI smoke test

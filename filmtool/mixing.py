@@ -2,7 +2,7 @@
 
 clip.metadata["filmtool"]["audio_chain"], track.metadata[...]["audio_chain"]
 and timeline.metadata["filmtool"]["master_chain"] hold AudioChain metadata.
-Without a master_chain, loudnorm is applied to the mix; [] turns it off.
+Master normalization is opt-in through timeline.metadata["filmtool"]["master_chain"].
 
 Timeline files can come from other people, so only listed filters and plain
 parameter values are accepted.
@@ -54,8 +54,9 @@ def chain_suffix(obj) -> str:
 
 def master_filters(timeline) -> str:
     chain = get_chain(timeline, "master_chain")
-    if chain is None:
-        chain = AudioChain().loudnorm()
-    text = chain.compile_ffmpeg_af()
-    # loudnorm upsamples internally, so always return to 48 kHz
+    # Automatic loudnorm is deliberately not inserted: silent tracks are valid
+    # timeline content, and FFmpeg loudnorm can emit NaN samples for silence.
+    # Normalization is opt-in through an explicit master_chain.
+    text = chain.compile_ffmpeg_af() if chain is not None else ""
+    # loudnorm upsamples internally, so always return to 48 kHz.
     return (f"{text}," if text else "") + "aresample=48000"

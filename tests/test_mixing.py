@@ -1,5 +1,9 @@
 """M4 acceptance: multitrack mix and mastering chain."""
+import json
+import math
 import shutil
+import struct
+import subprocess
 
 import opentimelineio as otio
 import pytest
@@ -7,6 +11,7 @@ import pytest
 from filmtool.audio import AudioChain, FilterNode
 from filmtool.flattener import flatten_timeline
 from filmtool.mixing import set_chain
+from filmtool.renderer import FFmpegRenderer
 
 from test_flattener import FPS, clip, make, render, timeline
 
@@ -23,11 +28,39 @@ def with_audio_track(video_clip, audio_clip):
     return tl
 
 
+def decoded_audio(path):
+    """Decode AAC to packed float PCM and reject malformed/non-finite output."""
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(path)],
+        capture_output=True, text=True, check=True,
+    )
+    streams = json.loads(probe.stdout)["streams"]
+    audio = [stream for stream in streams if stream.get("codec_type") == "audio"]
+    assert audio, "export has no decodable audio stream"
+    assert audio[0]["codec_name"] == "aac"
+    assert audio[0]["sample_rate"] == "48000"
+    decoded = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:a:0",
+         "-ac", "2", "-ar", "48000", "-f", "f32le", "-acodec",
+         "pcm_f32le", "pipe:1"],
+        capture_output=True, check=True,
+    ).stdout
+    assert len(decoded) >= 4 and len(decoded) % 4 == 0
+    samples = (value[0] for value in struct.iter_unpack("<f", decoded))
+    values = list(samples)
+    assert all(math.isfinite(value) for value in values), "decoded PCM contains NaN/Inf"
+    return values
+
+
 def test_two_gains_mix_and_loudnorm():
     a, b = clip("a.mp4", 0, 2), clip("b.wav", 0, 2)
     set_chain(a, gain(-6))
     set_chain(b, gain(3))
-    graph = flatten_timeline(with_audio_track(a, b), FPS, 64, 36).filter_complex
+    tl = with_audio_track(a, b)
+    # Loudness normalization is explicit: silent timelines must not receive
+    # an implicit loudnorm filter that can generate NaN samples in FFmpeg.
+    set_chain(tl, AudioChain([FilterNode("loudnorm", {})]), key="master_chain")
+    graph = flatten_timeline(tl, FPS, 64, 36).filter_complex
     for text in ("volume=volume=-6dB", "volume=volume=3dB", "amix", "loudnorm"):
         assert text in graph
     assert graph.index("amix") < graph.index("loudnorm")
@@ -65,12 +98,51 @@ def test_unsafe_chain_rejected():
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
-def test_audio_track_renders(tmp_path):
+def test_audio_track_renders_and_aac_decodes_to_finite_samples(tmp_path):
     red = make(tmp_path / "red.mp4", "red")
     tl = with_audio_track(clip(red, 0, 2), clip(red, 0, 3))
     set_chain(tl.tracks[1], gain(-3))
-    assert render(tl, tmp_path / "out.mp4", 0, 30).stat().st_size > 0
+    out = render(tl, tmp_path / "out.mp4", 0, 30)
+    samples = decoded_audio(out)
+    assert max(abs(value) for value in samples) > 1e-5
 
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+def test_silent_video_timeline_exports_decodable_finite_silence(tmp_path):
+    silent = tmp_path / "silent.mp4"
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+         f"color=c=black:s=64x36:r={FPS}:d=2", "-an", "-c:v",
+         "libx264", "-pix_fmt", "yuv420p", str(silent)],
+        check=True,
+    )
+    tl = timeline([clip(silent, 0, 2)])
+    graph = flatten_timeline(tl, FPS, 64, 36).filter_complex
+    assert "loudnorm" not in graph
+    out = FFmpegRenderer(prefer_gpu=False).render_part(
+        tl, tmp_path / "silent-export.mp4", 0, 20, FPS, 64, 36)
+    assert out.ok, out.error
+    samples = decoded_audio(tmp_path / "silent-export.mp4")
+    assert max(abs(value) for value in samples) < 1e-4
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+def test_audio_only_timeline_exports_decodable_audio(tmp_path):
+    source = tmp_path / "tone.wav"
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+         "sine=frequency=440:duration=2", "-c:a", "pcm_s16le", str(source)],
+        check=True,
+    )
+    tl = otio.schema.Timeline(name="audio-only")
+    track = otio.schema.Track(name="A1", kind=otio.schema.TrackKind.Audio)
+    track.append(clip(source, 0, 2))
+    tl.tracks.append(track)
+    result = FFmpegRenderer(prefer_gpu=False).render_part(
+        tl, tmp_path / "audio-only.mp4", 0, 20, FPS, 64, 36)
+    assert result.ok, result.error
+    samples = decoded_audio(tmp_path / "audio-only.mp4")
+    assert max(abs(value) for value in samples) > 1e-5
 
 
 def test_audio_only_solo_track_does_not_create_empty_video_audio_input():
