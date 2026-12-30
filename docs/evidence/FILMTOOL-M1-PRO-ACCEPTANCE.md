@@ -20,7 +20,7 @@ All three PRs remain open and draft. None was merged, closed, or retargeted.
 |---|---|---|---:|---:|---|
 | #26 | `3b940acf87de000f25f3c444bddb3867195c523d` | `7b12948d597bf1a62d76464a1c9e082026b5fe14` | 46 | 33 | Open / draft |
 | #27 | `79f7a309205ff8b205b98964c840f155fed71332` | `3b940acf87de000f25f3c444bddb3867195c523d` | 4 | 3 | Open / draft |
-| #28 | `69393dee2debc05fadf8fb1ec7bf6e6927fd1597`* | `79f7a309205ff8b205b98964c840f155fed71332` | 13* | 5* | Open / draft |
+| #28 | `82b5aadf926a3dea11f87af057498af6a699a193`* | `79f7a309205ff8b205b98964c840f155fed71332` | 16* | 5* | Open / draft |
 
 `*` PR #28 values are the latest inspected state before this report update. The report commit itself will advance the branch head; re-fetch metadata for the final SHA. PR #28 remained open, draft, and mergeable.
 
@@ -66,11 +66,19 @@ All PRs reported mergeable at reconciliation. No review submissions were present
 - Both workflows tested `69393dee2debc05fadf8fb1ec7bf6e6927fd1597`. Python 3.10.22, 3.11.18 and 3.12.16 each reported **179 passed, 12 skipped, zero failures** in the full suite.
 - Dedicated Xvfb desktop stage on all three Python versions: **3 passed** — production workspace workflow, timeline undo/redo/ripple-delete/visibility, and track mute/solo undo/redo/persistence.
 - Package wheel build and clean install: PASS. Optional Whisper dependency installation/import: PASS. Renderer capability validation: PASS. CLI CPU render/probe and EDL export smoke: PASS.
-- Artifacts from PR workflow 52844505759:
+- Artifacts from PR workflow 52844505759 (code-tested head `69393dee2debc05fadf8fb1ec7bf6e6927fd1597`):
   - Python 3.10 artifact `18279702549`, SHA-256 `63bc0ddf39d66f9000590ed468c4563aac9141c7aa34c161c7584c2a62e77e43`.
   - Python 3.11 artifact `18277599842`, SHA-256 `7c3db80f369f0857fcd7bb53f5c405e9e361d4df63b1fd2f3349150c1055061a`.
   - Python 3.12 artifact `18279411451`, SHA-256 `060850569545f396e15688fd3ab32990d8f15560ad1683725cc865d7f12ab13c`.
-- This closes the identified PR #28 mute/solo undo integration regression. It does **not** complete the broader M1 professional editing acceptance listed below.
+- Additional desktop test commit `e33e193fe685a01385f84642c25e90361f0d3ad3` covers split, source trim, drag positioning through the panel release handler, lock rejection without mutation, unlock via undo, and project reload preserving clip identity/position.
+- The first run on that test exposed a test-only assumption that an undone lock persists as explicit `locked: false`. The model correctly removes the metadata key; the test was corrected in `82b5aadf926a3dea11f87af057498af6a699a193` to interpret absent lock metadata as unlocked.
+- Exact-head push workflow [52845154084](https://github.com/ljrseals-dev/filmtool/actions/runs/52845154084) — **PASS**, all five jobs.
+- Exact-head PR workflow [52845161292](https://github.com/ljrseals-dev/filmtool/actions/runs/52845161292) — **PASS**, all five jobs.
+- Both workflows tested code head `82b5aadf926a3dea11f87af057498af6a699a193`. Python 3.10.22, 3.11.18 and 3.12.16 each reported **179 passed, 13 skipped, zero failures** in the full suite.
+- Dedicated Xvfb desktop stage on all three Python versions: **4 passed** — production workspace workflow; timeline undo/redo/ripple-delete/visibility; mute/solo undo/redo/persistence; and split/trim/drag/lock/reopen acceptance.
+- Package wheel build/clean install, optional Whisper install/import, renderer capability validation and CLI CPU render/probe plus EDL export smoke all passed.
+- The report-only commit after the code-tested head will change PR #28's branch SHA without changing tested code. PR #28 remains draft and no merge is authorized.
+- This closes the tested PR #28 integration scenarios above. It does **not** complete the broader M1 professional editing acceptance listed below.
 
 ## Capability inventory
 
@@ -85,17 +93,17 @@ Status terms: PASS = executed and verified for the stated scope; FAIL = executed
 | Playhead navigation | Canvas click moves playhead; frame/timecode display | PARTIAL |
 | Timeline zoom and horizontal scrolling | Zoom scale and scrollbars in panel | PARTIAL |
 | Frame snapping | Engine helper tested; no visible snap guide or drag integration established | PARTIAL |
-| Drag-and-drop | Release handler invokes frame placement; visual drag preview not implemented; end-to-end test absent | PARTIAL |
-| Split at playhead | Session operation wired to UI | PARTIAL; dedicated UI test absent |
-| Source trim | UI trim controls call session operation | PARTIAL |
+| Drag-and-drop | Xvfb test drives panel release handler and verifies frame placement; physical pointer automation/drag preview not verified | PARTIAL |
+| Split at playhead | Xvfb UI test verifies 24/72-frame split and undo | PASS for tested scenario |
+| Source trim | Xvfb UI test verifies source-range trim and undo | PASS for tested scenario |
 | Ripple delete | Engine and UI; Xvfb undo/redo test | PASS for tested scenario |
-| Ripple trim | Engine operation and tests | PARTIAL; no dedicated UI control |
+| Ripple trim | Engine operation; UI test currently exercises source trim, not ripple trim | PARTIAL |
 | Undo/redo | Session snapshot stack; tested for ripple delete/visibility | PARTIAL |
 | Undo/redo for mute/solo | Added session allow-list integration and Xvfb regression test | WRITTEN — CI PENDING |
-| Track locking | Engine and UI controls | PARTIAL; dedicated UI rejection test absent |
+| Track locking | Xvfb test verifies locked edit rejection without mutation and undo unlock | PASS for tested scenario |
 | Video track visibility | Session operation and render flattener filtering | PASS for engine test; UI test partial |
 | Mute/solo rendering semantics | Existing track audio metadata and renderer behavior | NOT FULLY ACCEPTED |
-| Save/reopen project | Engine persistence tests exist | PASS for engine scope; full desktop close/reopen NOT RUN |
+| Save/reopen project | Xvfb test detaches/reloads project and verifies clip identity/position; full application process restart NOT RUN | PARTIAL |
 | Roll edit | Not implemented | BLOCKED |
 | Slip edit | Not implemented | BLOCKED |
 | Slide edit | Not implemented | BLOCKED |
