@@ -33,6 +33,27 @@ def test_two_gains_mix_and_loudnorm():
     assert graph.index("amix") < graph.index("loudnorm")
 
 
+def test_track_mute_and_solo_are_applied_to_mix():
+    video = clip("picture-with-audio.mp4", 0, 2)
+    audio = clip("music.wav", 0, 2)
+    tl = with_audio_track(video, audio)
+    tl.tracks[1].metadata["filmtool"] = {"muted": True}
+    muted_graph = flatten_timeline(tl, FPS, 64, 36).filter_complex
+    assert "volume=0" in muted_graph
+
+    tl.tracks[0].metadata["filmtool"] = {"solo": True}
+    tl.tracks[1].metadata["filmtool"] = {}
+    solo_graph = flatten_timeline(tl, FPS, 64, 36).filter_complex
+    assert "volume=0" in solo_graph
+
+
+def test_malformed_track_audio_state_fails_closed():
+    tl = with_audio_track(clip("picture.mp4", 0, 2), clip("music.wav", 0, 2))
+    tl.tracks[1].metadata["filmtool"] = {"muted": "false"}
+    with pytest.raises(ValueError, match="must be booleans"):
+        flatten_timeline(tl, FPS, 64, 36)
+
+
 def test_unsafe_chain_rejected():
     c = clip("a.mp4", 0, 1)
     set_chain(c, AudioChain([FilterNode("amovie", {"filename": "x"})]))
