@@ -1,7 +1,7 @@
 import opentimelineio as otio
 import pytest
 
-from filmtool.editor import add_track, ensure_clip_ids, move_clip, set_track_locked, split_clip, timeline_inventory, trim_clip
+from filmtool.editor import add_track, ensure_clip_ids, move_clip, place_clip, set_track_locked, split_clip, timeline_inventory, trim_clip
 from filmtool.project import Project
 
 
@@ -77,3 +77,46 @@ def test_invalid_split_and_trim_are_rejected(tmp_path):
         split_clip(project, clip_id, 100)
     with pytest.raises(ValueError):
         trim_clip(project, clip_id, 10, 101)
+
+
+
+def test_place_clip_at_absolute_frame_and_fill_gap(tmp_path):
+    project = Project.create(tmp_path / "position-project", fps=25)
+    clip_id = place_clip(project, make_clip("placed", frames=50), 0, 40)
+    track = project.timeline.tracks[0]
+    assert isinstance(track[0], otio.schema.Gap)
+    assert track[0].duration().value == 40
+    assert track[1].metadata["filmtool"]["clip_id"] == clip_id
+    assert track[1].duration().rescaled_to(otio.opentime.RationalTime(1, 25)).value == 50
+
+
+def test_place_clip_splits_gap_without_shifting_neighbors(tmp_path):
+    project = Project.create(tmp_path / "gap-project", fps=25)
+    project.timeline.tracks[0].append(
+        otio.schema.Gap(duration=otio.opentime.RationalTime(100, 25))
+    )
+    project.save()
+    place_clip(project, make_clip("inside-gap", frames=30), 0, 20)
+    track = project.timeline.tracks[0]
+    assert [type(item) for item in track] == [
+        otio.schema.Gap, otio.schema.Clip, otio.schema.Gap
+    ]
+    assert [round(item.duration().value) for item in track] == [20, 30, 50]
+
+
+def test_place_clip_allows_overlap_on_separate_track(tmp_path):
+    project = make_project(tmp_path)
+    second_track = add_track(project, "V2", "video")
+    place_clip(project, make_clip("overlay", frames=40), second_track, 25)
+    track = project.timeline.tracks[second_track]
+    assert track[0].duration().value == 25
+    assert track[1].name == "overlay"
+
+
+def test_place_clip_rejects_collision_and_locked_track(tmp_path):
+    project = make_project(tmp_path)
+    with pytest.raises(ValueError, match="overlaps"):
+        place_clip(project, make_clip("collision"), 0, 25)
+    set_track_locked(project, 0, True)
+    with pytest.raises(PermissionError, match="locked"):
+        place_clip(project, make_clip("locked"), 0, 300)
