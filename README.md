@@ -15,13 +15,15 @@ renderer is pluggable; every stage reports honest capability status.
   `timeline_hash + fps + resolution + frame range + backend fingerprint`.
 - **GPU-aware FFmpeg backend** — NVENC and `scale_cuda` are used only after a
   one-frame test run succeeds on this machine.
-- **Cubic-bezier keyframe evaluation** (Newton–Raphson + bisection).
+- **Cubic-bezier keyframe evaluation** (Newton–Raphson + bisection), with
+  deterministic per-frame FFmpeg evaluation for animated effects.
 - **Non-destructive audio filter chain** with correct filtergraph escaping.
 - **Local ASR captions** via `faster-whisper` (optional). SRT/VTT export.
 - **Proxy media generation**.
 - **Project model** — `Project` with media registry, save/load, proxy batching.
 - **Clip effects** — opacity, x/y, scale, rotate and brightness/contrast/
-  saturation via `set_effects(clip, ...)`, sampled at the clip midpoint.
+  saturation via `set_effects(clip, ...)`; animated values are evaluated
+  per frame.
 - **Mixing and mastering** — dedicated audio tracks, clip/track/master chains
   via `set_chain`; loudnorm (-16 LUFS target) on the mix unless the master
   chain is set otherwise.
@@ -102,7 +104,9 @@ milestone roadmap (M1–M9), acceptance criteria, and the autonomous-agent maste
 - Chunked renders rebuild the full graph per chunk (slow on long timelines),
   and AAC joins between chunks may be audible.
 - Cache keys do not detect a source file replaced under the same name.
-- Keyframed effects hold one value per clip; no per-frame animation yet.
+- Cubic-bezier keyframe curves are approximated by deterministic piecewise-linear
+  expressions sampled at 16 subdivisions per key interval. Crop, animated LUTs,
+  and animated effect-stack ordering are not implemented.
 - CUDA covers scaling of the bottom video track only; decoding, compositing
   and effects run on the CPU, so speed may not improve.
 - Future backends, not implemented or probed: Vulkan (`scale_vulkan`) and

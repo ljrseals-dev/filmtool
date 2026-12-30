@@ -2,6 +2,9 @@
 
 ## 0.11.0 (unreleased)
 
+- Added per-frame FFmpeg evaluation for keyframed opacity, position, scale, rotation and color-grade parameters.
+- Added finite-value, range, monotonic-keyframe, handle and key-count validation before generating filter expressions.
+- Documented the deterministic 16-subdivision Bezier approximation and remaining animated-effect limitations.
 - Added filmmaking prompt templates, five prompt disciplines and local SQLite records.
 - Added prompt hygiene, evaluation fixtures, version history, rollback and defensive patch audit.
 - Added schema-validated edit proposals and an opt-in desktop assistant panel.
