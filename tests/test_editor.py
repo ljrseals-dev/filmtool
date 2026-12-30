@@ -1,7 +1,7 @@
 import opentimelineio as otio
 import pytest
 
-from filmtool.editor import add_track, ensure_clip_ids, move_clip, set_track_locked, split_clip, timeline_inventory, trim_clip
+from filmtool.editor import add_track, ensure_clip_ids, move_clip, set_track_audio_state, set_track_locked, split_clip, timeline_inventory, trim_clip
 from filmtool.project import Project
 
 
@@ -77,3 +77,17 @@ def test_invalid_split_and_trim_are_rejected(tmp_path):
         split_clip(project, clip_id, 100)
     with pytest.raises(ValueError):
         trim_clip(project, clip_id, 10, 101)
+
+
+
+def test_track_audio_state_persists_and_validates(tmp_path):
+    project = make_project(tmp_path)
+    set_track_audio_state(project, 0, muted=True, solo=False)
+    loaded = Project.load(project.root)
+    settings = loaded.timeline.tracks[0].metadata["filmtool"]
+    assert settings["muted"] is True
+    assert settings["solo"] is False
+    with pytest.raises(ValueError, match="boolean"):
+        set_track_audio_state(project, 0, muted="yes")
+    with pytest.raises(ValueError, match="at least one"):
+        set_track_audio_state(project, 0)
