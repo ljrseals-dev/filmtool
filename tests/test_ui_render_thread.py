@@ -31,7 +31,7 @@ def test_render_worker_uses_localized_label_captured_on_ui_thread(monkeypatch, t
 
     monkeypatch.setattr(ui_app.filedialog, "asksaveasfilename", lambda **_kwargs: str(tmp_path / "out.mp4"))
 
-    def fail_render(_project, _out):
+    def fail_render(_project, _out, **_kwargs):
         raise RuntimeError("render failed")
 
     monkeypatch.setattr(ui_app, "render", fail_render)

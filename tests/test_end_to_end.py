@@ -20,8 +20,11 @@ def test_chunked_render_and_cache(tmp_path):
     tl = timeline([clip(red, 0, 2), clip(blue, 0, 2)])
     manager = RenderManager(FFmpegRenderer(prefer_gpu=False), tmp_path / "cache")
     out = tmp_path / "out.mp4"
-    for _ in range(2):  # the second pass reuses the cached parts
-        result = manager.render_resumable(tl, out, FPS, 64, 36, chunk_frames=15)
+    for pass_number in range(2):  # the second pass reuses the cached parts
+        result = manager.render_resumable(
+            tl, out, FPS, 64, 36, chunk_frames=15,
+            allow_overwrite=(pass_number == 1),
+        )
         assert result.ok, result.error
     assert len(list((tmp_path / "cache").glob("part_*.mp4"))) == 3
     assert pixel(out, 0.5)[0] > 200

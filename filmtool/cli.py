@@ -69,6 +69,8 @@ def main(argv: list[str] | None = None) -> None:
     rp.add_argument("--out", type=Path, required=True)
     rp.add_argument("--no-gpu", action="store_true")
     rp.add_argument("--chunk-frames", type=int, default=300)
+    rp.add_argument("--overwrite", action="store_true",
+                    help="explicitly allow replacing an existing output file")
 
     cp = sub.add_parser("captions", help="Generate captions")
     cp.add_argument("audio", type=Path)
@@ -173,6 +175,7 @@ def main(argv: list[str] | None = None) -> None:
             tl, args.out, args.fps, args.width, args.height,
             chunk_frames=args.chunk_frames,
             project_dir=project_dir,
+            allow_overwrite=args.overwrite,
         )
         print(_result_json(result))
         sys.exit(0 if result.status != StageStatus.FAILED else 1)

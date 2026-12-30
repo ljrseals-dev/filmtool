@@ -19,12 +19,12 @@ def describe(result) -> str:
     return f"{result.stage}: {result.status.value} {detail}"
 
 
-def render(project: Project, out: Path, timeline=None):
+def render(project: Project, out: Path, timeline=None, allow_overwrite: bool = False):
     manager = RenderManager(FFmpegRenderer(), project.root / ".filmtool" / "cache")
     timeline_snapshot = timeline if timeline is not None else project.timeline
     return manager.render_resumable(
         timeline_snapshot, out, project.fps, project.width, project.height,
-        project_dir=project.root)
+        project_dir=project.root, allow_overwrite=allow_overwrite)
 
 
 class App:
@@ -107,10 +107,13 @@ class App:
         if not out:
             return
         output_path = Path(out)
-        if output_path.exists() and not messagebox.askyesno(
-            "Overwrite export", f"The file already exists. Replace {output_path}?"
-        ):
-            return
+        overwrite_approved = False
+        if output_path.exists():
+            if not messagebox.askyesno(
+                "Overwrite export", f"The file already exists. Replace {output_path}?"
+            ):
+                return
+            overwrite_approved = True
         timeline_snapshot = deepcopy(getattr(self.project, "timeline", None))
         render_project = copy(self.project)
         if timeline_snapshot is not None:
@@ -122,9 +125,12 @@ class App:
         render_failed = ui_text("render_failed", self.interface_language.get())
         self.say(ui_text("rendering", self.interface_language.get()))
 
-        def work(project=render_project, failure_label=render_failed):
+        def work(project=render_project, failure_label=render_failed,
+                 overwrite=overwrite_approved):
             try:
-                self.results.put(describe(render(project, output_path)))
+                self.results.put(describe(render(
+                    project, output_path, allow_overwrite=overwrite
+                )))
             except Exception as e:
                 self.results.put(f"{failure_label}: {e}")
 
