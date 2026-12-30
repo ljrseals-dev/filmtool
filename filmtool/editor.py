@@ -287,7 +287,9 @@ def place_clip(
                     raise ValueError("placement exceeds the available gap; use another track for overlap")
                 split_gap = (index, 0, int(rounded_duration) - duration_frames)
             else:
-                insert_at = index
+                raise ValueError(
+                    "placement overlaps an existing item; use another track or an available gap"
+                )
             break
         if cursor < start_frame < next_cursor:
             if not isinstance(item, otio.schema.Gap):

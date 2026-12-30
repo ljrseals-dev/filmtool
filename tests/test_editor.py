@@ -163,14 +163,14 @@ def test_move_clip_to_absolute_frame_preserves_other_positions(tmp_path):
     ids = timeline_inventory(project)
     first_id, second_id = ids[0].clip_id, ids[1].clip_id
 
-    move_clip_to_frame(project, first_id, 0, 100)
+    move_clip_to_frame(project, first_id, 0, 120)
     track = project.timeline.tracks[0]
     assert isinstance(track[0], otio.schema.Gap)
     assert track[0].duration().value == 50
     assert track[1].metadata["filmtool"]["clip_id"] == second_id
     assert track[1].duration().value == 60
     assert isinstance(track[2], otio.schema.Gap)
-    assert track[2].duration().value == 40
+    assert track[2].duration().value == 10
     assert track[3].metadata["filmtool"]["clip_id"] == first_id
 
 
@@ -193,5 +193,15 @@ def test_move_clip_to_frame_collision_rolls_back(tmp_path):
     before = otio.adapters.write_to_string(project.timeline, "otio_json")
     with pytest.raises(ValueError, match="overlaps"):
         move_clip_to_frame(project, first_id, 0, 150)
+    after = otio.adapters.write_to_string(project.timeline, "otio_json")
+    assert after == before
+
+
+
+def test_place_clip_rejects_boundary_that_would_shift_existing_clip(tmp_path):
+    project = make_project(tmp_path)
+    before = otio.adapters.write_to_string(project.timeline, "otio_json")
+    with pytest.raises(ValueError, match="overlaps an existing item"):
+        place_clip(project, make_clip("boundary"), 0, 100)
     after = otio.adapters.write_to_string(project.timeline, "otio_json")
     assert after == before
