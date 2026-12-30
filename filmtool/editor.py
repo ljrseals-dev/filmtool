@@ -36,6 +36,21 @@ def _filmtool_metadata(item: Any) -> dict[str, Any]:
     return dict(metadata.items())
 
 
+def _persist_track_filmtool_metadata(project: Project, track: otio.schema.Track, metadata: dict[str, Any]) -> None:
+    """Persist the filmtool metadata entry and restore it in-place on failure."""
+    had_previous = "filmtool" in track.metadata
+    previous = deepcopy(track.metadata.get("filmtool")) if had_previous else None
+    try:
+        track.metadata["filmtool"] = metadata
+        project.save()
+    except Exception:
+        if had_previous:
+            track.metadata["filmtool"] = previous
+        elif "filmtool" in track.metadata:
+            del track.metadata["filmtool"]
+        raise
+
+
 def _assert_unlocked(track: otio.schema.Track) -> None:
     """Fail closed when track lock metadata is malformed or the track is locked."""
     settings = track.metadata.get("filmtool")
@@ -224,13 +239,7 @@ def set_track_locked(project: Project, track_index: int, locked: bool) -> None:
     track = project.timeline.tracks[track_index]
     metadata = _filmtool_metadata(track)
     metadata["locked"] = locked
-    previous = deepcopy(track.metadata)
-    try:
-        track.metadata["filmtool"] = metadata
-        project.save()
-    except Exception:
-        track.metadata = previous
-        raise
+    _persist_track_filmtool_metadata(project, track, metadata)
 
 
 
@@ -256,13 +265,7 @@ def set_track_audio_state(
         metadata["muted"] = muted
     if solo is not None:
         metadata["solo"] = solo
-    previous = _filmtool_metadata(track)
-    try:
-        track.metadata["filmtool"] = metadata
-        project.save()
-    except Exception:
-        track.metadata["filmtool"] = previous
-        raise
+    _persist_track_filmtool_metadata(project, track, metadata)
 
 
 def place_clip(
