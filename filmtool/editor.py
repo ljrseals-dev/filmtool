@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass
+import math
 import uuid
 from typing import Any
 
@@ -213,3 +214,175 @@ def set_track_locked(project: Project, track_index: int, locked: bool) -> None:
     metadata["locked"] = locked
     track.metadata["filmtool"] = metadata
     project.save()
+
+
+def place_clip(
+    project: Project,
+    clip: otio.schema.Clip,
+    track_index: int,
+    start_frame: int,
+) -> str:
+    """Place a clip at an absolute project-frame position on one track.
+
+    A gap may be split to make room. Existing clips are never overwritten or
+    shifted: a collision is rejected. To create an overlap, place the clip on
+    another video/audio track. The supplied clip is copied before insertion.
+    """
+    if project.timeline is None:
+        raise ValueError("project has no timeline")
+    if type(track_index) is not int or not 0 <= track_index < len(project.timeline.tracks):
+        raise IndexError("destination track does not exist")
+    if type(start_frame) is not int or start_frame < 0:
+        raise ValueError("start_frame must be a non-negative integer")
+    if not isinstance(clip, otio.schema.Clip):
+        raise TypeError("clip must be an OpenTimelineIO Clip")
+    if clip.source_range is None:
+        raise ValueError("clip must have a source range")
+    rate = float(project.fps)
+    if not math.isfinite(rate) or rate <= 0:
+        raise ValueError("project frame rate must be finite and positive")
+    duration = clip.source_range.duration.rescaled_to(
+        otio.opentime.RationalTime(1, rate)
+    ).value
+    duration_frames = round(duration)
+    if duration_frames <= 0 or abs(duration - duration_frames) > 1e-6:
+        raise ValueError("clip duration must be a positive whole number of project frames")
+
+    track = project.timeline.tracks[track_index]
+    _assert_unlocked(track)
+    if any(isinstance(item, otio.schema.Transition) for item in track):
+        raise ValueError(
+            "destination track contains transitions; use another track to preserve transition relationships"
+        )
+    new_clip = deepcopy(clip)
+    metadata = _filmtool_metadata(new_clip)
+    existing_ids = {
+        _filmtool_metadata(item).get("clip_id")
+        for existing_track in project.timeline.tracks
+        for item in existing_track
+        if isinstance(item, otio.schema.Clip)
+    }
+    clip_id = metadata.get("clip_id")
+    if not isinstance(clip_id, str) or not clip_id:
+        clip_id = str(uuid.uuid4())
+    elif clip_id in existing_ids:
+        raise ValueError(f"duplicate clip identity: {clip_id}")
+    metadata["clip_id"] = clip_id
+    new_clip.metadata["filmtool"] = metadata
+
+    cursor = 0
+    insert_at = len(track)
+    split_gap = None
+    for index, item in enumerate(track):
+        item_duration = item.duration().rescaled_to(
+            otio.opentime.RationalTime(1, rate)
+        ).value
+        rounded_duration = round(item_duration)
+        if abs(item_duration - rounded_duration) > 1e-6:
+            raise ValueError("destination track contains an item not aligned to project frames")
+        next_cursor = cursor + int(rounded_duration)
+        if start_frame == cursor:
+            if isinstance(item, otio.schema.Gap):
+                if duration_frames > rounded_duration:
+                    raise ValueError("placement exceeds the available gap; use another track for overlap")
+                split_gap = (index, 0, int(rounded_duration) - duration_frames)
+            else:
+                raise ValueError(
+                    "placement overlaps an existing item; use another track or an available gap"
+                )
+            break
+        if cursor < start_frame < next_cursor:
+            if not isinstance(item, otio.schema.Gap):
+                raise ValueError("placement overlaps an existing item; use another track for overlap")
+            if start_frame + duration_frames > next_cursor:
+                raise ValueError("placement exceeds the available gap; use another track for overlap")
+            split_gap = (index, start_frame - cursor, next_cursor - start_frame - duration_frames)
+            break
+        if start_frame < cursor:
+            raise ValueError("placement position is not available")
+        cursor = next_cursor
+    else:
+        if start_frame < cursor:
+            raise ValueError("placement position is not available")
+        insert_at = len(track)
+
+    snapshot = deepcopy(project.timeline)
+    try:
+        if split_gap is not None:
+            index, left_frames, right_frames = split_gap
+            del track[index]
+            offset = 0
+            if left_frames:
+                track.insert(index + offset, otio.schema.Gap(
+                    duration=otio.opentime.RationalTime(left_frames, rate)))
+                offset += 1
+            track.insert(index + offset, new_clip)
+            offset += 1
+            if right_frames:
+                track.insert(index + offset, otio.schema.Gap(
+                    duration=otio.opentime.RationalTime(right_frames, rate)))
+        else:
+            if start_frame > cursor:
+                track.insert(insert_at, otio.schema.Gap(
+                    duration=otio.opentime.RationalTime(start_frame - cursor, rate)))
+                insert_at += 1
+            track.insert(insert_at, new_clip)
+        project.save()
+    except Exception:
+        project.timeline = snapshot
+        raise
+    return clip_id
+
+
+
+def move_clip_to_frame(
+    project: Project,
+    clip_id: str,
+    destination_track: int,
+    start_frame: int,
+) -> None:
+    """Move a clip to an absolute frame while preserving all other clip positions.
+
+    The source location becomes a gap of equal duration (non-ripple move).
+    Placement collisions are rejected; use a different track for overlaps.
+    Tracks containing transitions are rejected so transition relationships are
+    never silently reassigned.
+    """
+    if project.timeline is None:
+        raise ValueError("project has no timeline")
+    if type(destination_track) is not int or not 0 <= destination_track < len(project.timeline.tracks):
+        raise IndexError("destination track does not exist")
+    if type(start_frame) is not int or start_frame < 0:
+        raise ValueError("start_frame must be a non-negative integer")
+    source_track, source_index, clip = _locate(project, clip_id)
+    target = project.timeline.tracks[destination_track]
+    _assert_unlocked(source_track)
+    _assert_unlocked(target)
+    if source_track.kind != target.kind:
+        raise ValueError("clips cannot move between video and audio tracks")
+    if any(isinstance(item, otio.schema.Transition) for item in source_track):
+        raise ValueError("source track contains transitions; refusing to orphan transition relationships")
+    if any(isinstance(item, otio.schema.Transition) for item in target):
+        raise ValueError("destination track contains transitions; refusing to rewire transition relationships")
+
+    rate = float(project.fps)
+    if not math.isfinite(rate) or rate <= 0:
+        raise ValueError("project frame rate must be finite and positive")
+    duration = clip.duration().rescaled_to(
+        otio.opentime.RationalTime(1, rate)
+    ).value
+    duration_frames = round(duration)
+    if duration_frames <= 0 or abs(duration - duration_frames) > 1e-6:
+        raise ValueError("clip duration must be a positive whole number of project frames")
+
+    snapshot = deepcopy(project.timeline)
+    moved = deepcopy(clip)
+    try:
+        del source_track[source_index]
+        source_track.insert(source_index, otio.schema.Gap(
+            duration=otio.opentime.RationalTime(duration_frames, rate)
+        ))
+        place_clip(project, moved, destination_track, start_frame)
+    except Exception:
+        project.timeline = snapshot
+        raise

@@ -7,7 +7,7 @@ from tkinter import ttk
 import opentimelineio as otio
 
 from filmtool.editor import (
-    add_track, move_clip, set_track_locked, split_clip,
+    add_track, move_clip, move_clip_to_frame, set_track_locked, split_clip,
     timeline_inventory, trim_clip,
 )
 
@@ -210,21 +210,12 @@ class TimelinePanel(ttk.Frame):
         if not 0 <= target_track < len(self.project.timeline.tracks):
             self.refresh()
             return
-        track = self.project.timeline.tracks[target_track]
         target_time = max(0.0, (x - LEFT) / self.zoom)
-        cursor, destination = 0.0, len(track)
-        for index, item in enumerate(track):
-            midpoint = cursor + item.duration().to_seconds() / 2
-            if target_time < midpoint:
-                destination = index
-                break
-            cursor += item.duration().to_seconds()
         try:
-            inventory = timeline_inventory(self.project)
-            source = next(item for item in inventory if item.clip_id == clip_id)
-            if source.track_index == target_track and destination > source.item_index:
-                destination -= 1
-            move_clip(self.project, clip_id, target_track, max(0, destination))
+            move_clip_to_frame(
+                self.project, clip_id, target_track,
+                round(target_time * self.project.fps),
+            )
             self.status.configure(text="Clip moved; source media was not modified.")
             self._notify()
         except Exception as exc:
