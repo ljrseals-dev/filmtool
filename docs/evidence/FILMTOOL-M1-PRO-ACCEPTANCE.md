@@ -20,9 +20,9 @@ All three PRs remain open and draft. None was merged, closed, or retargeted.
 |---|---|---|---:|---:|---|
 | #26 | `3b940acf87de000f25f3c444bddb3867195c523d` | `7b12948d597bf1a62d76464a1c9e082026b5fe14` | 46 | 33 | Open / draft |
 | #27 | `79f7a309205ff8b205b98964c840f155fed71332` | `3b940acf87de000f25f3c444bddb3867195c523d` | 4 | 3 | Open / draft |
-| #28 | `63aae31d1eb3c4dd7f3f8833424dda74e03f5f23`* | `79f7a309205ff8b205b98964c840f155fed71332` | 11* | 5* | Open / draft |
+| #28 | `69393dee2debc05fadf8fb1ec7bf6e6927fd1597`* | `79f7a309205ff8b205b98964c840f155fed71332` | 13* | 5* | Open / draft |
 
-`*` PR #28 values are the latest inspected state before this report update. The report commit itself will advance the branch head; re-fetch metadata for the final SHA.
+`*` PR #28 values are the latest inspected state before this report update. The report commit itself will advance the branch head; re-fetch metadata for the final SHA. PR #28 remained open, draft, and mergeable.
 
 All PRs reported mergeable at reconciliation. No review submissions were present at that time.
 
@@ -59,7 +59,18 @@ All PRs reported mergeable at reconciliation. No review submissions were present
 - The same result was observed on PR workflow [52844170166](https://github.com/ljrseals-dev/filmtool/actions/runs/52844170166).
 - Root cause of the earlier Xvfb failure on head `25446cdbb1873ce491d38b6478e5391dc0b297dd`: `TimelinePanel._apply()` did not accept/forward keyword arguments, so calls with `muted=` or `solo=` failed. Corrected in `6b82c2bf7afc0f0e6910cb22399afef6267f8334`; the following run verified the existing workspace UI test passed.
 - Test-contract correction: `63aae31d1eb3c4dd7f3f8833424dda74e03f5f23` now treats absent `solo` metadata as the documented default false value after undo.
-- Exact-head CI for `63aae31d1eb3c4dd7f3f8833424dda74e03f5f23`: push workflow [52844337433](https://github.com/ljrseals-dev/filmtool/actions/runs/52844337433) and PR workflow [52844342825](https://github.com/ljrseals-dev/filmtool/actions/runs/52844342825) were queued/in progress at the last poll. **No pass is claimed until both finish.**
+- Follow-up test commit `63aae31d1eb3c4dd7f3f8833424dda74e03f5f23` corrected the first default-false assertion. Its CI exposed the same default-false assumption in the persisted-project assertion; this was a test expectation issue, not a product-state mutation.
+- Final test correction: `69393dee2debc05fadf8fb1ec7bf6e6927fd1597` now uses `settings.get("solo", False)` after reopening. This matches the data contract: an unset solo flag is false.
+- Exact-head push workflow [52844498101](https://github.com/ljrseals-dev/filmtool/actions/runs/52844498101) — **PASS**, all five jobs.
+- Exact-head PR workflow [52844505759](https://github.com/ljrseals-dev/filmtool/actions/runs/52844505759) — **PASS**, all five jobs.
+- Both workflows tested `69393dee2debc05fadf8fb1ec7bf6e6927fd1597`. Python 3.10.22, 3.11.18 and 3.12.16 each reported **179 passed, 12 skipped, zero failures** in the full suite.
+- Dedicated Xvfb desktop stage on all three Python versions: **3 passed** — production workspace workflow, timeline undo/redo/ripple-delete/visibility, and track mute/solo undo/redo/persistence.
+- Package wheel build and clean install: PASS. Optional Whisper dependency installation/import: PASS. Renderer capability validation: PASS. CLI CPU render/probe and EDL export smoke: PASS.
+- Artifacts from PR workflow 52844505759:
+  - Python 3.10 artifact `18279702549`, SHA-256 `63bc0ddf39d66f9000590ed468c4563aac9141c7aa34c161c7584c2a62e77e43`.
+  - Python 3.11 artifact `18277599842`, SHA-256 `7c3db80f369f0857fcd7bb53f5c405e9e361d4df63b1fd2f3349150c1055061a`.
+  - Python 3.12 artifact `18279411451`, SHA-256 `060850569545f396e15688fd3ab32990d8f15560ad1683725cc865d7f12ab13c`.
+- This closes the identified PR #28 mute/solo undo integration regression. It does **not** complete the broader M1 professional editing acceptance listed below.
 
 ## Capability inventory
 
