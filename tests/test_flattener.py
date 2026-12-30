@@ -92,3 +92,35 @@ def test_later_chunk_starts_at_its_frame(tmp_path):
     tl = timeline([clip(red, 0, 2), clip(blue, 0, 2)])
     out = render(tl, tmp_path / "chunk.mp4", 20, 40)
     assert pixel(out, 0.5)[2] > 200
+
+
+
+def test_hidden_video_track_is_not_composited_but_audio_remains_routed(tmp_path):
+    red = make(tmp_path / "visible-red.mp4", "red")
+    blue = make(tmp_path / "hidden-blue.mp4", "blue")
+    tl = timeline([clip(red, 0, 4)], [clip(blue, 0, 4)])
+    tl.tracks[1].metadata["filmtool"] = {"visible": False}
+    graph = flatten_timeline(tl, FPS, 64, 36).filter_complex
+    assert "nullsink" in graph
+    assert "amix=inputs=2" in graph
+
+
+def test_hidden_upper_track_renders_lower_video(tmp_path):
+    red = make(tmp_path / "visible-red.mp4", "red")
+    blue = make(tmp_path / "hidden-blue.mp4", "blue")
+    tl = timeline([clip(red, 0, 4)], [clip(blue, 0, 4)])
+    tl.tracks[1].metadata["filmtool"] = {"visible": False}
+    out = render(tl, tmp_path / "hidden-upper.mp4", 0, 20)
+    sample = pixel(out, 1.0)
+    assert sample[0] > sample[2] + 80
+
+
+def test_all_hidden_video_tracks_render_black(tmp_path):
+    red = make(tmp_path / "hidden-red.mp4", "red")
+    blue = make(tmp_path / "hidden-blue.mp4", "blue")
+    tl = timeline([clip(red, 0, 4)], [clip(blue, 0, 4)])
+    for track in tl.tracks:
+        track.metadata["filmtool"] = {"visible": False}
+    out = render(tl, tmp_path / "all-hidden.mp4", 0, 20)
+    sample = pixel(out, 1.0)
+    assert max(sample) < 30

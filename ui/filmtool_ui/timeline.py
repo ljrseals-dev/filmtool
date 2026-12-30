@@ -7,7 +7,7 @@ from tkinter import ttk
 import opentimelineio as otio
 
 from filmtool.editor import (
-    add_track, move_clip, set_track_audio_state, set_track_locked, split_clip,
+    add_track, move_clip, move_clip_to_frame, set_track_audio_state, set_track_visibility, set_track_locked, split_clip,
     timeline_inventory, trim_clip,
 )
 
@@ -57,6 +57,8 @@ class TimelinePanel(ttk.Frame):
         self.mute_button.pack(side="left", padx=2)
         self.solo_button = ttk.Button(toolbar, text="Solo track", command=self.toggle_solo)
         self.solo_button.pack(side="left", padx=2)
+        self.visibility_button = ttk.Button(toolbar, text="Hide video", command=self.toggle_visibility)
+        self.visibility_button.pack(side="left", padx=2)
 
         trimbar = ttk.Frame(self, padding=(8, 0, 8, 5))
         trimbar.pack(fill="x")
@@ -165,6 +167,7 @@ class TimelinePanel(ttk.Frame):
             self.selection_label.configure(text="No clip selected")
             self.mute_button.state(["disabled"])
             self.solo_button.state(["disabled"])
+            self.visibility_button.state(["disabled"])
             return
         entry = next((x for x in timeline_inventory(self.project) if x.clip_id == self.selected_clip_id), None)
         if entry is None:
@@ -176,12 +179,15 @@ class TimelinePanel(ttk.Frame):
         self.selection_label.configure(text=f"{entry.name or entry.clip_id[:8]} · {entry.duration_frames} frames")
         self.mute_button.state(["!disabled"])
         self.solo_button.state(["!disabled"])
-        raw_settings = self.project.timeline.tracks[entry.track_index].metadata.get("filmtool")
+        track = self.project.timeline.tracks[entry.track_index]
+        raw_settings = track.metadata.get("filmtool")
         settings = {} if raw_settings is None else raw_settings
         if hasattr(settings, "get"):
-            muted, solo = settings.get("muted", False), settings.get("solo", False)
+            muted = settings.get("muted", False)
+            solo = settings.get("solo", False)
+            visible = settings.get("visible", True)
         else:
-            muted, solo = None, None
+            muted, solo, visible = None, None, None
         if type(muted) is not bool or type(solo) is not bool:
             self.mute_button.state(["disabled"])
             self.solo_button.state(["disabled"])
@@ -189,6 +195,13 @@ class TimelinePanel(ttk.Frame):
         else:
             self.mute_button.configure(text="Unmute track" if muted else "Mute track")
             self.solo_button.configure(text="Unsolo track" if solo else "Solo track")
+        if track.kind != otio.schema.TrackKind.Video or type(visible) is not bool:
+            self.visibility_button.state(["disabled"])
+            if track.kind == otio.schema.TrackKind.Video:
+                self.status.configure(text="Invalid video visibility metadata; control disabled.")
+        else:
+            self.visibility_button.state(["!disabled"])
+            self.visibility_button.configure(text="Show video" if not visible else "Hide video")
         self.trim_start.set(0)
         self.trim_end.set(entry.duration_frames)
         self.lock_button.configure(text="Unlock track" if self._is_locked(entry.track_index) else "Lock track")
@@ -233,21 +246,12 @@ class TimelinePanel(ttk.Frame):
         if not 0 <= target_track < len(self.project.timeline.tracks):
             self.refresh()
             return
-        track = self.project.timeline.tracks[target_track]
         target_time = max(0.0, (x - LEFT) / self.zoom)
-        cursor, destination = 0.0, len(track)
-        for index, item in enumerate(track):
-            midpoint = cursor + item.duration().to_seconds() / 2
-            if target_time < midpoint:
-                destination = index
-                break
-            cursor += item.duration().to_seconds()
         try:
-            inventory = timeline_inventory(self.project)
-            source = next(item for item in inventory if item.clip_id == clip_id)
-            if source.track_index == target_track and destination > source.item_index:
-                destination -= 1
-            move_clip(self.project, clip_id, target_track, max(0, destination))
+            move_clip_to_frame(
+                self.project, clip_id, target_track,
+                round(target_time * self.project.fps),
+            )
             self.status.configure(text="Clip moved; source media was not modified.")
             self._notify()
         except Exception as exc:
@@ -351,6 +355,31 @@ class TimelinePanel(ttk.Frame):
             self._notify()
         except Exception as exc:
             self.status.configure(text=f"Track solo failed: {exc}")
+
+    def toggle_visibility(self) -> None:
+        entry = self._selected_entry()
+        if entry is None:
+            self.status.configure(text="Select a video clip before changing visibility.")
+            return
+        track = self.project.timeline.tracks[entry.track_index]
+        if track.kind != otio.schema.TrackKind.Video:
+            self.status.configure(text="Visibility applies only to video tracks.")
+            return
+        raw_settings = track.metadata.get("filmtool")
+        settings = {} if raw_settings is None else raw_settings
+        if not hasattr(settings, "get"):
+            self.status.configure(text="Invalid track metadata; refusing to change visibility.")
+            return
+        current = settings.get("visible", True)
+        if type(current) is not bool:
+            self.status.configure(text="Invalid visibility metadata; refusing to change track state.")
+            return
+        try:
+            set_track_visibility(self.project, entry.track_index, not current)
+            self.status.configure(text="Video track visibility updated.")
+            self._notify()
+        except Exception as exc:
+            self.status.configure(text=f"Visibility change failed: {exc}")
 
     def toggle_lock(self) -> None:
         entry = self._selected_entry()
