@@ -91,3 +91,30 @@ def test_invalid_chunk_size_fails_before_render(tmp_path):
     assert not result.ok
     assert "chunk_frames" in result.error
     assert renderer.calls == 0
+
+
+
+class _RacingRenderer(_FakeRenderer):
+    def __init__(self, target):
+        super().__init__()
+        self.target = target
+
+    def render_part(self, timeline, output_path, frame_start, frame_end,
+                    fps, width, height, project_dir=None):
+        result = super().render_part(
+            timeline, output_path, frame_start, frame_end,
+            fps, width, height, project_dir
+        )
+        self.target.write_bytes(b"created-during-render")
+        return result
+
+
+def test_output_created_during_render_is_not_clobbered(tmp_path):
+    output = tmp_path / "final.mp4"
+    renderer = _RacingRenderer(output)
+    manager = RenderManager(renderer, tmp_path / "cache")
+    result = manager.render_resumable(
+        _one_second_timeline(), output, 24, 320, 180, chunk_frames=24
+    )
+    assert not result.ok
+    assert output.read_bytes() == b"created-during-render"
