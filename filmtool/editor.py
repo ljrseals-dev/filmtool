@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass
+import math
 import uuid
 from typing import Any
 
@@ -238,8 +239,8 @@ def place_clip(
     if clip.source_range is None:
         raise ValueError("clip must have a source range")
     rate = float(project.fps)
-    if not rate > 0:
-        raise ValueError("project frame rate must be positive")
+    if not math.isfinite(rate) or rate <= 0:
+        raise ValueError("project frame rate must be finite and positive")
     duration = clip.source_range.duration.rescaled_to(
         otio.opentime.RationalTime(1, rate)
     ).value
@@ -249,6 +250,10 @@ def place_clip(
 
     track = project.timeline.tracks[track_index]
     _assert_unlocked(track)
+    if any(isinstance(item, otio.schema.Transition) for item in track):
+        raise ValueError(
+            "destination track contains transitions; use another track to preserve transition relationships"
+        )
     new_clip = deepcopy(clip)
     metadata = _filmtool_metadata(new_clip)
     existing_ids = {

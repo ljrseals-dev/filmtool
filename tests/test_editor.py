@@ -135,3 +135,18 @@ def test_place_clip_at_start_of_gap_consumes_gap(tmp_path):
     assert track[0].name == "gap-start"
     assert isinstance(track[1], otio.schema.Gap)
     assert track[1].duration().value == 60
+
+
+
+def test_place_clip_refuses_to_rewire_existing_transitions(tmp_path):
+    project = Project.create(tmp_path / "transition-project", fps=25)
+    track = project.timeline.tracks[0]
+    track.append(make_clip("left", frames=100))
+    track.append(otio.schema.Transition(
+        in_offset=otio.opentime.RationalTime(5, 25),
+        out_offset=otio.opentime.RationalTime(5, 25),
+    ))
+    track.append(make_clip("right", frames=100))
+    project.save()
+    with pytest.raises(ValueError, match="contains transitions"):
+        place_clip(project, make_clip("inserted"), 0, 0)
