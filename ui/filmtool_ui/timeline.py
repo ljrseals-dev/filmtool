@@ -170,6 +170,8 @@ class TimelinePanel(ttk.Frame):
         if entry is None:
             self.selected_clip_id = None
             self.selection_label.configure(text="No clip selected")
+            self.mute_button.state(["disabled"])
+            self.solo_button.state(["disabled"])
             return
         self.selection_label.configure(text=f"{entry.name or entry.clip_id[:8]} · {entry.duration_frames} frames")
         self.mute_button.state(["!disabled"])
