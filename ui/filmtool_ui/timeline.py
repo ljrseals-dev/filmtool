@@ -1,0 +1,311 @@
+"""Interactive Tkinter timeline workspace backed by the OTIO project model."""
+from __future__ import annotations
+
+import tkinter as tk
+from tkinter import ttk
+
+import opentimelineio as otio
+
+from filmtool.editor import (
+    add_track, move_clip, set_track_locked, split_clip,
+    timeline_inventory, trim_clip,
+)
+
+
+LEFT = 112
+TOP = 42
+TRACK_HEIGHT = 58
+
+
+def format_timecode(seconds: float, fps: float) -> str:
+    """Format a non-negative timeline position as HH:MM:SS:FF."""
+    if fps <= 0:
+        raise ValueError("fps must be positive")
+    frames = max(0, round(max(0.0, seconds) * fps))
+    whole_seconds, frame = divmod(frames, round(fps))
+    hours, remainder = divmod(whole_seconds, 3600)
+    minutes, secs = divmod(remainder, 60)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d}:{frame:02d}"
+
+
+class TimelinePanel(ttk.Frame):
+    """Timeline view with selection, split, trim, reorder, track creation and locks."""
+
+    def __init__(self, master, on_change=None, on_selection=None):
+        super().__init__(master)
+        self.project = None
+        self.on_change = on_change
+        self.on_selection = on_selection
+        self.selected_clip_id = None
+        self.playhead_seconds = 0.0
+        self.zoom = 80.0
+        self._clip_boxes = {}
+        self._drag_origin = None
+
+        toolbar = ttk.Frame(self, padding=(8, 5))
+        toolbar.pack(fill="x")
+        self.selection_label = ttk.Label(toolbar, text="No clip selected")
+        self.selection_label.pack(side="left", padx=(0, 10))
+        ttk.Button(toolbar, text="Split at playhead", command=self.split_selected).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Move earlier", command=lambda: self.nudge(-1)).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Move later", command=lambda: self.nudge(1)).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Add video track", command=lambda: self.add_track("video")).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Add audio track", command=lambda: self.add_track("audio")).pack(side="left", padx=2)
+        self.lock_button = ttk.Button(toolbar, text="Lock track", command=self.toggle_lock)
+        self.lock_button.pack(side="left", padx=2)
+
+        trimbar = ttk.Frame(self, padding=(8, 0, 8, 5))
+        trimbar.pack(fill="x")
+        ttk.Label(trimbar, text="Trim in (frames)").pack(side="left")
+        self.trim_start = tk.IntVar(value=0)
+        self.trim_end = tk.IntVar(value=1)
+        ttk.Spinbox(trimbar, from_=0, to=10000000, width=8, textvariable=self.trim_start).pack(side="left", padx=4)
+        ttk.Label(trimbar, text="out").pack(side="left")
+        ttk.Spinbox(trimbar, from_=1, to=10000000, width=8, textvariable=self.trim_end).pack(side="left", padx=4)
+        ttk.Button(trimbar, text="Apply trim", command=self.apply_trim).pack(side="left", padx=4)
+        self.timecode_label = ttk.Label(trimbar, text="00:00:00:00")
+        self.timecode_label.pack(side="left", padx=12)
+        ttk.Label(trimbar, text="Zoom").pack(side="right")
+        self.zoom_var = tk.DoubleVar(value=self.zoom)
+        ttk.Scale(trimbar, from_=24, to=240, variable=self.zoom_var, command=self._zoom_changed, length=130).pack(side="right", padx=5)
+
+        body = ttk.Frame(self)
+        body.pack(fill="both", expand=True, padx=8, pady=(0, 5))
+        self.canvas = tk.Canvas(body, height=300, background="#171b22", highlightthickness=0)
+        self.hscroll = ttk.Scrollbar(body, orient="horizontal", command=self.canvas.xview)
+        self.vscroll = ttk.Scrollbar(body, orient="vertical", command=self.canvas.yview)
+        self.canvas.configure(xscrollcommand=self.hscroll.set, yscrollcommand=self.vscroll.set)
+        self.canvas.grid(row=0, column=0, sticky="nsew")
+        self.vscroll.grid(row=0, column=1, sticky="ns")
+        self.hscroll.grid(row=1, column=0, sticky="ew")
+        body.rowconfigure(0, weight=1)
+        body.columnconfigure(0, weight=1)
+        self.canvas.bind("<Button-1>", self._on_click)
+        self.canvas.bind("<B1-Motion>", self._on_drag)
+        self.canvas.bind("<ButtonRelease-1>", self._on_release)
+        self.status = ttk.Label(self, text="Open or create a project to edit its timeline.", padding=(8, 2))
+        self.status.pack(fill="x")
+
+    def set_project(self, project) -> None:
+        self.project = project
+        self.selected_clip_id = None
+        self.playhead_seconds = 0.0
+        self.refresh()
+
+    def _zoom_changed(self, value) -> None:
+        self.zoom = float(value)
+        self.refresh()
+
+    def _track_duration(self, track) -> float:
+        total = 0.0
+        for item in track:
+            total += item.duration().to_seconds()
+        return total
+
+    def _clip_start(self, track, item_index: int) -> float:
+        return sum(track[i].duration().to_seconds() for i in range(item_index))
+
+    def refresh(self) -> None:
+        self.canvas.delete("all")
+        self._clip_boxes = {}
+        if self.project is None or self.project.timeline is None:
+            self.canvas.create_text(18, 18, anchor="nw", fill="#aab4c0", text="No project loaded")
+            self.canvas.configure(scrollregion=(0, 0, 900, 320))
+            return
+        timeline = self.project.timeline
+        inventory = timeline_inventory(self.project)
+        by_position = {(item.track_index, item.item_index): item for item in inventory}
+        longest = max((self._track_duration(t) for t in timeline.tracks), default=0.0)
+        width = max(900, LEFT + int(longest * self.zoom) + 120)
+        height = max(320, TOP + len(timeline.tracks) * TRACK_HEIGHT + 30)
+        for second in range(int(longest) + 2):
+            x = LEFT + second * self.zoom
+            self.canvas.create_line(x, 22, x, height, fill="#303844", dash=(2, 4))
+            self.canvas.create_text(x + 3, 10, anchor="nw", fill="#aab4c0", text=f"{second}s")
+        for track_index, track in enumerate(timeline.tracks):
+            y = TOP + track_index * TRACK_HEIGHT
+            self.canvas.create_text(6, y + 17, anchor="w", fill="#dce3eb", text=track.name)
+            self.canvas.create_line(LEFT, y + TRACK_HEIGHT - 4, width, y + TRACK_HEIGHT - 4, fill="#303844")
+            locked = track.metadata.get("filmtool")
+            locked = bool(locked.get("locked")) if locked is not None and hasattr(locked, "get") else False
+            if locked:
+                self.canvas.create_text(6, y + 36, anchor="w", fill="#d29922", text="LOCKED")
+            cursor = 0.0
+            for item_index, item in enumerate(track):
+                duration = item.duration().to_seconds()
+                x1 = LEFT + cursor * self.zoom
+                x2 = max(x1 + 3, LEFT + (cursor + duration) * self.zoom)
+                if isinstance(item, otio.schema.Clip):
+                    location = by_position.get((track_index, item_index))
+                    if location is None:
+                        cursor += duration
+                        continue
+                    selected = location.clip_id == self.selected_clip_id
+                    fill = "#245f9e" if selected else ("#326b58" if track.kind == otio.schema.TrackKind.Audio else "#465b83")
+                    outline = "#f0c674" if selected else "#7890b5"
+                    self.canvas.create_rectangle(x1, y + 5, x2, y + 43, fill=fill, outline=outline, width=2 if selected else 1, tags=("clip", f"clip:{location.clip_id}"))
+                    label = item.name or location.clip_id[:8]
+                    self.canvas.create_text(x1 + 5, y + 13, anchor="nw", fill="white", text=label[:28], tags=("clip", f"clip:{location.clip_id}"))
+                    self._clip_boxes[location.clip_id] = (track_index, item_index, cursor, cursor + duration)
+                elif isinstance(item, otio.schema.Gap):
+                    self.canvas.create_rectangle(x1, y + 10, x2, y + 38, fill="#252b34", outline="#3b4653", dash=(3, 3))
+                cursor += duration
+        play_x = LEFT + self.playhead_seconds * self.zoom
+        self.canvas.create_line(play_x, 20, play_x, height, fill="#f85149", width=2, tags=("playhead",))
+        self.canvas.configure(scrollregion=(0, 0, width, height))
+        self.timecode_label.configure(text=format_timecode(self.playhead_seconds, self.project.fps))
+        self._update_selection_label()
+
+    def _update_selection_label(self) -> None:
+        if not self.selected_clip_id or self.project is None:
+            self.selection_label.configure(text="No clip selected")
+            return
+        entry = next((x for x in timeline_inventory(self.project) if x.clip_id == self.selected_clip_id), None)
+        if entry is None:
+            self.selected_clip_id = None
+            self.selection_label.configure(text="No clip selected")
+            return
+        self.selection_label.configure(text=f"{entry.name or entry.clip_id[:8]} · {entry.duration_frames} frames")
+        self.trim_start.set(0)
+        self.trim_end.set(entry.duration_frames)
+        self.lock_button.configure(text="Unlock track" if self._is_locked(entry.track_index) else "Lock track")
+
+    def _is_locked(self, track_index: int) -> bool:
+        settings = self.project.timeline.tracks[track_index].metadata.get("filmtool")
+        return bool(settings.get("locked")) if settings is not None and hasattr(settings, "get") else False
+
+    def _on_click(self, event) -> None:
+        if self.project is None:
+            return
+        x, y = self.canvas.canvasx(event.x), self.canvas.canvasy(event.y)
+        self.playhead_seconds = max(0.0, (x - LEFT) / self.zoom)
+        selected = None
+        for item_id in self.canvas.find_overlapping(x, y, x, y):
+            for tag in self.canvas.gettags(item_id):
+                if tag.startswith("clip:"):
+                    selected = tag[5:]
+                    break
+            if selected:
+                break
+        self.selected_clip_id = selected
+        self._drag_origin = (selected, x, y) if selected else None
+        self.refresh()
+        if self.on_selection:
+            self.on_selection(self.selected_clip_id)
+
+    def _on_drag(self, event) -> None:
+        if self._drag_origin and self._drag_origin[0]:
+            self.status.configure(text="Release over a track to move the selected clip.")
+
+    def _on_release(self, event) -> None:
+        if self.project is None or not self._drag_origin or not self._drag_origin[0]:
+            self._drag_origin = None
+            return
+        clip_id, start_x, start_y = self._drag_origin
+        self._drag_origin = None
+        x, y = self.canvas.canvasx(event.x), self.canvas.canvasy(event.y)
+        if abs(x - start_x) < 8 and abs(y - start_y) < 8:
+            return
+        target_track = int((y - TOP) // TRACK_HEIGHT)
+        if not 0 <= target_track < len(self.project.timeline.tracks):
+            self.refresh()
+            return
+        track = self.project.timeline.tracks[target_track]
+        target_time = max(0.0, (x - LEFT) / self.zoom)
+        cursor, destination = 0.0, len(track)
+        for index, item in enumerate(track):
+            midpoint = cursor + item.duration().to_seconds() / 2
+            if target_time < midpoint:
+                destination = index
+                break
+            cursor += item.duration().to_seconds()
+        try:
+            inventory = timeline_inventory(self.project)
+            source = next(item for item in inventory if item.clip_id == clip_id)
+            if source.track_index == target_track and destination > source.item_index:
+                destination -= 1
+            move_clip(self.project, clip_id, target_track, max(0, destination))
+            self.status.configure(text="Clip moved; source media was not modified.")
+            self._notify()
+        except Exception as exc:
+            self.status.configure(text=f"Move rejected: {exc}")
+            self.refresh()
+
+    def split_selected(self) -> None:
+        entry = self._selected_entry()
+        if entry is None:
+            self.status.configure(text="Select a clip before splitting.")
+            return
+        track = self.project.timeline.tracks[entry.track_index]
+        clip_start = self._clip_start(track, entry.item_index)
+        offset = round((self.playhead_seconds - clip_start) * self.project.fps)
+        try:
+            split_clip(self.project, entry.clip_id, offset)
+            self.status.configure(text="Clip split at the playhead.")
+            self._notify()
+        except Exception as exc:
+            self.status.configure(text=f"Split rejected: {exc}")
+
+    def apply_trim(self) -> None:
+        entry = self._selected_entry()
+        if entry is None:
+            self.status.configure(text="Select a clip before trimming.")
+            return
+        try:
+            trim_clip(self.project, entry.clip_id, self.trim_start.get(), self.trim_end.get())
+            self.status.configure(text="Source range trimmed; original media preserved.")
+            self._notify()
+        except Exception as exc:
+            self.status.configure(text=f"Trim rejected: {exc}")
+
+    def nudge(self, direction: int) -> None:
+        entry = self._selected_entry()
+        if entry is None:
+            self.status.configure(text="Select a clip before moving it.")
+            return
+        try:
+            move_clip(self.project, entry.clip_id, entry.track_index, entry.item_index + direction)
+            self.status.configure(text="Clip order updated.")
+            self._notify()
+        except Exception as exc:
+            self.status.configure(text=f"Move rejected: {exc}")
+
+    def add_track(self, kind: str) -> None:
+        if self.project is None:
+            self.status.configure(text="Open a project first.")
+            return
+        prefix = "V" if kind == "video" else "A"
+        names = {track.name for track in self.project.timeline.tracks}
+        number = 1
+        while f"{prefix}{number}" in names:
+            number += 1
+        try:
+            add_track(self.project, f"{prefix}{number}", kind)
+            self.status.configure(text=f"Added {kind} track {prefix}{number}.")
+            self._notify()
+        except Exception as exc:
+            self.status.configure(text=f"Track creation failed: {exc}")
+
+    def toggle_lock(self) -> None:
+        entry = self._selected_entry()
+        if entry is None:
+            self.status.configure(text="Select a clip to lock or unlock its track.")
+            return
+        try:
+            set_track_locked(self.project, entry.track_index, not self._is_locked(entry.track_index))
+            self.status.configure(text="Track lock state updated.")
+            self._notify()
+        except Exception as exc:
+            self.status.configure(text=f"Track lock failed: {exc}")
+
+    def _selected_entry(self):
+        if self.project is None or not self.selected_clip_id:
+            return None
+        return next((x for x in timeline_inventory(self.project) if x.clip_id == self.selected_clip_id), None)
+
+    def _notify(self) -> None:
+        self.refresh()
+        if self.on_selection:
+            self.on_selection(self.selected_clip_id)
+        if self.on_change:
+            self.on_change()

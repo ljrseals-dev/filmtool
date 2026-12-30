@@ -9,6 +9,7 @@ brightness -1..1; contrast (1 = unchanged); saturation (1 = unchanged).
 """
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from .keyframes import Keyframe, KeyframeTrack
@@ -25,11 +26,17 @@ def set_effects(clip, **params: Any) -> None:
     if unknown:
         raise ValueError(f"unknown effect(s): {sorted(unknown)}")
     data: dict[str, Any] = {}
+    ranges = {"brightness": (-1.0, 1.0), "contrast": (0.0, 3.0), "saturation": (0.0, 3.0), "opacity": (0.0, 1.0)}
     for name, value in params.items():
         if isinstance(value, KeyframeTrack):
             keys = []
             for k in value.keys:
-                key: dict[str, Any] = {"time": k.time, "value": k.value}
+                numeric = float(k.value)
+                if not math.isfinite(numeric):
+                    raise ValueError(f"{name} keyframe value must be finite")
+                if name in ranges and not ranges[name][0] <= numeric <= ranges[name][1]:
+                    raise ValueError(f"{name} must be between {ranges[name][0]} and {ranges[name][1]}")
+                key: dict[str, Any] = {"time": k.time, "value": numeric}
                 if k.in_handle is not None:
                     key["in_handle"] = list(k.in_handle)
                 if k.out_handle is not None:
@@ -37,10 +44,18 @@ def set_effects(clip, **params: Any) -> None:
                 keys.append(key)
             data[name] = {"keys": keys}
         else:
-            data[name] = float(value)
-    if "filmtool" not in clip.metadata:
-        clip.metadata["filmtool"] = {}
-    clip.metadata["filmtool"]["effects"] = data
+            numeric = float(value)
+            if not math.isfinite(numeric):
+                raise ValueError(f"{name} must be finite")
+            if name in ranges and not ranges[name][0] <= numeric <= ranges[name][1]:
+                raise ValueError(f"{name} must be between {ranges[name][0]} and {ranges[name][1]}")
+            if name == "scale" and numeric <= 0:
+                raise ValueError("scale must be > 0")
+            data[name] = numeric
+    metadata = clip.metadata.get("filmtool")
+    metadata = dict(metadata.items()) if metadata is not None and hasattr(metadata, "items") else {}
+    metadata["effects"] = data
+    clip.metadata["filmtool"] = metadata
 
 
 def _handle(value):
@@ -66,7 +81,13 @@ def evaluate_effects(clip, t: float) -> dict[str, float]:
             out[name] = track.value_at(t)
         else:
             out[name] = float(value)
+    for name, value in out.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite")
     if out["scale"] <= 0:
         raise ValueError("scale must be > 0")
+    for name, (low, high) in {"brightness": (-1.0, 1.0), "contrast": (0.0, 3.0), "saturation": (0.0, 3.0)}.items():
+        if not low <= out[name] <= high:
+            raise ValueError(f"{name} must be between {low} and {high}")
     out["opacity"] = min(1.0, max(0.0, out["opacity"]))
     return out

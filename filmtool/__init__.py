@@ -25,6 +25,7 @@ from .edit_plan import validate_edit_plan, preview_edit_plan, apply_edit_plan, u
 from .editor import ClipLocation, timeline_inventory, ensure_clip_ids, add_track, split_clip, trim_clip, move_clip, set_track_locked
 from .media import sha256_file, ingest_media, list_media, find_missing_media, verify_media, relink_media, generate_thumbnail
 from .story import Dialogue, Scene, Character, Shot, StoryProject, add_scene, add_character, add_shot, validate_story, import_fountain, export_fountain, save_story, load_story, export_shot_list_csv, export_production_markdown
+from .subtitles import SubtitleCue, SubtitleTrack, validate_subtitle_track, parse_srt, parse_vtt, export_srt, export_vtt, retime_subtitles, save_subtitle_track, load_subtitle_track, import_subtitle_file, export_subtitle_file
 
 __all__ = [
     "StageStatus",
@@ -100,4 +101,16 @@ __all__ = [
     "load_story",
     "export_shot_list_csv",
     "export_production_markdown",
+    "SubtitleCue",
+    "SubtitleTrack",
+    "validate_subtitle_track",
+    "parse_srt",
+    "parse_vtt",
+    "export_srt",
+    "export_vtt",
+    "retime_subtitles",
+    "save_subtitle_track",
+    "load_subtitle_track",
+    "import_subtitle_file",
+    "export_subtitle_file",
 ]
