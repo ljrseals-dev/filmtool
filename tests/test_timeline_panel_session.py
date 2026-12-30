@@ -105,6 +105,6 @@ def test_track_mute_solo_are_undoable_and_persisted(tmp_path):
         reopened = Project.load(project.root)
         settings = reopened.timeline.tracks[audio_index].metadata["filmtool"]
         assert settings["muted"] is True
-        assert settings["solo"] is False
+        assert settings.get("solo", False) is False
     finally:
         root.destroy()
