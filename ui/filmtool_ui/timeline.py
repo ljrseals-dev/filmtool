@@ -174,7 +174,8 @@ class TimelinePanel(ttk.Frame):
         self.selection_label.configure(text=f"{entry.name or entry.clip_id[:8]} · {entry.duration_frames} frames")
         self.mute_button.state(["!disabled"])
         self.solo_button.state(["!disabled"])
-        settings = self.project.timeline.tracks[entry.track_index].metadata.get("filmtool") or {}
+        raw_settings = self.project.timeline.tracks[entry.track_index].metadata.get("filmtool")
+        settings = {} if raw_settings is None else raw_settings
         if hasattr(settings, "get"):
             muted, solo = settings.get("muted", False), settings.get("solo", False)
         else:
@@ -312,7 +313,8 @@ class TimelinePanel(ttk.Frame):
             self.status.configure(text="Select a clip before muting its track.")
             return
         track = self.project.timeline.tracks[entry.track_index]
-        settings = track.metadata.get("filmtool") or {}
+        raw_settings = track.metadata.get("filmtool")
+        settings = {} if raw_settings is None else raw_settings
         if not hasattr(settings, "get"):
             self.status.configure(text="Invalid track metadata; refusing to change mute state.")
             return
