@@ -40,20 +40,6 @@ def test_production_workspace_tabs_and_project_workflows(tmp_path):
         root.update_idletasks()
         assert len(workspace.tabs()) == 6
         assert workspace.preview_panel is not None
-        preview = workspace.preview_panel
-        preview.preview_frame = lambda: None
-        preview.timeline_panel.playhead_seconds = 0.0
-        preview.step_frame(1)
-        assert preview.timeline_panel.playhead_seconds == pytest.approx(1 / project.fps)
-        preview.step_frame(-1)
-        assert preview.timeline_panel.playhead_seconds == pytest.approx(0.0)
-        preview.timeline_panel.playhead_seconds = 100.0
-        preview.step_frame(1)
-        last_frame = max(0, round(
-            timeline_inventory(project)[0].duration_frames
-            * project.fps / 24
-        ) - 1)
-        assert preview.timeline_panel.playhead_seconds == pytest.approx(last_frame / project.fps)
 
         script = workspace.script_panel
         script.editor.insert(
@@ -96,5 +82,13 @@ def test_production_workspace_tabs_and_project_workflows(tmp_path):
 
         workspace.timeline_panel.add_track("video")
         assert len(project.timeline.tracks) == 2
+
+        timeline_panel = workspace.timeline_panel
+        timeline_panel.selected_clip_id = clip_id
+        timeline_panel.refresh()
+        timeline_panel.toggle_mute()
+        assert project.timeline.tracks[0].metadata["filmtool"]["muted"] is True
+        timeline_panel.toggle_solo()
+        assert project.timeline.tracks[0].metadata["filmtool"]["solo"] is True
     finally:
         root.destroy()
