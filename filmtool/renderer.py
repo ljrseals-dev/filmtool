@@ -177,5 +177,5 @@ class FFmpegRenderer(Renderer):
                 fingerprint=caps.fingerprint(),
             )
         except subprocess.CalledProcessError as e:
-            tail = (e.stderr or "")[-800:]
+            tail = (e.stderr or "")[-6000:]
             return StageResult.failed("render", error=tail or str(e))
