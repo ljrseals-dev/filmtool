@@ -229,5 +229,5 @@ def test_video_track_visibility_persists_and_validates(tmp_path):
     with pytest.raises(ValueError, match="visible must be a boolean"):
         set_track_visibility(project, 0, 1)
     audio_index = add_track(project, "A1", "audio")
-    with pytest.raises(ValueError, match="only video tracks"):
+    with pytest.raises(ValueError, match="only to video tracks"):
         set_track_visibility(project, audio_index, False)
