@@ -89,6 +89,7 @@ def test_track_mute_solo_are_undoable_and_persisted(tmp_path):
         panel.refresh()
 
         panel.toggle_mute()
+        assert panel.status.cget("text") == "Track mute state updated."
         assert project.timeline.tracks[audio_index].metadata["filmtool"]["muted"] is True
         assert panel.session.can_undo
         panel.undo()
