@@ -68,8 +68,9 @@ def _track_from_metadata(name: str, value: Any) -> KeyframeTrack:
     if not hasattr(value, "get"):
         raise ValueError(f"{name} keyframe data must be a mapping")
     raw_keys = value.get("keys")
-    if not isinstance(raw_keys, (list, tuple)):
-        raise ValueError(f"{name} keyframes must be a list")
+    if isinstance(raw_keys, (str, bytes)) or not hasattr(raw_keys, "__iter__"):
+        raise ValueError(f"{name} keyframes must be a sequence")
+    raw_keys = list(raw_keys)
     if len(raw_keys) > _MAX_KEYFRAMES:
         raise ValueError(f"{name} supports at most {_MAX_KEYFRAMES} keyframes")
     keys = []
@@ -139,7 +140,12 @@ def is_animated_effect(clip, name: str) -> bool:
     if name not in DEFAULTS:
         raise ValueError(f"unknown effect: {name}")
     value = _metadata_effects(clip).get(name)
-    return hasattr(value, "get") and isinstance(value.get("keys"), (list, tuple)) and bool(value.get("keys"))
+    if not hasattr(value, "get"):
+        return False
+    raw_keys = value.get("keys")
+    if isinstance(raw_keys, (str, bytes)) or not hasattr(raw_keys, "__len__"):
+        return False
+    return len(raw_keys) > 0
 
 
 def _sample_track(track: KeyframeTrack, subdivisions: int = _EXPRESSION_SUBDIVISIONS):
