@@ -41,7 +41,7 @@ The latest-head CI run `52837375372` exposed one remaining test failure on Pytho
 
 Run `52837375372` on Python 3.12 reported **160 passed, 1 failed, 10 skipped** (84% coverage); failure: the stale implicit-normalization assertion. Python 3.10 and 3.11 jobs were still running when inspected. Package and optional Whisper jobs passed. The correction is not yet verified until CI tests the resulting branch head.
 
-## Exact-head acceptance run — 2026-12-30
+## Historical exact-head acceptance run — 2026-12-30
 
 Workflow run: [52837633342](https://github.com/ljrseals-dev/filmtool/actions/runs/52837633342)  
 Tested head: `b28c1a9202272aa4555a90d94544960fec77e0df`  
@@ -80,19 +80,71 @@ Evidence-generation defect found after artifact inspection:
 - This defect does not invalidate the JUnit results or the separate CLI smoke test. It does invalidate the capability-inventory artifact for this run.
 - Corrected the workflow to invoke the installed `filmtool capabilities` entry point, parse and validate required JSON fields, and record FFmpeg and FFprobe version strings. The new check fails if the inventory or version files are empty or malformed.
 - Workflow correction commit: `5f175c475db9b5be1816162bcb21f6cd3eb8c9a9`.
-- The corrected workflow has **NOT YET RUN** at the time of this report update. Its validation and version artifacts remain pending a new exact-head CI run.
+- At the time of this historical report update, the corrected workflow had not yet run. This is superseded by the exact-head evidence below.
 
-Audio acceptance boundary:
-- The silence-safe default normalization behavior and explicit master-chain filter-graph configuration passed their tests in the 161-test matrix.
-- Actual generated-media rendering, AAC output creation, and FFprobe stream inspection passed within the existing render/workflow tests.
-- This run does **not** establish decoded AAC sample finiteness (NaN/Inf scan), a dedicated decoded-AAC sample-content assertion, or complete multitrack synchronization/mix acceptance. Those remain **NOT RUN/BLOCKED**, not passed.
+Audio acceptance boundary at that historical head:
+- Silence-safe default normalization and explicit master-chain filter-graph configuration passed.
+- The run did not establish decoded AAC sample finiteness, dedicated decoded-AAC content assertions, or complete multitrack synchronization/mix acceptance. These were not yet tested at that head.
 
-Rendered artifact SHA-256 values and full export pixel/audio verification were not persisted as a CI evidence manifest in this run. Do not infer them from successful test names. The generated-media workflow did verify a real CPU render, project reopen, stream presence, and a decoded pixel-color assertion.
+## Current exact-head acceptance — 2026-12-30
 
-## Remaining acceptance work
+**Current branch head:** `3c8993ead4e63f4a007832928d11276b55987e07`  
+**Active PR:** [#26](https://github.com/ljrseals-dev/filmtool/pull/26) — remains draft.  
+**PR CI run:** [52838715593](https://github.com/ljrseals-dev/filmtool/actions/runs/52838715593) — **PASS**, all five jobs completed successfully.  
+**Push CI run:** [52838706792](https://github.com/ljrseals-dev/filmtool/actions/runs/52838706792) — **PASS**, all five jobs completed successfully.
 
-1. Re-run exact-head CI for workflow evidence correction commit `5f175c475db9b5be1816162bcb21f6cd3eb8c9a9`; confirm non-empty JSON inventory and FFmpeg/FFprobe version files.
-2. Add and execute decoded AAC validation that checks stream metadata and scans decoded PCM samples for NaN/Inf; test silence, audio-only, and multitrack fixtures.
-3. Persist generated render hashes, export metadata, and pixel/audio verification into CI artifacts.
-4. Continue timeline/compositing/effects/color/audio milestones with real implementation and behavior tests. Tracking, stabilization, 3D, advanced color/scopes, full VFX catalogue, advanced edit modes, and render-queue cancellation/progress remain blocked.
-5. Keep PR #26 draft until its final acceptance gates are met. Do not merge automatically.
+Latest JUnit evidence:
+- Python 3.10.22: **163 passed, 10 skipped, 0 failures, 0 errors**; 173 tests.
+- Python 3.11.18: **163 passed, 10 skipped, 0 failures, 0 errors**; 173 tests.
+- Python 3.12.16: **163 passed, 10 skipped, 0 failures, 0 errors**; 173 tests.
+- Matrix total: **489 passing test executions, 30 skipped executions, zero failures or errors**.
+- The 10 skips per version remain explicit: nine blocked advanced capabilities and one headless Tk test. The separate Xvfb desktop workspace smoke test passed in each matrix job.
+
+Latest CI jobs:
+- Package wheel build and clean install: **PASS**.
+- Optional Whisper dependency installation/import: **PASS**.
+- Python compilation on all three versions: **PASS**.
+- Desktop workspace smoke test under Xvfb: **PASS**.
+- CLI CPU render and EDL export smoke test: **PASS**.
+- Renderer capability JSON validation and FFmpeg/FFprobe version capture: **PASS**.
+
+Verified toolchain and renderer:
+- Python 3.10.22 / 3.11.18 / 3.12.16.
+- FFmpeg `8.0.1-3ubuntu2`.
+- FFprobe `8.0.1-3ubuntu2`.
+- OpenTimelineIO `0.18.1` in the persisted render-evidence artifact.
+- Renderer backend: FFmpeg; codec: libx264; CPU-only; GPU encode/decode/filters all false. No GPU support is claimed.
+
+AAC/audio acceptance added in `tests/test_mixing.py` and passed in all three Python matrix jobs:
+- Rendered audio track: output contains AAC at 48 kHz; FFmpeg decoded it to float PCM; all samples were finite and the signal was nonzero.
+- Silent video timeline: AAC decoded successfully; all samples were finite and peak magnitude remained below (10^{-4}); implicit loudnorm was absent.
+- Audio-only timeline: rendered AAC decoded successfully; samples were finite and nonzero.
+- Existing track mute/solo, filter-chain safety, and explicit master normalization assertions also passed.
+- The broader synchronized multitrack workflow, audio automation, and metering acceptance remains **BLOCKED** by the explicitly skipped complete-audio-workflow test. The tests above establish only the specific cases listed.
+
+Rendered media and hash evidence:
+- CI persisted `acceptance-evidence/generated-workflow.mp4` and `acceptance-evidence/render-evidence.json` for each Python version.
+- Export SHA-256: `88223a11fd191814c989edc50c7e9331f7f6784b19f67a2f8874dff2e5521ea6` (3,913 bytes); independently recalculated from the downloaded artifact and matched the manifest in all three matrix artifacts.
+- Export streams: H.264 video, 64×36, 10 fps, 20 frames, 2.0 seconds; AAC-LC audio, stereo, 48 kHz, 2.0 seconds.
+- Reopened project reports two clips.
+- Decoded pixel at 0.5 seconds: RGB `[0, 0, 255]`, matching the expected upper blue layer.
+- The exact same render hash was produced in all three Python environments.
+
+Latest artifact IDs and archive digests from run 52838706792:
+- Python 3.10 artifact `18276943965`: `sha256:18eb6152af4215f3f6ce75a94222c4660a9e4625dcaf5d5ede98566b83867044`.
+- Python 3.11 artifact `18277395941`: `sha256:7a1901c07a77576bf2d512792b8574a2bbc4c18be04358eb9e523c1e953d61f4`.
+- Python 3.12 artifact `18277555540`: `sha256:8d4b4aa1e125b877b1a371b6dccd432d91bab63b34756281a09eea6a003c485a`.
+- All three artifacts were downloaded; JUnit totals, non-empty capability JSON, FFmpeg/FFprobe versions, render metadata and media hashes were inspected.
+
+Changes made in this continuation:
+- `5f175c475db9b5be1816162bcb21f6cd3eb8c9a9` — fixed renderer capability inventory invocation and validation; recorded FFmpeg/FFprobe version strings.
+- `46ec74c721d976e4b86053a08a4a96c34a7c46ee` — recorded the first exact-head CI evidence and interim limitations.
+- `258a037abbec5405b42af83104166cb576082f65` — added actual AAC decoding, finite-sample, silence, and audio-only rendering acceptance tests.
+- `10974151dc60a18d3036fbbfad1c95fbebf3eb38` — persisted generated render media and a machine-readable SHA-256/export verification record.
+- `3c8993ead4e63f4a007832928d11276b55987e07` — updated CI to upload the rendered media/evidence manifest.
+
+## Remaining blocked capabilities and next milestone
+
+Still not implemented or fully accepted: advanced roll/slip/slide/rate-stretch/insert/overwrite/J-L editing; full VFX catalogue; point/planar tracking and stabilization; 3D rendering; advanced color science/scopes/LUTs; complete synchronized multitrack audio, automation and meters; preview/export numerical parity; desktop automation; render queue progress/cancellation/resume.
+
+Next milestone: M1 timeline editing and M2 compositing, in focused reviewable PRs, preserving existing timeline and project behavior. Keep PR #26 draft until the acceptance scope is explicitly satisfied; do not merge automatically.
