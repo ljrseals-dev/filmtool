@@ -74,6 +74,14 @@ def _probe_audio(path: str) -> bool:
     return result
 
 
+def _number_for_filter(value: float) -> str:
+    """Format a validated numeric effect value for an FFmpeg expression."""
+    numeric = float(value)
+    if not __import__("math").isfinite(numeric):
+        raise ValueError("effect value must be finite")
+    return format(numeric, ".12g")
+
+
 def _is_dissolve(transition: otio.schema.Transition) -> bool:
     name = (transition.transition_type or "").lower()
     return name == "" or "dissolve" in name
