@@ -16,6 +16,7 @@ Limitations (documented, not silent):
 """
 from __future__ import annotations
 
+import math
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
