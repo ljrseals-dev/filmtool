@@ -213,3 +213,35 @@ def set_track_locked(project: Project, track_index: int, locked: bool) -> None:
     metadata["locked"] = locked
     track.metadata["filmtool"] = metadata
     project.save()
+
+
+
+def set_track_audio_state(
+    project: Project,
+    track_index: int,
+    *,
+    muted: bool | None = None,
+    solo: bool | None = None,
+) -> None:
+    """Persist track mute/solo state without changing source clips or audio."""
+    if project.timeline is None or type(track_index) is not int or not 0 <= track_index < len(project.timeline.tracks):
+        raise IndexError("track does not exist")
+    if muted is None and solo is None:
+        raise ValueError("at least one of muted or solo must be provided")
+    if muted is not None and type(muted) is not bool:
+        raise ValueError("muted must be a boolean")
+    if solo is not None and type(solo) is not bool:
+        raise ValueError("solo must be a boolean")
+    track = project.timeline.tracks[track_index]
+    metadata = _filmtool_metadata(track)
+    if muted is not None:
+        metadata["muted"] = muted
+    if solo is not None:
+        metadata["solo"] = solo
+    previous = _filmtool_metadata(track)
+    try:
+        track.metadata["filmtool"] = metadata
+        project.save()
+    except Exception:
+        track.metadata["filmtool"] = previous
+        raise

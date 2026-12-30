@@ -303,6 +303,18 @@ def _flatten_audio_track(
     return audio
 
 
+def _track_audio_flags(track: otio.schema.Track) -> tuple[bool, bool]:
+    """Read validated mute/solo metadata; malformed state fails closed."""
+    metadata = track.metadata.get("filmtool") or {}
+    if not hasattr(metadata, "get"):
+        raise ValueError("track filmtool metadata must be a mapping")
+    muted = metadata.get("muted", False)
+    solo = metadata.get("solo", False)
+    if type(muted) is not bool or type(solo) is not bool:
+        raise ValueError("track muted/solo metadata must be booleans")
+    return muted, solo
+
+
 def flatten_timeline(
     tl: otio.schema.Timeline,
     fps: float,
@@ -346,18 +358,32 @@ def flatten_timeline(
 
     videos: list[str] = []
     audios: list[str] = []
+    audio_sources = [track for track, _ in video + sound]
+    solo_active = any(
+        solo and not muted
+        for muted, solo in (_track_audio_flags(track) for track in audio_sources)
+    )
+
     def with_track_chain(label: str, track, name: str) -> str:
-        suffix = chain_suffix(track)
-        if not suffix:
+        if not label:
             return label
-        filter_parts.append(f"{label}{suffix[1:]}[{name}]")
+        suffix = chain_suffix(track)
+        muted, solo = _track_audio_flags(track)
+        silence = muted or (solo_active and not solo)
+        filters = [suffix[1:]] if suffix else []
+        if silence:
+            filters.append("volume=0")
+        if not filters:
+            return label
+        filter_parts.append(f"{label}{','.join(filters)}[{name}]")
         return f"[{name}]"
 
     for i, (track, segs) in enumerate(video):
         v, a = _flatten_track(segs, graph, filter_parts, fps, width, height,
                               project_dir, i > 0, f"t{i}_", gpu_scale)
         videos.append(v)
-        audios.append(with_track_chain(a, track, f"vchain{i}"))
+        if a:
+            audios.append(with_track_chain(a, track, f"vchain{i}"))
     for i, (track, segs) in enumerate(sound):
         a = _flatten_audio_track(segs, graph, filter_parts, project_dir, f"s{i}_")
         audios.append(with_track_chain(a, track, f"achain{i}"))
