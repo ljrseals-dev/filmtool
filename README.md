@@ -58,8 +58,14 @@ filmtool project status ./myfilm
 filmtool project add ./myfilm clip.mp4
 filmtool render --project ./myfilm --out out.mp4
 filmtool render --out demo.mp4            # 4s black/silence demo
+filmtool render --project ./myfilm --out out.mp4 --overwrite  # explicitly replace an existing export
 filmtool captions in.wav --out cap.srt
 ```
+
+Existing render outputs are never silently overwritten. The CLI requires
+`--overwrite` for an existing destination; the desktop application asks for
+confirmation before authorizing replacement. The render manager writes to a
+temporary file and only publishes the completed output.
 
 ## Releases
 
