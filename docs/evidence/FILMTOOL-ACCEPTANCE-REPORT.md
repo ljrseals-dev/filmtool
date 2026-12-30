@@ -35,3 +35,9 @@ Correction commits:
 
 Run 52837330417 was queued for commit `a3e566a07d785a129d6930c5aca1203ddf6da1ef` at last inspection. The latest branch head is `fad692543cb526e74821b4d11abf2cb667f01032`; its complete CI result is **NOT YET VERIFIED**. No passing result is claimed for the correction until CI tests that exact head.
 
+
+## Follow-up CI finding — legacy audio assertion
+
+The latest-head CI run `52837375372` exposed one remaining test failure on Python 3.12: `tests/test_mixing.py::test_two_gains_mix_and_loudnorm` expected implicit `loudnorm` even though the silence-safe change intentionally made master normalization opt-in. The application behavior was consistent with the new contract; the older test had not been updated to configure a master chain. The test now explicitly configures `master_chain` before asserting the filter graph, and the `filmtool/mixing.py` module documentation now states the opt-in contract. This is a test-contract alignment, not a weakening of the rendering regression.
+
+Run `52837375372` on Python 3.12 reported **160 passed, 1 failed, 10 skipped** (84% coverage); failure: the stale implicit-normalization assertion. Python 3.10 and 3.11 jobs were still running when inspected. Package and optional Whisper jobs passed. The correction is not yet verified until CI tests the resulting branch head.
