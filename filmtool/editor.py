@@ -36,9 +36,32 @@ def _filmtool_metadata(item: Any) -> dict[str, Any]:
     return dict(metadata.items())
 
 
+def _persist_track_filmtool_metadata(project: Project, track: otio.schema.Track, metadata: dict[str, Any]) -> None:
+    """Persist the filmtool metadata entry and restore it in-place on failure."""
+    had_previous = "filmtool" in track.metadata
+    previous = deepcopy(track.metadata.get("filmtool")) if had_previous else None
+    try:
+        track.metadata["filmtool"] = metadata
+        project.save()
+    except Exception:
+        if had_previous:
+            track.metadata["filmtool"] = previous
+        elif "filmtool" in track.metadata:
+            del track.metadata["filmtool"]
+        raise
+
+
 def _assert_unlocked(track: otio.schema.Track) -> None:
+    """Fail closed when track lock metadata is malformed or the track is locked."""
     settings = track.metadata.get("filmtool")
-    if settings is not None and hasattr(settings, "get") and settings.get("locked") is True:
+    if settings is None:
+        return
+    if not hasattr(settings, "get"):
+        raise ValueError(f"track {track.name!r} has invalid filmtool metadata")
+    locked = settings.get("locked", False)
+    if type(locked) is not bool:
+        raise ValueError(f"track {track.name!r} has a non-boolean locked flag")
+    if locked:
         raise PermissionError(f"track {track.name!r} is locked")
 
 
@@ -188,6 +211,10 @@ def move_clip(project: Project, clip_id: str, destination_track: int, destinatio
     target = project.timeline.tracks[destination_track]
     _assert_unlocked(source_track)
     _assert_unlocked(target)
+    if any(isinstance(item, otio.schema.Transition) for item in source_track):
+        raise ValueError("source track contains transitions; refusing to orphan transition relationships")
+    if any(isinstance(item, otio.schema.Transition) for item in target):
+        raise ValueError("destination track contains transitions; refusing to rewire transition relationships")
     if source_track.kind != target.kind:
         raise ValueError("clips cannot move between video and audio tracks")
     max_index = len(target) - (1 if target is source_track else 0)
@@ -212,8 +239,7 @@ def set_track_locked(project: Project, track_index: int, locked: bool) -> None:
     track = project.timeline.tracks[track_index]
     metadata = _filmtool_metadata(track)
     metadata["locked"] = locked
-    track.metadata["filmtool"] = metadata
-    project.save()
+    _persist_track_filmtool_metadata(project, track, metadata)
 
 
 
@@ -239,13 +265,7 @@ def set_track_audio_state(
         metadata["muted"] = muted
     if solo is not None:
         metadata["solo"] = solo
-    previous = _filmtool_metadata(track)
-    try:
-        track.metadata["filmtool"] = metadata
-        project.save()
-    except Exception:
-        track.metadata["filmtool"] = previous
-        raise
+    _persist_track_filmtool_metadata(project, track, metadata)
 
 
 def place_clip(
@@ -418,3 +438,38 @@ def move_clip_to_frame(
     except Exception:
         project.timeline = snapshot
         raise
+
+
+
+def ripple_delete_clip(project: Project, clip_id: str) -> int:
+    """Remove one clip and close its timeline space on the same track.
+
+    The source media is never changed. Tracks containing transitions are
+    rejected because deleting either transition neighbor requires explicit
+    transition reconstruction. Returns the deleted clip duration in project
+    frames.
+    """
+    if project.timeline is None:
+        raise ValueError("project has no timeline")
+    track, index, clip = _locate(project, clip_id)
+    _assert_unlocked(track)
+    if any(isinstance(item, otio.schema.Transition) for item in track):
+        raise ValueError("track contains transitions; refusing to orphan transition relationships")
+    rate = float(project.fps)
+    if not math.isfinite(rate) or rate <= 0:
+        raise ValueError("project frame rate must be finite and positive")
+    duration = clip.duration().rescaled_to(
+        otio.opentime.RationalTime(1, rate)
+    ).value
+    frames = round(duration)
+    if frames <= 0 or abs(duration - frames) > 1e-6:
+        raise ValueError("clip duration must be a positive whole number of project frames")
+
+    snapshot = deepcopy(project.timeline)
+    try:
+        del track[index]
+        project.save()
+    except Exception:
+        project.timeline = snapshot
+        raise
+    return int(frames)
