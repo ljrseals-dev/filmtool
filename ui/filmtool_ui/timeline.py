@@ -7,7 +7,7 @@ from tkinter import ttk
 import opentimelineio as otio
 
 from filmtool.editor import (
-    add_track, move_clip, set_track_locked, split_clip,
+    add_track, move_clip, set_track_audio_state, set_track_locked, split_clip,
     timeline_inventory, trim_clip,
 )
 
@@ -53,6 +53,10 @@ class TimelinePanel(ttk.Frame):
         ttk.Button(toolbar, text="Add audio track", command=lambda: self.add_track("audio")).pack(side="left", padx=2)
         self.lock_button = ttk.Button(toolbar, text="Lock track", command=self.toggle_lock)
         self.lock_button.pack(side="left", padx=2)
+        self.mute_button = ttk.Button(toolbar, text="Mute track", command=self.toggle_mute)
+        self.mute_button.pack(side="left", padx=2)
+        self.solo_button = ttk.Button(toolbar, text="Solo track", command=self.toggle_solo)
+        self.solo_button.pack(side="left", padx=2)
 
         trimbar = ttk.Frame(self, padding=(8, 0, 8, 5))
         trimbar.pack(fill="x")
@@ -159,6 +163,8 @@ class TimelinePanel(ttk.Frame):
     def _update_selection_label(self) -> None:
         if not self.selected_clip_id or self.project is None:
             self.selection_label.configure(text="No clip selected")
+            self.mute_button.state(["disabled"])
+            self.solo_button.state(["disabled"])
             return
         entry = next((x for x in timeline_inventory(self.project) if x.clip_id == self.selected_clip_id), None)
         if entry is None:
@@ -166,6 +172,17 @@ class TimelinePanel(ttk.Frame):
             self.selection_label.configure(text="No clip selected")
             return
         self.selection_label.configure(text=f"{entry.name or entry.clip_id[:8]} · {entry.duration_frames} frames")
+        self.mute_button.state(["!disabled"])
+        self.solo_button.state(["!disabled"])
+        settings = self.project.timeline.tracks[entry.track_index].metadata.get("filmtool") or {}
+        muted, solo = settings.get("muted", False), settings.get("solo", False)
+        if not hasattr(settings, "get") or type(muted) is not bool or type(solo) is not bool:
+            self.mute_button.state(["disabled"])
+            self.solo_button.state(["disabled"])
+            self.status.configure(text="Invalid track mute/solo metadata; controls disabled.")
+        else:
+            self.mute_button.configure(text="Unmute track" if muted else "Mute track")
+            self.solo_button.configure(text="Unsolo track" if solo else "Solo track")
         self.trim_start.set(0)
         self.trim_end.set(entry.duration_frames)
         self.lock_button.configure(text="Unlock track" if self._is_locked(entry.track_index) else "Lock track")
@@ -285,6 +302,48 @@ class TimelinePanel(ttk.Frame):
             self._notify()
         except Exception as exc:
             self.status.configure(text=f"Track creation failed: {exc}")
+
+    def toggle_mute(self) -> None:
+        entry = self._selected_entry()
+        if entry is None:
+            self.status.configure(text="Select a clip before muting its track.")
+            return
+        track = self.project.timeline.tracks[entry.track_index]
+        settings = track.metadata.get("filmtool") or {}
+        if not hasattr(settings, "get"):
+            self.status.configure(text="Invalid track metadata; refusing to change mute state.")
+            return
+        current = settings.get("muted", False)
+        if type(current) is not bool:
+            self.status.configure(text="Invalid mute metadata; refusing to change track state.")
+            return
+        try:
+            set_track_audio_state(self.project, entry.track_index, muted=not current)
+            self.status.configure(text="Track mute state updated.")
+            self._notify()
+        except Exception as exc:
+            self.status.configure(text=f"Track mute failed: {exc}")
+
+    def toggle_solo(self) -> None:
+        entry = self._selected_entry()
+        if entry is None:
+            self.status.configure(text="Select a clip before soloing its track.")
+            return
+        track = self.project.timeline.tracks[entry.track_index]
+        settings = track.metadata.get("filmtool") or {}
+        if not hasattr(settings, "get"):
+            self.status.configure(text="Invalid track metadata; refusing to change solo state.")
+            return
+        current = settings.get("solo", False)
+        if type(current) is not bool:
+            self.status.configure(text="Invalid solo metadata; refusing to change track state.")
+            return
+        try:
+            set_track_audio_state(self.project, entry.track_index, solo=not current)
+            self.status.configure(text="Track solo state updated.")
+            self._notify()
+        except Exception as exc:
+            self.status.configure(text=f"Track solo failed: {exc}")
 
     def toggle_lock(self) -> None:
         entry = self._selected_entry()

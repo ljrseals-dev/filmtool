@@ -82,5 +82,13 @@ def test_production_workspace_tabs_and_project_workflows(tmp_path):
 
         workspace.timeline_panel.add_track("video")
         assert len(project.timeline.tracks) == 2
+
+        timeline_panel = workspace.timeline_panel
+        timeline_panel.selected_clip_id = clip_id
+        timeline_panel.refresh()
+        timeline_panel.toggle_mute()
+        assert project.timeline.tracks[0].metadata["filmtool"]["muted"] is True
+        timeline_panel.toggle_solo()
+        assert project.timeline.tracks[0].metadata["filmtool"]["solo"] is True
     finally:
         root.destroy()
