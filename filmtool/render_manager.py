@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import os
 import shutil
 import subprocess
+import uuid
 from pathlib import Path
 
 from .stage import StageResult
@@ -41,9 +44,31 @@ class RenderManager:
         chunk_frames: int = 300,
         allow_placeholder: bool = False,
         project_dir: Path | None = None,
+        allow_overwrite: bool = False,
     ) -> StageResult:
         from .timeline import timeline_duration_seconds, timeline_hash
 
+        if type(allow_overwrite) is not bool:
+            return StageResult.failed("render", error="allow_overwrite must be a boolean")
+        output = Path(output)
+        if output.exists() or output.is_symlink():
+            if not allow_overwrite:
+                return StageResult.failed(
+                    "render", error=f"output already exists; explicit allow_overwrite=True is required: {output}"
+                )
+            if output.is_dir() and not output.is_symlink():
+                return StageResult.failed("render", error=f"output path is a directory: {output}")
+        if not math.isfinite(float(fps)) or fps <= 0:
+            return StageResult.failed("render", error="fps must be a finite positive number")
+        if type(width) is not int or type(height) is not int or width <= 0 or height <= 0:
+            return StageResult.failed("render", error="width and height must be positive integers")
+        if type(chunk_frames) is not int or chunk_frames <= 0:
+            return StageResult.failed("render", error="chunk_frames must be a positive integer")
+
+        output.parent.mkdir(parents=True, exist_ok=True)
+        temporary_output = output.with_name(
+            f".{output.stem}.{uuid.uuid4().hex}.tmp{output.suffix}"
+        )
         tl_hash = timeline_hash(timeline)
         caps = self.renderer.capabilities()
         fingerprint = caps.fingerprint()
@@ -84,30 +109,37 @@ class RenderManager:
             tmp.rename(part)
             parts.append(part)
 
-        if len(parts) == 1:
-            shutil.copy2(parts[0], output)
-        else:
-            concat_list = (
-                self.cache_dir
-                / f"concat_{tl_hash}_{fingerprint.replace('|', '_')}.txt"
-            )
-            concat_list.write_text(
-                "\n".join(f"file '{p.resolve()}'" for p in parts)
-            )
-            cmd = [
-                "ffmpeg", "-y",
-                "-f", "concat", "-safe", "0",
-                "-i", str(concat_list),
-                "-c", "copy",
-                str(output),
-            ]
-            try:
-                subprocess.run(cmd, check=True, capture_output=True, text=True)
-            except subprocess.CalledProcessError as e:
-                return StageResult.failed(
-                    "concat",
-                    error=(e.stderr or "")[-800:] or str(e),
+        try:
+            if len(parts) == 1:
+                shutil.copy2(parts[0], temporary_output)
+            else:
+                concat_list = (
+                    self.cache_dir
+                    / f"concat_{tl_hash}_{fingerprint.replace('|', '_')}.txt"
                 )
+                concat_lines = []
+                for part in parts:
+                    resolved = str(part.resolve())
+                    if "\n" in resolved or "\r" in resolved:
+                        raise ValueError("media cache path contains a line break")
+                    escaped = resolved.replace("\\", "\\\\").replace("'", "'\\''")
+                    concat_lines.append(f"file '{escaped}'")
+                concat_list.write_text("\n".join(concat_lines), encoding="utf-8")
+                cmd = [
+                    "ffmpeg", "-n",
+                    "-f", "concat", "-safe", "0",
+                    "-i", str(concat_list),
+                    "-c", "copy",
+                    str(temporary_output),
+                ]
+                subprocess.run(cmd, check=True, capture_output=True, text=True)
+            if not temporary_output.is_file() or temporary_output.stat().st_size <= 0:
+                raise OSError("renderer did not produce a non-empty temporary output")
+            os.replace(temporary_output, output)
+        except (OSError, ValueError, subprocess.CalledProcessError) as e:
+            temporary_output.unlink(missing_ok=True)
+            detail = (e.stderr or "")[-800:] if isinstance(e, subprocess.CalledProcessError) else str(e)
+            return StageResult.failed("render", error=detail or str(e))
 
         return StageResult.procedural(
             "render",
