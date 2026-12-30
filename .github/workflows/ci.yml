@@ -72,7 +72,7 @@ jobs:
             acceptance-evidence/
           if-no-files-found: warn
       - name: Desktop workspace smoke test
-        run: xvfb-run -a pytest -v tests/test_workspaces_ui.py
+        run: xvfb-run -a pytest -v tests/test_workspaces_ui.py tests/test_timeline_panel_session.py
       - name: CLI smoke test
         run: |
           dir="$(mktemp -d)"
