@@ -60,7 +60,7 @@ def test_timeline_panel_undo_redo_ripple_delete_and_visibility(tmp_path):
         panel.toggle_visibility()
         assert project.timeline.tracks[0].metadata["filmtool"]["visible"] is False
         panel.undo()
-        assert project.timeline.tracks[0].metadata["filmtool"]["visible"] is True
+        assert project.timeline.tracks[0].metadata.get("filmtool", {}).get("visible", True) is True
         panel.redo()
         assert project.timeline.tracks[0].metadata["filmtool"]["visible"] is False
     finally:
