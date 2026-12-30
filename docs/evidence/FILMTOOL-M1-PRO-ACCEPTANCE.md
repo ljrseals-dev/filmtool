@@ -20,9 +20,9 @@ All three PRs remain open and draft. None was merged, closed, or retargeted.
 |---|---|---|---:|---:|---|
 | #26 | `3b940acf87de000f25f3c444bddb3867195c523d` | `7b12948d597bf1a62d76464a1c9e082026b5fe14` | 46 | 33 | Open / draft |
 | #27 | `79f7a309205ff8b205b98964c840f155fed71332` | `3b940acf87de000f25f3c444bddb3867195c523d` | 4 | 3 | Open / draft |
-| #28 | `25446cdbb1873ce491d38b6478e5391dc0b297dd`* | `79f7a309205ff8b205b98964c840f155fed71332` | 7* | 3* | Open / draft |
+| #28 | `63aae31d1eb3c4dd7f3f8833424dda74e03f5f23`* | `79f7a309205ff8b205b98964c840f155fed71332` | 11* | 5* | Open / draft |
 
-`*` PR #28 values are the latest inspected state before this report commit. Re-fetch PR metadata for the final report head and file count.
+`*` PR #28 values are the latest inspected state before this report update. The report commit itself will advance the branch head; re-fetch metadata for the final SHA.
 
 All PRs reported mergeable at reconciliation. No review submissions were present at that time.
 
@@ -55,7 +55,11 @@ All PRs reported mergeable at reconciliation. No review submissions were present
   - `25446cdbb1873ce491d38b6478e5391dc0b297dd` — add Xvfb test for mute/solo undo, redo and persistence.
 - New-head push workflow: [52843768577](https://github.com/ljrseals-dev/filmtool/actions/runs/52843768577).
 - New-head PR workflow: [52843773854](https://github.com/ljrseals-dev/filmtool/actions/runs/52843773854).
-- Both new-head workflows were queued/in progress at the last recorded poll. **No passing result is claimed for the new head until these exact-head workflows finish.**
+- Follow-up push workflow [52844161152](https://github.com/ljrseals-dev/filmtool/actions/runs/52844161152) on `c089a9efe14e1424245f5bcc006fc8449565f9a1`: package and Whisper jobs PASS; all three Python jobs FAIL in the Xvfb stage because the new test expected an explicit `solo: false` metadata key after undo, while the correct restored state omits the key (default false). The workspace test and ripple/visibility UI test passed under Xvfb; the mute/solo test passed through mute, undo/redo and failed at that overly strict solo assertion.
+- The same result was observed on PR workflow [52844170166](https://github.com/ljrseals-dev/filmtool/actions/runs/52844170166).
+- Root cause of the earlier Xvfb failure on head `25446cdbb1873ce491d38b6478e5391dc0b297dd`: `TimelinePanel._apply()` did not accept/forward keyword arguments, so calls with `muted=` or `solo=` failed. Corrected in `6b82c2bf7afc0f0e6910cb22399afef6267f8334`; the following run verified the existing workspace UI test passed.
+- Test-contract correction: `63aae31d1eb3c4dd7f3f8833424dda74e03f5f23` now treats absent `solo` metadata as the documented default false value after undo.
+- Exact-head CI for `63aae31d1eb3c4dd7f3f8833424dda74e03f5f23`: push workflow [52844337433](https://github.com/ljrseals-dev/filmtool/actions/runs/52844337433) and PR workflow [52844342825](https://github.com/ljrseals-dev/filmtool/actions/runs/52844342825) were queued/in progress at the last poll. **No pass is claimed until both finish.**
 
 ## Capability inventory
 
