@@ -2,7 +2,7 @@
 
 clip.metadata["filmtool"]["audio_chain"], track.metadata[...]["audio_chain"]
 and timeline.metadata["filmtool"]["master_chain"] hold AudioChain metadata.
-Without a master_chain, loudnorm is applied to the mix; [] turns it off.
+Master normalization is opt-in through timeline.metadata["filmtool"]["master_chain"].
 
 Timeline files can come from other people, so only listed filters and plain
 parameter values are accepted.
