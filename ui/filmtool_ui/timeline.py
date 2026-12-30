@@ -118,10 +118,10 @@ class TimelinePanel(ttk.Frame):
         self.undo_button.configure(state="normal" if self.session and self.session.can_undo else "disabled")
         self.redo_button.configure(state="normal" if self.session and self.session.can_redo else "disabled")
 
-    def _apply(self, operation: str, *args):
+    def _apply(self, operation: str, *args, **kwargs):
         if self.session is None:
             raise ValueError("open a project first")
-        result = self.session.apply(operation, *args)
+        result = self.session.apply(operation, *args, **kwargs)
         self._update_history_controls()
         return result
 
