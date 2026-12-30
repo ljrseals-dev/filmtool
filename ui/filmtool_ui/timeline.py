@@ -6,9 +6,7 @@ from tkinter import ttk
 
 import opentimelineio as otio
 
-from filmtool.editor import (
-    move_clip, set_track_audio_state, timeline_inventory,
-)
+from filmtool.editor import move_clip, timeline_inventory
 from filmtool.timeline_session import TimelineSession
 
 
@@ -405,8 +403,8 @@ class TimelinePanel(ttk.Frame):
             self.status.configure(text="Invalid mute metadata; refusing to change track state.")
             return
         try:
-            set_track_audio_state(self.project, entry.track_index, muted=not current)
-            self.status.configure(text="Track mute state updated (not added to timeline undo history).")
+            self._apply("set_track_audio_state", entry.track_index, muted=not current)
+            self.status.configure(text="Track mute state updated.")
             self._notify()
         except Exception as exc:
             self.status.configure(text=f"Track mute failed: {exc}")
@@ -426,8 +424,8 @@ class TimelinePanel(ttk.Frame):
             self.status.configure(text="Invalid solo metadata; refusing to change track state.")
             return
         try:
-            set_track_audio_state(self.project, entry.track_index, solo=not current)
-            self.status.configure(text="Track solo state updated (not added to timeline undo history).")
+            self._apply("set_track_audio_state", entry.track_index, solo=not current)
+            self.status.configure(text="Track solo state updated.")
             self._notify()
         except Exception as exc:
             self.status.configure(text=f"Track solo failed: {exc}")
