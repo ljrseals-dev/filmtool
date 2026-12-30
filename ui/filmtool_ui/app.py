@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import queue
 import threading
+from copy import copy, deepcopy
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from filmtool import FFmpegRenderer, Project, RenderManager
 from .assistant import open_assistant
+from .workspaces import ProductionWorkspace
 from filmtool.localization import ui_text
 
 
@@ -17,10 +19,11 @@ def describe(result) -> str:
     return f"{result.stage}: {result.status.value} {detail}"
 
 
-def render(project: Project, out: Path):
+def render(project: Project, out: Path, timeline=None):
     manager = RenderManager(FFmpegRenderer(), project.root / ".filmtool" / "cache")
+    timeline_snapshot = timeline if timeline is not None else project.timeline
     return manager.render_resumable(
-        project.timeline, out, project.fps, project.width, project.height,
+        timeline_snapshot, out, project.fps, project.width, project.height,
         project_dir=project.root)
 
 
@@ -31,8 +34,11 @@ class App:
         self.assistant_window = None
         self.assistant_output = None
         self.undo_token = None
+        self.root = root
         self.interface_language = tk.StringVar(value="en")
+        root.protocol("WM_DELETE_WINDOW", self.close)
         root.title(ui_text("app_title", self.interface_language.get()))
+        root.geometry("1280x860")
         bar = ttk.Frame(root, padding=8)
         bar.pack(fill="x")
         self.buttons = []
@@ -52,8 +58,10 @@ class App:
         )
         self.language_picker.pack(side="right", padx=4)
         self.language_picker.bind("<<ComboboxSelected>>", self.apply_interface_language)
-        self.log = tk.Text(root, width=80, height=20, state="disabled")
-        self.log.pack(fill="both", expand=True, padx=8, pady=8)
+        self.workspace = ProductionWorkspace(root, on_log=self.say)
+        self.workspace.pack(fill="both", expand=True, padx=8, pady=(2, 4))
+        self.log = tk.Text(root, width=80, height=5, state="disabled")
+        self.log.pack(fill="x", padx=8, pady=(0, 8))
 
     def apply_interface_language(self, _event=None) -> None:
         language = self.interface_language.get()
@@ -61,6 +69,11 @@ class App:
         self.language_label.configure(text=ui_text("interface_language", language))
         for button, key in zip(self.buttons, self.button_keys):
             button.configure(text=ui_text(key, language))
+
+    def close(self) -> None:
+        if hasattr(self, "workspace"):
+            self.workspace.stop_playback()
+        self.root.destroy()
 
     def say(self, line: str) -> None:
         self.log.configure(state="normal")
@@ -75,6 +88,7 @@ class App:
         try:
             exists = (Path(folder) / "project.json").exists()
             self.project = (Project.load if exists else Project.create)(Path(folder))
+            self.workspace.set_project(self.project)
             self.say(str(self.project.status()))
         except Exception as e:
             self.say(f"{ui_text('open_failed', self.interface_language.get())}: {e}")
@@ -82,8 +96,9 @@ class App:
     def add(self) -> None:
         if not self.project:
             return self.say(ui_text("open_project_first", self.interface_language.get()))
-        for name in filedialog.askopenfilenames():
-            self.say(describe(self.project.add_clip(name)))
+        paths = filedialog.askopenfilenames()
+        if paths:
+            self.workspace.import_media(paths)
 
     def render(self) -> None:
         if not self.project:
@@ -91,6 +106,15 @@ class App:
         out = filedialog.asksaveasfilename(defaultextension=".mp4")
         if not out:
             return
+        output_path = Path(out)
+        if output_path.exists() and not messagebox.askyesno(
+            "Overwrite export", f"The file already exists. Replace {output_path}?"
+        ):
+            return
+        timeline_snapshot = deepcopy(getattr(self.project, "timeline", None))
+        render_project = copy(self.project)
+        if timeline_snapshot is not None:
+            render_project.timeline = timeline_snapshot
         for button in self.buttons:
             button.state(["disabled"])
         # Tkinter variables must only be read on the UI thread. Capture the
@@ -98,9 +122,9 @@ class App:
         render_failed = ui_text("render_failed", self.interface_language.get())
         self.say(ui_text("rendering", self.interface_language.get()))
 
-        def work(project=self.project, failure_label=render_failed):
+        def work(project=render_project, failure_label=render_failed):
             try:
-                self.results.put(describe(render(project, Path(out))))
+                self.results.put(describe(render(project, output_path)))
             except Exception as e:
                 self.results.put(f"{failure_label}: {e}")
 
