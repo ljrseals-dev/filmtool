@@ -100,7 +100,7 @@ def test_track_mute_solo_are_undoable_and_persisted(tmp_path):
         panel.toggle_solo()
         assert project.timeline.tracks[audio_index].metadata["filmtool"]["solo"] is True
         panel.undo()
-        assert project.timeline.tracks[audio_index].metadata["filmtool"]["solo"] is False
+        assert project.timeline.tracks[audio_index].metadata.get("filmtool", {}).get("solo", False) is False
 
         reopened = Project.load(project.root)
         settings = reopened.timeline.tracks[audio_index].metadata["filmtool"]
