@@ -153,3 +153,28 @@ def test_session_rejects_unknown_operations(tmp_path):
     project, _first_id, _second_id = make_project(tmp_path)
     with pytest.raises(ValueError, match="unsupported"):
         TimelineSession(project).apply("run_arbitrary_callback")
+
+
+def test_hidden_video_track_is_excluded_from_render_graph(tmp_path):
+    from filmtool.editor import add_track
+    from filmtool.flattener import flatten_timeline
+
+    project, _first_id, _second_id = make_project(tmp_path)
+    upper_index = add_track(project, "V2", "video")
+    project.timeline.tracks[upper_index].append(make_clip("upper"))
+    project.save()
+    set_track_visible(project, 0, False)
+
+    graph = flatten_timeline(project.timeline, 25, 64, 36, project_dir=project.root)
+    input_values = [item.value for item in graph.inputs if item.kind == "file"]
+    assert not any(value.endswith("first.mov") or value.endswith("second.mov") for value in input_values)
+    assert any(value.endswith("upper.mov") for value in input_values)
+
+
+def test_hidden_track_visibility_metadata_fails_closed(tmp_path):
+    from filmtool.flattener import flatten_timeline
+
+    project, _first_id, _second_id = make_project(tmp_path)
+    project.timeline.tracks[0].metadata["filmtool"] = {"visible": "false"}
+    with pytest.raises(ValueError, match="visible metadata must be a boolean"):
+        flatten_timeline(project.timeline, 25, 64, 36, project_dir=project.root)
