@@ -175,8 +175,11 @@ class TimelinePanel(ttk.Frame):
         self.mute_button.state(["!disabled"])
         self.solo_button.state(["!disabled"])
         settings = self.project.timeline.tracks[entry.track_index].metadata.get("filmtool") or {}
-        muted, solo = settings.get("muted", False), settings.get("solo", False)
-        if not hasattr(settings, "get") or type(muted) is not bool or type(solo) is not bool:
+        if hasattr(settings, "get"):
+            muted, solo = settings.get("muted", False), settings.get("solo", False)
+        else:
+            muted, solo = None, None
+        if type(muted) is not bool or type(solo) is not bool:
             self.mute_button.state(["disabled"])
             self.solo_button.state(["disabled"])
             self.status.configure(text="Invalid track mute/solo metadata; controls disabled.")
