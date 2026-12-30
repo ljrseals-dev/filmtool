@@ -473,3 +473,17 @@ def ripple_delete_clip(project: Project, clip_id: str) -> int:
         project.timeline = snapshot
         raise
     return int(frames)
+
+
+def set_track_visibility(project: Project, track_index: int, visible: bool) -> None:
+    """Persist video-track visibility without changing its audio routing."""
+    if project.timeline is None or type(track_index) is not int or not 0 <= track_index < len(project.timeline.tracks):
+        raise IndexError("track does not exist")
+    if type(visible) is not bool:
+        raise ValueError("visible must be a boolean")
+    track = project.timeline.tracks[track_index]
+    if track.kind != otio.schema.TrackKind.Video:
+        raise ValueError("visibility applies only to video tracks")
+    metadata = _filmtool_metadata(track)
+    metadata["visible"] = visible
+    _persist_track_filmtool_metadata(project, track, metadata)

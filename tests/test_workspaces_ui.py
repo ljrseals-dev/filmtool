@@ -90,5 +90,7 @@ def test_production_workspace_tabs_and_project_workflows(tmp_path):
         assert project.timeline.tracks[0].metadata["filmtool"]["muted"] is True
         timeline_panel.toggle_solo()
         assert project.timeline.tracks[0].metadata["filmtool"]["solo"] is True
+        timeline_panel.toggle_visibility()
+        assert project.timeline.tracks[0].metadata["filmtool"]["visible"] is False
     finally:
         root.destroy()
