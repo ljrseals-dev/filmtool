@@ -69,10 +69,10 @@ class PoseIntrinsics:
                 raise ValueError(f"intrinsics {name} must be finite")
         if self.fx <= 0 or self.fy <= 0:
             raise ValueError("intrinsics focal lengths must be positive")
-        if isinstance(self.width, bool) or isinstance(self.height, bool) or self.width <= 0 or self.height <= 0:
+        if (isinstance(self.width, bool) or isinstance(self.height, bool)
+                or not isinstance(self.width, int) or not isinstance(self.height, int)
+                or self.width <= 0 or self.height <= 0):
             raise ValueError("intrinsics width and height must be positive integers")
-        if int(self.width) != self.width or int(self.height) != self.height:
-            raise ValueError("intrinsics width and height must be integers")
 
 
 class HushPoseAdapter:
