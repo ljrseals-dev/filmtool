@@ -110,3 +110,60 @@ def suggest_scene_grade(pixels: Iterable[Sequence[float]]) -> GradeSettings:
     if mean < .32: return preset("film-noir", .45 if clipped > .08 else .65)
     if mean > .72 or clipped > .12: return preset("hollywood-cool", .35)
     return preset("hollywood-warm", .45)
+
+
+def set_timeline_lut(timeline, lut_path: str, intensity: float = 1.0) -> None:
+    """Attach a validated external .cube LUT non-destructively to a timeline."""
+    from pathlib import Path
+    path = Path(lut_path).expanduser().resolve()
+    if not path.is_file() or path.suffix.lower() != ".cube":
+        raise ValueError("timeline LUT must reference an existing .cube file")
+    value = float(intensity)
+    if not math.isfinite(value) or not 0.0 <= value <= 1.0:
+        raise ValueError("LUT intensity must be finite and in 0..1")
+    # Restrict filter-graph metacharacters rather than risk FFmpeg option injection.
+    if any(char in str(path) for char in (":", "'", ",", "[", "]", ";", "\\n", "\\r", "\\\\")):
+        raise ValueError("LUT path contains unsupported FFmpeg filter characters")
+    metadata = timeline.metadata.get("filmtool")
+    if metadata is None:
+        metadata = {}
+    elif not hasattr(metadata, "items"):
+        raise ValueError("timeline filmtool metadata must be a mapping")
+    metadata = dict(metadata.items())
+    metadata["neural_lut"] = {"path": str(path), "intensity": value}
+    timeline.metadata["filmtool"] = metadata
+
+
+def clear_timeline_lut(timeline) -> None:
+    metadata = timeline.metadata.get("filmtool")
+    if metadata is None:
+        return
+    if not hasattr(metadata, "items"):
+        raise ValueError("timeline filmtool metadata must be a mapping")
+    metadata = dict(metadata.items())
+    metadata.pop("neural_lut", None)
+    if metadata:
+        timeline.metadata["filmtool"] = metadata
+    else:
+        timeline.metadata.pop("filmtool", None)
+
+
+def timeline_lut(timeline) -> tuple[str, float] | None:
+    metadata = timeline.metadata.get("filmtool") or {}
+    if not hasattr(metadata, "get"):
+        raise ValueError("timeline filmtool metadata must be a mapping")
+    raw = metadata.get("neural_lut")
+    if raw is None:
+        return None
+    if not hasattr(raw, "get"):
+        raise ValueError("timeline LUT metadata must be a mapping")
+    from pathlib import Path
+    path = Path(str(raw.get("path", "")))
+    intensity = float(raw.get("intensity", 1.0))
+    if path.suffix.lower() != ".cube" or not path.is_file():
+        raise ValueError("timeline LUT file is missing or invalid")
+    if not math.isfinite(intensity) or not 0.0 <= intensity <= 1.0:
+        raise ValueError("timeline LUT intensity must be finite and in 0..1")
+    if any(char in str(path) for char in (":", "'", ",", "[", "]", ";", "\\n", "\\r", "\\\\")):
+        raise ValueError("LUT path contains unsupported FFmpeg filter characters")
+    return str(path), intensity
