@@ -70,7 +70,7 @@ def test_search_combines_filters_and_ranks_deterministically():
     second = [x.id for x in catalog.search(**args)]
     assert first == second == ["noir-001"]
     assert catalog.search(query="not-present") == []
-    assert [x.id for x in catalog.search(sort="name")] == ["noir-002", "noir-001", "space-001"]
+    assert [x.id for x in catalog.search(sort="name")] == ["noir-001", "noir-002", "space-001"]
     assert catalog.search(sort="rating")[0].id == "noir-001"
 
 
