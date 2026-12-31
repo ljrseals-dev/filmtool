@@ -459,7 +459,8 @@ def _apply_mixer_state(tl, track_audio, filter_parts: list[str]) -> list[str]:
         visit(channel_id)
     order.reverse()
 
-    master_inputs = list(unbound)
+    incoming[state.master_id].extend(unbound)
+    master_inputs = []
     for channel_id in order:
         channel = state.get_channel(channel_id)
         source = combine(incoming[channel_id], f"bus_{channel_id}")
