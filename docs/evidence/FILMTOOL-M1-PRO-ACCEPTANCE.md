@@ -89,3 +89,45 @@ PR #29 head: `3a5f081cef8d06929075b76f1fc26b922029cda2`
 ## Definition of done
 
 **NOT COMPLETE.** The stacked code contains a timeline session, desktop integration and six new single-track editing math operations. The application has not yet demonstrated a complete professional editing workflow, linked A/V editing, advanced audio, compositing, or rendered acceptance for the new operations. No production-readiness or HitFilm-parity claim is made.
+
+
+## Work order 003 continuation — 2026-12-30
+
+Feature branch: `filmtool/m1-nle-complete-integration-003`  
+Base SHA: `a9ebb45668a2d0de4ddffdf835fd8761dd194e06`
+
+### Changes written to the feature branch
+
+- Added six allow-listed `TimelineSession.apply()` operations: `roll_edit`, `slip_edit`, `slide_edit`, `nle_ripple_trim`, `insert_edit`, and `overwrite_edit`. These delegate to the existing frame-exact core and OTIO adapter rather than duplicating edit math.
+- Added session integration tests for operation dispatch, undo/redo, track-lock rejection, insert/overwrite behavior, and transition rejection.
+- Added desktop timeline buttons and frame-delta controls for the six operations. Insert/overwrite use the selected clip as the source and the playhead as the destination on the selected track.
+
+### Current acceptance status
+
+| Area | Status | Evidence |
+|---|---|---|
+| Session operation registration | WRITTEN — NOT RUN | `filmtool/timeline_session.py` |
+| Six operation UI controls | WRITTEN — NOT RUN | `ui/filmtool_ui/timeline.py` |
+| New integration tests | WRITTEN — NOT RUN | `tests/test_timeline_session_nle.py` |
+| Linked A/V transaction | BLOCKED | Existing adapter remains single-track; no linked relationship contract has been established |
+| Transition/nested-item behavior | PARTIAL | Adapter explicitly rejects transitions and nested items; test added but not executed |
+| Persistent project edits | EXISTING | Project save path used by adapter; new operations have not been tested across reopen |
+| Undo/redo | EXISTING + NEW TESTS | Session-local history; new tests not executed |
+| FFmpeg rendered acceptance | NOT RUN | No six-operation rendered-media evidence |
+| FFprobe verification | NOT RUN | No six-operation output evidence |
+| Python 3.10/3.11/3.12 | NOT RUN HERE | Local runtime inventory previously found only Python 3.13.5 |
+| Desktop Xvfb acceptance | NOT RUN | No GUI run evidence for new controls |
+
+### Explicit limitations
+
+Linked audio/video editing is not implemented by this continuation. The six operations currently target one selected track and do not coordinate linked tracks. The UI insert/overwrite workflow duplicates the selected clip as the source; it does not provide a separate source-monitor workflow. Transition and nested-item tracks remain safely rejected by the adapter. Undo/redo remains session-local and is not persisted across application restarts.
+
+### Verification and delivery record
+
+- No local tests have been executed for this continuation.
+- GitHub workflow runs for the new commits were not returned by the workflow-run lookup at the time of this report; CI status is therefore **UNVERIFIED**, not PASS.
+- No real-media render was performed.
+- This report is an evidence ledger, not a claim that the definition of done has been met.
+- PR and head SHA are to be recorded after PR creation and CI inspection.
+
+**Work order 003 status: INCOMPLETE — DO NOT MERGE.**
