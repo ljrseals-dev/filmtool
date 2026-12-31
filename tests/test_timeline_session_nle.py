@@ -1,4 +1,4 @@
-"""TimelineSession integration tests for the six frame-exact NLE operations."""
+""""TimelineSession integration tests for the six frame-exact NLE operations."""
 import opentimelineio as otio
 import pytest
 
@@ -57,10 +57,13 @@ def test_session_roll_slip_slide_and_ripple_trim_are_undoable(tmp_path):
     # Undo restores the state after the earlier roll edit.
     assert [item.duration().value for item in project.timeline.tracks[0]] == [22, 18, 20]
 
+    # Ripple trim is applied to the post-roll state because slide was undone.
     session.apply("nle_ripple_trim", 0, 1, "tail", -4)
-    assert [item.duration().value for item in project.timeline.tracks[0]] == [20, 16, 20]
+    assert [item.duration().value for item in project.timeline.tracks[0]] == [22, 14, 20]
     assert session.undo()
-    assert [item.duration().value for item in project.timeline.tracks[0]] == [20, 20, 20]
+    assert [item.duration().value for item in project.timeline.tracks[0]] == [22, 18, 20]
+    assert session.redo()
+    assert [item.duration().value for item in project.timeline.tracks[0]] == [22, 14, 20]
 
 
 @pytest.mark.parametrize("operation", ["roll_edit", "slip_edit", "slide_edit", "nle_ripple_trim"])
