@@ -295,7 +295,7 @@ class MixerState:
 
     @classmethod
     def from_metadata(cls, data: dict[str, Any]) -> "MixerState":
-        if not isinstance(data, Mapping) or data.get("schema_version") != SCHEMA_VERSION:
+        if not hasattr(data, "get") or data.get("schema_version") != SCHEMA_VERSION:
             raise ValueError("unsupported mixer metadata schema")
         channels: dict[str, ChannelStrip] = {}
         for key, raw in data.get("channels", {}).items():
