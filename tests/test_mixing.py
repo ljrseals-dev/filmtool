@@ -196,7 +196,7 @@ def test_project_mixer_sends_and_submix_route_to_master():
     graph = flatten_timeline(tl, FPS, 64, 36).filter_complex
     assert "volume=-18dB" in graph
     assert "amix=inputs=2" in graph
-    assert graph.index("sendpre_music_0") < graph.index("fader_bus")
+    assert graph.index("mixer_send_pre_") < graph.index("mixer_fader_")
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
