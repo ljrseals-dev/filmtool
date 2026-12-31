@@ -2,6 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass
 import math
+import hashlib
 from typing import Iterable, Sequence
 
 @dataclass(frozen=True)
@@ -112,7 +113,7 @@ def suggest_scene_grade(pixels: Iterable[Sequence[float]]) -> GradeSettings:
     return preset("hollywood-warm", .45)
 
 
-def set_timeline_lut(timeline, lut_path: str, intensity: float = 1.0) -> None:
+def set_timeline_lut(timeline, lut_path: str, intensity: float = 1.0, source_commit: str | None = None) -> None:
     """Attach a validated external .cube LUT non-destructively to a timeline."""
     from pathlib import Path
     path = Path(lut_path).expanduser().resolve()
@@ -130,7 +131,10 @@ def set_timeline_lut(timeline, lut_path: str, intensity: float = 1.0) -> None:
     elif not hasattr(metadata, "items"):
         raise ValueError("timeline filmtool metadata must be a mapping")
     metadata = dict(metadata.items())
-    metadata["neural_lut"] = {"path": str(path), "intensity": value}
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if source_commit is not None and (len(source_commit) != 40 or any(ch not in "0123456789abcdef" for ch in source_commit.lower())):
+        raise ValueError("source_commit must be a 40-character hexadecimal Git SHA")
+    metadata["neural_lut"] = {"path": str(path), "intensity": value, "sha256": digest, "source_commit": source_commit}
     timeline.metadata["filmtool"] = metadata
 
 
@@ -162,6 +166,10 @@ def timeline_lut(timeline) -> tuple[str, float] | None:
     intensity = float(raw.get("intensity", 1.0))
     if path.suffix.lower() != ".cube" or not path.is_file():
         raise ValueError("timeline LUT file is missing or invalid")
+    expected_hash = str(raw.get("sha256", ""))
+    actual_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+    if len(expected_hash) != 64 or actual_hash != expected_hash:
+        raise ValueError("timeline LUT hash mismatch; refusing unverified LUT content")
     if not math.isfinite(intensity) or not 0.0 <= intensity <= 1.0:
         raise ValueError("timeline LUT intensity must be finite and in 0..1")
     if any(char in str(path) for char in (":", "'", ",", "[", "]", ";", "\n", "\r", "\\")):
