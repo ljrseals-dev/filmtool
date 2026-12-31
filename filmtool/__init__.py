@@ -18,6 +18,7 @@ from .proxy import generate_proxy
 from .flattener import flatten_timeline, FilterGraph
 from .project import Project, MediaEntry
 from .mixing import set_chain, get_chain
+from .mixer import (AutomationMode, AutomationPoint, AutomationLane, Send, ChannelStrip, MixerState, db_to_linear, linear_to_db, constant_power_pan, set_mixer, get_mixer)
 from .effects import set_effects, evaluate_effects
 from .language import LanguageSettings, normalize_language_tag
 from .llm import LLMConfig, OpenAICompatibleClient
@@ -45,6 +46,8 @@ __all__ = [
     "set_timeline_lut", "clear_timeline_lut", "timeline_lut",
     "StageStatus", "StageResult", "Keyframe", "KeyframeTrack", "cubic_bezier",
     "ScriptLine", "build_timeline_from_script", "timeline_hash", "timeline_duration_seconds",
+    "AutomationMode", "AutomationPoint", "AutomationLane", "Send", "ChannelStrip", "MixerState",
+    "db_to_linear", "linear_to_db", "constant_power_pan", "set_mixer", "get_mixer",
     "FilterNode", "AudioChain", "Captioner", "WhisperCaptioner", "segments_to_srt", "segments_to_vtt",
     "Renderer", "RenderCapabilities", "FFmpegRenderer", "RenderManager", "generate_proxy",
     "flatten_timeline", "FilterGraph", "Project", "MediaEntry", "set_effects", "set_chain",
