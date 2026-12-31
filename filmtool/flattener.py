@@ -30,6 +30,7 @@ from .mixing import chain_suffix, master_filters, ALLOWED, _SAFE
 from .audio import AudioChain, FilterNode
 from .mixer import get_mixer
 from .color_grading import grade_filter, timeline_grade, timeline_lut
+from .analog_video import analog_video_filter
 
 _probe_cache: dict[str, bool] = {}
 
@@ -178,6 +179,8 @@ def _add_segment(
                 f":saturation='clip({expressions['saturation']},0,3)'"
                 f":eval=frame,"
             )
+        # Analog-video treatment is clip-local and precedes track compositing.
+        grade += analog_video_filter(seg.item)
         transform_animated = any(
             is_animated_effect(seg.item, name)
             for name in ("opacity", "x", "y", "scale", "rotate")
