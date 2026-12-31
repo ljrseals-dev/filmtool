@@ -3,47 +3,50 @@
 ## Ground truth
 
 - Base branch: `main`
-- Base commit at branch creation: `b64a6cb092df228177089f144c0be596a445097b`
+- Base commit: `b64a6cb092df228177089f144c0be596a445097b`
 - Feature branch: `filmtool/pro-audio-mixer-001`
-- Existing architecture: OTIO timeline metadata, `AudioChain`, `mixing.py`, FFmpeg `amix` flattener, Tkinter desktop shell.
-- Existing project persistence serializes OTIO metadata; mixer state is stored under `timeline.metadata["filmtool"]["mixer"]`.
+- Pull request: #43 (draft)
+- Existing renderer: OTIO timeline → FFmpeg filter_complex; existing clip/track/master AudioChain remains supported.
 
-## Implemented in this foundation slice
+## Implemented in this PR
 
-- Versioned mixer metadata schema.
-- Channel strips with track category, source-track label, gain, pan, mute, solo, solo-safe, output route, ordered inserts, sends, and mono/stereo/5.1 channel-count declaration.
-- Main-output and send routing graph validation; cycles are rejected transactionally.
-- Pre-fader/post-fader send metadata.
-- Constant-power stereo pan coefficient calculation.
-- dB-to-linear and linear-to-dB conversion.
-- Frame-addressed automation lanes with OFF/READ/TOUCH/LATCH/WRITE modes, deterministic linear interpolation, endpoint hold, and point recording/replacement.
-- OTIO metadata save/load helpers with schema and topology validation.
-- Unit tests for gain/pan math, routing cycles, sends, mute/solo-safe, automation, and persistence.
+- Versioned mixer metadata persisted under `timeline.metadata["filmtool"]["mixer"]`.
+- Channel strips with track binding, category, gain, stereo balance, mute, solo, solo-safe, main output route, ordered inserts, sends, and mono/stereo/5.1 channel-count declaration.
+- Main-output and send routing graph validation; cycles are rejected.
+- Pre-fader and post-fader sends, bus summation, submix-to-master routing in the offline FFmpeg graph.
+- Static channel gain and stereo balance are applied to actual rendered audio.
+- Safe insert compilation restricted to the existing audio filter allowlist.
+- Constant-power pan coefficient helper, dB/linear conversion helpers.
+- Frame-addressed automation lanes with OFF/READ/TOUCH/LATCH/WRITE modes, interpolation, endpoint hold, and deterministic point recording.
+- Desktop Audio Mixer workspace with channel selection, gain, balance, mute, solo, solo-safe and reset controls. It edits the active project mixer state and persists changes to the project.
+- Generated audio test added to compare decoded output RMS against a -6 dB target.
+- Documentation and test coverage expanded.
 
-## Explicitly not implemented or not verified by this slice
+## Explicit limitations / NOT VERIFIED
 
-- Mixer-state integration with the FFmpeg render graph or decoded audio samples.
-- Functional desktop mixer controls.
-- DSP inserts, sidechain, restoration, reverb/delay, or plugin hosting.
-- Automation recording during playback or export automation.
-- Sample-accurate DSP automation; current lane representation is frame-addressed and must be documented as frame-accurate only.
-- Metering, LUFS/true-peak measurement, loudness normalization verification, or mastering report.
-- 5.1/multichannel processing or export channel-order verification. The current channel-count field is metadata only.
-- Undo/redo integration for mixer changes.
-- Audio/video sync and long-duration stability acceptance.
-- VST3/LV2 compatibility.
-- Local execution of tests. CI must test the exact PR head before any pass claim.
+- UI meters, peak hold and clipping indication are not implemented.
+- Mixer automation lanes are persisted/evaluable but are not yet connected to transport recording or FFmpeg export.
+- DSP insert UI and tested preset/effect catalog are not implemented; rendering accepts only the pre-existing safe FFmpeg audio filter allowlist.
+- Sidechain compression, expander, noise gate, de-noise, de-hum, de-click, dialogue enhancement, convolution/reverb and delay workflows are not implemented by this change.
+- Stereo balance is supported; actual mono, 5.1 and arbitrary multichannel DSP/export routing are NOT VERIFIED. The channel-count declaration is not a multichannel processing implementation.
+- Low-latency device playback and real-time parameter changes are NOT VERIFIED. The mixer currently affects deterministic offline FFmpeg rendering.
+- Loudness measurement, true-peak verification, mastering report and broadcast compliance are NOT VERIFIED.
+- Audio/video sync under mixer routing and long-duration stability are NOT VERIFIED.
+- Undo/redo integration for mixer parameter edits is NOT IMPLEMENTED.
+- VST3/LV2 hosting is NOT IMPLEMENTED; no plugin compatibility is claimed.
+- Local tests were NOT RUN. CI must pass for the exact final PR head.
 
-## Next implementation gates
+## Next acceptance gates
 
-1. Connect validated mixer state to the renderer while preserving current chain behavior and audio-only timelines.
-2. Add generated PCM fixtures and verify fader, pan, routing, sends, insert order, and deterministic render output by decoding exports.
-3. Add loudness/true-peak measurement and FFmpeg cross-checks.
-4. Add Tkinter desktop mixer bound to actual project state and existing undo/redo/session conventions.
-5. Add automation transport integration and explicitly label frame/block/sample accuracy.
-6. Add supported multichannel paths and channel-order tests.
-7. Investigate VST3/LV2 only after host API, license, sandbox/crash-isolation, and offline review; leave disabled until a real plugin passes load/process acceptance.
+1. Add metering from decoded/rendered audio and a non-blocking UI update path.
+2. Add EQ/compressor/limiter/reverb/delay controls and DSP fixture tests.
+3. Connect automation to render-time sample/block scheduling; document the actual accuracy.
+4. Implement true multichannel routing and preserve channel layouts/order through export.
+5. Add loudness/true-peak analysis and FFmpeg cross-checks.
+6. Integrate mixer edits with project undo/redo.
+7. Add demonstration project with generated stems and measured export report.
+8. Evaluate VST3/LV2 only after license/API/security review, crash isolation, and real plugin load/process acceptance.
 
 ## Acceptance honesty
 
-A rendered interface is not acceptance. The mixer is not complete until rendered audio is decoded and measured, project persistence round-trips, synchronization is verified, and exact-head CI is green. Any missing evidence remains `NOT RUN` or `NOT VERIFIED`.
+The mixer now affects offline rendered audio for bound tracks, but this is an incremental implementation—not completion of the full professional mixer objective. A rendered UI alone is not acceptance. No merge until exact-head CI is green and remaining acceptance requirements are satisfied.
