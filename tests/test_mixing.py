@@ -11,6 +11,7 @@ import pytest
 from filmtool.audio import AudioChain, FilterNode
 from filmtool.flattener import flatten_timeline
 from filmtool.mixing import set_chain
+from filmtool.mixer import ChannelStrip, MixerState, Send, set_mixer
 from filmtool.renderer import FFmpegRenderer
 
 from test_flattener import FPS, clip, make, render, timeline
@@ -155,3 +156,82 @@ def test_audio_only_solo_track_does_not_create_empty_video_audio_input():
     assert "volume=0[vchain0]" in graph
     assert "amix=inputs=2" in graph
     assert "[s0_0a]" in graph
+
+
+
+def test_project_mixer_fader_pan_and_master_are_in_render_graph():
+    video = clip("picture-with-audio.mp4", 0, 2)
+    music = clip("music.wav", 0, 2)
+    tl = with_audio_track(video, music)
+    tl.tracks[1].name = "Music"
+    state = MixerState()
+    state.add_channel(ChannelStrip("master", "Master", kind="master"))
+    state.add_channel(ChannelStrip(
+        "music", "Music", kind="music", source_track="Music",
+        gain_db=-6.0, pan=-1.0, output_id="master",
+    ))
+    set_mixer(tl, state)
+    graph = flatten_timeline(tl, FPS, 64, 36).filter_complex
+    assert "volume=-6dB" in graph
+    assert "pan=stereo|c0=1*c0|c1=0*c1" in graph
+    assert "[aout]" in graph
+
+
+def test_project_mixer_sends_and_submix_route_to_master():
+    video = clip("picture-with-audio.mp4", 0, 2)
+    music = clip("music.wav", 0, 2)
+    tl = with_audio_track(video, music)
+    tl.tracks[1].name = "Music"
+    state = MixerState()
+    state.add_channel(ChannelStrip("master", "Master", kind="master"))
+    state.add_channel(ChannelStrip(
+        "bus", "Music Bus", kind="submix", output_id="master",
+    ))
+    channel = ChannelStrip(
+        "music", "Music", kind="music", source_track="Music",
+        output_id="bus", sends=[Send("master", -18.0, pre_fader=True)],
+    )
+    state.add_channel(channel)
+    set_mixer(tl, state)
+    graph = flatten_timeline(tl, FPS, 64, 36).filter_complex
+    assert "volume=-18dB" in graph
+    assert "amix=inputs=2" in graph
+    assert graph.index("sendpre_music_0") < graph.index("fader_bus")
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+def test_project_mixer_fader_changes_decoded_render_level(tmp_path):
+    source = tmp_path / "mix-tone.wav"
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+         "sine=frequency=440:duration=2", "-c:a", "pcm_s16le", str(source)],
+        check=True,
+    )
+    def make_timeline(with_mixer):
+        tl = otio.schema.Timeline(name="mixer-render")
+        track = otio.schema.Track(name="Music", kind=otio.schema.TrackKind.Audio)
+        track.append(clip(source, 0, 2))
+        tl.tracks.append(track)
+        if with_mixer:
+            state = MixerState()
+            state.add_channel(ChannelStrip("master", "Master", kind="master"))
+            state.add_channel(ChannelStrip(
+                "music", "Music", kind="music", source_track="Music",
+                gain_db=-6.0, output_id="master",
+            ))
+            set_mixer(tl, state)
+        return tl
+
+    baseline = make_timeline(False)
+    mixed = make_timeline(True)
+    baseline_path = tmp_path / "baseline.mp4"
+    mixed_path = tmp_path / "mixed.mp4"
+    for tl, path in ((baseline, baseline_path), (mixed, mixed_path)):
+        result = FFmpegRenderer(prefer_gpu=False).render_part(
+            tl, path, 0, 20, FPS, 64, 36)
+        assert result.ok, result.error
+    base_samples = decoded_audio(baseline_path)
+    mixed_samples = decoded_audio(mixed_path)
+    base_rms = math.sqrt(sum(x * x for x in base_samples) / len(base_samples))
+    mixed_rms = math.sqrt(sum(x * x for x in mixed_samples) / len(mixed_samples))
+    assert mixed_rms / base_rms == pytest.approx(10 ** (-6 / 20), abs=0.06)
