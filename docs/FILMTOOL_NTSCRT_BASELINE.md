@@ -30,7 +30,7 @@ Date: 2026-12-31
 ## Initial gap assessment
 - Filmtool already has clip-level effects and deterministic keyframe evaluation, but no native analog-video effect schema or analog signal stage.
 - NTSCRT's full NTSC/VCR/CRT simulation, temporal tape-surface state, video feedback, codec/datamosh pipeline, shader runtime, and MCP operations are outside the current Filmtool implementation and are not represented as complete by this increment.
-- The first increment targets a bounded, deterministic FFmpeg-compatible NTSC/composite/CRT-inspired filter model. VHS mechanics, physically accurate signal reconstruction, advanced temporal persistence, UI controls and MCP are separate follow-up work.
+- The first increment targets a bounded, deterministic FFmpeg-compatible NTSC/composite/CRT-inspired filter model with a versioned clip-metadata schema and portable built-in presets. VHS mechanics, physically accurate signal reconstruction, advanced temporal persistence, UI controls and MCP are separate follow-up work.
 
 ## Verification baseline
 - This baseline is repository/documentation inspection, not a local test run.
