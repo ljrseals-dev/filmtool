@@ -10,7 +10,7 @@ import uuid
 
 import opentimelineio as otio
 
-from .editor import _assert_unlocked, _filmtool_metadata, _locate, move_clip_to_frame, trim_clip
+from .editor import _assert_unlocked, _filmtool_metadata, _locate, trim_clip
 from .project import Project
 
 
@@ -123,7 +123,6 @@ def _move_clip_by_delta(project: Project, clip_id: str, delta_frames: int) -> No
     if any(isinstance(item, otio.schema.Transition) for item in track):
         raise ValueError("tracks with transitions cannot be moved as linked A/V")
     rate = float(project.fps)
-    duration = _frame_value(clip.duration(), rate)
     if delta_frames > 0:
         moved = deepcopy(clip)
         del track[index]
