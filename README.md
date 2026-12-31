@@ -36,7 +36,7 @@ renderer is pluggable; every stage reports honest capability status.
   `filmtool captions in.wav --timeline edit.otio --out cap.srt`; a plug-in
   hook for object tracking.
 - **Structured StageResult** on every stage.
-- **Hollywood template discovery** — bounded variable-driven search plans and a local provenance/licensing catalogue; discovery only, with no asset downloads or timeline changes.
+- **Hollywood template discovery** — bounded variable-driven search plans, a versioned local catalog with validation and provenance/rights evidence, deterministic multi-filter search, favorites and collections, and an integrated desktop discovery gallery; discovery only, with no asset downloads or timeline changes.
 - **CI** — GitHub Actions runs pytest on Python 3.10–3.12 with FFmpeg.
 
 ## Optional language and LLM assistance
@@ -48,7 +48,7 @@ The desktop assistant includes filmmaking prompt templates, evaluation records, 
 
 ## Hollywood template discovery
 
-The discovery-only API supports noir, Hollywood feature-film, music-video, genre, visual-treatment, editing-style, music, and HD/4K/6K/8K search dimensions. It generates bounded GitHub search URLs and maintains a local JSON catalogue of references with source and rights metadata. It does not crawl automatically, download assets, apply templates, or claim that resolution tags prove rendering support. See [docs/HOLLYWOOD_TEMPLATE_DISCOVERY.md](docs/HOLLYWOOD_TEMPLATE_DISCOVERY.md).
+The discovery-only API supports noir, Hollywood feature-film, music-video, genre, visual-treatment, editing-style, music, and HD/4K/6K/8K search dimensions. The desktop toolbar opens a local gallery with search, genre/rights filters, and template detail inspection. The versioned JSON catalog supports validation, deterministic search, favorites, collections, and provenance-backed rights approval. It does not crawl automatically, download assets, apply templates, or claim that resolution tags prove rendering support. See [docs/HOLLYWOOD_TEMPLATE_DISCOVERY.md](docs/HOLLYWOOD_TEMPLATE_DISCOVERY.md).
 
 Example:
 
