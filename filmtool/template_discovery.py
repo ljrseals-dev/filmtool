@@ -347,7 +347,10 @@ class TemplateCatalog:
         if not isinstance(favorites, list) or not isinstance(collections, dict):
             raise ValueError("invalid favorites or collections metadata")
         for item in favorites:
-            catalog.set_favorite(item, True)
+            try:
+                catalog.set_favorite(item, True)
+            except (KeyError, TypeError) as exc:
+                raise ValueError("favorites reference unknown template identifiers") from exc
         for name, ids in collections.items():
             if not isinstance(ids, list):
                 raise ValueError("collection members must be arrays")
