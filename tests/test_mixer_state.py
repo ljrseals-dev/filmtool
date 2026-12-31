@@ -120,7 +120,7 @@ def test_ffmpeg_automation_expression_interpolates_and_holds():
     )
     expression = ffmpeg_automation_expression(lane, -3.0, 30.0)
     assert "if(lt" in expression
-    assert "0.5" in expression
+    assert "/(1)" in expression
     assert "-12" in expression
     assert "-6" in expression
 
