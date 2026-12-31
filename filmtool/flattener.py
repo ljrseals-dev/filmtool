@@ -477,12 +477,17 @@ def _apply_mixer_state(tl, track_audio, filter_parts: list[str]) -> list[str]:
                 incoming[send.target_id].append(tap)
 
         audible = state.audible(channel_id)
-        gain = channel.gain_db
+        gain_lane = channel.automation.get("gain_db")
+        if audible and gain_lane is not None and gain_lane.mode.value == "read" and gain_lane.points:
+            from .mixer import ffmpeg_automation_expression
+            gain_expression = ffmpeg_automation_expression(gain_lane, channel.gain_db, float(tl.tracks[0].metadata.get("filmtool", {}).get("fps", 30)) if tl.tracks else 30.0)
+            fader = f"volume=exp(({gain_expression})*0.11512925464970229):eval=frame"
+        else:
+            fader = f"volume={channel.gain_db:.12g}dB" if audible else "volume=0"
         # Stereo balance keeps the centered signal at unity; the standalone
         # constant_power_pan helper remains available for mono-source panning.
         left = 1.0 if channel.pan >= 0 else 1.0 + channel.pan
         right = 1.0 - channel.pan if channel.pan >= 0 else 1.0
-        fader = f"volume={gain:.12g}dB" if audible else "volume=0"
         if channel.channel_count in (1, 2):
             fader += f",pan=stereo|c0={left:.12g}*c0|c1={right:.12g}*c1"
         main = apply(source, fader, "mixer_fader")
