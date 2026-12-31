@@ -97,12 +97,20 @@ def build_default_handlers(*, allowed_input_roots: list[str], output_root: str) 
         stream_index = payload.get("stream_index", 0)
         if isinstance(stream_index, bool) or not isinstance(stream_index, int) or stream_index < 0:
             raise ValueError("stream_index must be a non-negative integer")
-        return {"frames": [frame.to_dict() for frame in list_video_frames(path, stream_index=stream_index)]}
+        frames = list_video_frames(path, stream_index=stream_index)
+        limit = 2000
+        return {
+            "frames": [frame.to_dict() for frame in frames[:limit]],
+            "total_frames": len(frames),
+            "truncated": len(frames) > limit,
+        }
 
     def render_sprites(payload: dict[str, Any], cancelled: Callable[[], bool]) -> Any:
         if cancelled():
             return {"cancelled": True}
         frames_path = safe_input(payload.get("frames_json"))
+        if frames_path.stat().st_size > 16 * 1024 * 1024:
+            raise ValueError("pose JSON input exceeds the 16 MiB limit")
         import json
         frames = json.loads(frames_path.read_text(encoding="utf-8"))
         if not isinstance(frames, list):
