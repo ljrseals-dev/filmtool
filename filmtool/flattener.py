@@ -182,6 +182,7 @@ def _add_segment(
         # Analog-video treatment is clip-local and precedes track compositing.
         analog_signal = analog_video_filter(seg.item, stage="signal")
         analog_display = analog_video_filter(seg.item, stage="display")
+        analog_display_suffix = f"{analog_display}," if analog_display else ""
         grade += (analog_signal + ",") if analog_signal else ""
         transform_animated = any(
             is_animated_effect(seg.item, name)
@@ -202,7 +203,7 @@ def _add_segment(
             f"setpts=PTS-STARTPTS,{grade}format={pix},"
             f"{scale},"
             f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2{pad_color},"
-            f"setsar=1,fps={fps},{analog_display}{\',\' if analog_display else \'\'}"
+            f"setsar=1,fps={fps},{analog_display_suffix}"
             f"tpad=start_mode=clone:start_duration={lead}"
             f":stop_mode=clone:stop_duration={length},"
             f"trim=duration={length},setpts=PTS-STARTPTS,settb=AVTB[{out_label}]"
