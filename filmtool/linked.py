@@ -44,7 +44,7 @@ def linked_clip_ids(project: Project, clip_id: str) -> tuple[str, ...]:
     link = _filmtool_metadata(clip).get("av_link")
     if link is None:
         return (clip_id,)
-    if not isinstance(link, dict) or not isinstance(link.get("group_id"), str):
+    if not hasattr(link, "get") or not isinstance(link.get("group_id"), str):
         raise ValueError("clip has malformed A/V link metadata")
     group = link["group_id"]
     members = []
@@ -52,7 +52,7 @@ def linked_clip_ids(project: Project, clip_id: str) -> tuple[str, ...]:
         for item in track:
             if isinstance(item, otio.schema.Clip):
                 candidate = _filmtool_metadata(item).get("av_link")
-                if isinstance(candidate, dict) and candidate.get("group_id") == group:
+                if hasattr(candidate, "get") and candidate.get("group_id") == group:
                     members.append(_filmtool_metadata(item).get("clip_id"))
     if len(members) != 2 or clip_id not in members:
         raise ValueError("A/V link group is incomplete or malformed")
