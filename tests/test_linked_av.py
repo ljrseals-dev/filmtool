@@ -74,12 +74,12 @@ def test_linked_move_preserves_audio_video_offset_and_undo_redo(tmp_path):
     assert _start(audio, next(i for i, x in enumerate(audio) if isinstance(x, otio.schema.Clip))) == 22
 
 
-def test_linked_move_earlier_rejects_when_either_track_lacks_gap(tmp_path):
+def test_linked_move_earlier_rejects_before_frame_zero_without_mutation(tmp_path):
     from filmtool.linked import link_av
     p, video_id, audio_id = _project(tmp_path)
     link_av(p, video_id, audio_id)
     before = otio.adapters.write_to_string(p.timeline, "otio_json")
-    with pytest.raises(ValueError, match="preceding gap"):
+    with pytest.raises(ValueError, match="before frame zero"):
         TimelineSession(p).apply("move_linked_av", video_id, -1)
     assert otio.adapters.write_to_string(p.timeline, "otio_json") == before
 
