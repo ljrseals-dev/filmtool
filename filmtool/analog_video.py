@@ -149,8 +149,8 @@ def _tape_filters(cfg: AnalogVideoSettings) -> list[str]:
     # and increases chroma/luma instability through a compounded quality-loss
     # curve, rather than applying an arbitrary generation multiplier.
     if generation_loss > 0:
-        cutoff = 9000.0 - 5200.0 * generation_loss
-        filters.append(f"lowpass=f={cutoff:.8g}")
+        sigma = 0.15 + 2.4 * generation_loss
+        filters.append(f"gblur=sigma={sigma:.8g}")
     if wear or generation_loss:
         luma = 2.0 + 22.0 * wear + 18.0 * generation_loss
         chroma = 4.0 + 34.0 * wear + 26.0 * generation_loss
