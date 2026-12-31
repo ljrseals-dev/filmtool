@@ -1,0 +1,47 @@
+name: cuSOLVER Native Build
+
+on:
+  pull_request:
+    paths:
+      - "native/cusolver/**"
+      - "filmtool/cusolver_adapter.py"
+      - "tests/test_cusolver_adapter.py"
+      - ".github/workflows/cusolver-native.yml"
+  push:
+    paths:
+      - "native/cusolver/**"
+      - "filmtool/cusolver_adapter.py"
+      - "tests/test_cusolver_adapter.py"
+      - ".github/workflows/cusolver-native.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cuda-compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native cuSOLVER bridge with NVIDIA CUDA devel image
+        run: |
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/src" \
+            -w /src \
+            nvidia/cuda:13.0.1-devel-ubuntu24.04 \
+            bash -lc '
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake ninja-build
+              nvcc --version
+              cmake --version
+              cmake -S native/cusolver -B build/cusolver -G Ninja -DCMAKE_BUILD_TYPE=Release
+              cmake --build build/cusolver --verbose
+              test -f build/cusolver/libfilmtool_cusolver.so
+            '
+      - name: Upload native build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: filmtool-cusolver-linux-x86_64
+          path: build/cusolver/libfilmtool_cusolver.so
+          if-no-files-found: error

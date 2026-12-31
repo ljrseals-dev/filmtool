@@ -1,6 +1,7 @@
-"""Agnostic, local-first filmmaking toolkit."""
+"Agnostic, local-first filmmaking toolkit."""
 __version__ = "0.11.0"
 
+from .cusolver_adapter import CuSolverRGBFitter
 from .stage import StageStatus, StageResult
 from .keyframes import Keyframe, KeyframeTrack, cubic_bezier
 from .timeline import (
@@ -29,6 +30,7 @@ from .subtitles import SubtitleCue, SubtitleTrack, validate_subtitle_track, pars
 from .neural_lut_predictor import (FrameAnalysis, Prediction, PredictorAdapter, NeuralLutPredictor, CubeLUT, analyze_frame, generate_lut)\nfrom .template_discovery import (TemplateRecord, VerificationRecord, SearchQuery, TemplateCatalog, DiscoveryProvider, LocalCatalogProvider, TEMPLATE_VARIABLES, build_search_plan, discovery_sources)
 
 __all__ = [
+    "CuSolverRGBFitter",
     "StageStatus",
     "StageResult",
     "Keyframe",
