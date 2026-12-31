@@ -28,6 +28,7 @@ from .editor import (
 from .project import Project
 from . import nle_core
 from .nle_ops import edit_track
+from .linked import link_av, unlink_av, move_linked_av, trim_linked_av
 
 
 def set_track_visible(project: Project, track_index: int, visible: bool) -> None:
@@ -141,6 +142,10 @@ class TimelineSession:
             "set_track_visible": set_track_visible,
             "split_clip": split_clip,
             "trim_clip": trim_clip,
+            "link_av": link_av,
+            "unlink_av": unlink_av,
+            "move_linked_av": move_linked_av,
+            "trim_linked_av": trim_linked_av,
         }
 
     @property
