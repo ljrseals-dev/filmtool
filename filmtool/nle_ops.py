@@ -44,9 +44,12 @@ def edit_track(project, track_index: int, operation, *args) -> None:
         raise ValueError("project has no timeline")
     if type(track_index) is not int or not 0 <= track_index < len(project.timeline.tracks):
         raise IndexError("track does not exist")
-    ensure_clip_ids(project)
     track = project.timeline.tracks[track_index]
+    # Reject unsafe edits before ensure_clip_ids can persist legacy-ID metadata.
     _assert_unlocked(track)
+    if any(not isinstance(child, (otio.schema.Clip, otio.schema.Gap)) for child in track):
+        raise core.EditError("tracks with transitions or nested items are not supported")
+    ensure_clip_ids(project)
     rate = float(project.fps)
     items = []
     for child in track:
