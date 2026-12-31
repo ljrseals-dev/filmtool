@@ -60,6 +60,7 @@ class Prediction:
     strength: float
     analysis: FrameAnalysis
     inference: str = "deterministic-baseline"
+    parameters: tuple[float, float, float, float, float] | None = None
 
 
 class PredictorAdapter(Protocol):
@@ -96,11 +97,17 @@ class NeuralLutPredictor:
             raise ValueError("strength must be finite and between 0 and 1")
         analysis = analyze_frame(pixels)
         inference = "deterministic-baseline"
+        parameters = None
         if self.adapter is not None:
-            # Explicit adapters are opt-in. Their output is validated as RGB.
-            _rgb(self.adapter.predict(analysis, profile))
+            # Adapter returns RGB tints followed by contrast and saturation.
+            raw = tuple(float(v) for v in self.adapter.predict(analysis, profile))
+            if len(raw) != 5 or not all(math.isfinite(v) for v in raw):
+                raise ValueError("adapter must return five finite grading parameters")
+            if any(not -0.25 <= v <= 0.25 for v in raw[:3]) or any(not 0.0 <= v <= 3.0 for v in raw[3:]):
+                raise ValueError("adapter grading parameters are outside safe bounds")
+            parameters = raw
             inference = "external-adapter"
-        return Prediction(profile, strength, analysis, inference)
+        return Prediction(profile, strength, analysis, inference, parameters)
 
 
 @dataclass(frozen=True)
@@ -181,8 +188,9 @@ class CubeLUT:
         return cls(title, size, tuple(values), low, high)
 
 
-def _transform(rgb: RGB, profile: str, strength: float) -> RGB:
-    tr, tg, tb, contrast, saturation = _PROFILES[profile]
+def _transform(rgb: RGB, profile: str, strength: float,
+               parameters: tuple[float, float, float, float, float] | None = None) -> RGB:
+    tr, tg, tb, contrast, saturation = parameters or _PROFILES[profile]
     luma = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
     output = []
     for channel, tint in zip(rgb, (tr, tg, tb)):
@@ -204,5 +212,6 @@ def generate_lut(prediction: Prediction, size: int = 17,
         for green_i in range(size):
             for red_i in range(size):
                 rgb = (red_i / (size - 1), green_i / (size - 1), blue_i / (size - 1))
-                values.append(_transform(rgb, prediction.profile, prediction.strength))
+                values.append(_transform(rgb, prediction.profile, prediction.strength,
+                                         prediction.parameters))
     return CubeLUT(title or f"Filmtool {prediction.profile}", size, tuple(values))
