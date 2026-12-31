@@ -41,3 +41,27 @@ def test_simulation_honours_cancellation_before_render(tmp_path):
     )
     assert result["cancelled"] is True
     assert result["frames_generated"] == 0
+
+
+def test_default_worker_executes_sprite_simulation_job(tmp_path):
+    pytest.importorskip("PIL")
+    from filmtool.job_worker import JobWorker, build_default_handlers
+    from filmtool.jobs import JobQueue
+
+    inputs = tmp_path / "inputs"
+    inputs.mkdir()
+    output = tmp_path / "outputs"
+    queue = JobQueue(tmp_path / "jobs.sqlite3")
+    job = queue.submit(
+        "pose.simulate_sprite_generation",
+        {"output_name": "worker-sim", "frame_count": 4, "fps": 4,
+         "columns": 2, "cell_size": 64},
+    )
+    handlers = build_default_handlers(allowed_input_roots=[str(inputs)], output_root=str(output))
+    assert "pose.simulate_sprite_generation" in handlers
+    worker = JobWorker(queue, "sprite-worker", handlers)
+    assert worker.run_once()
+    saved = queue.get(job["id"])
+    assert saved["status"] == "succeeded"
+    assert saved["result"]["telemetry"]["mode"] == "offline_synthetic_simulation"
+    assert (output / "worker-sim" / "sprite_atlas.png").is_file()
