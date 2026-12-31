@@ -18,7 +18,7 @@
 - Safe insert compilation restricted to the existing audio filter allowlist.
 - Constant-power pan coefficient helper, dB/linear conversion helpers.
 - Frame-addressed automation lanes with OFF/READ/TOUCH/LATCH/WRITE modes, interpolation, endpoint hold, and deterministic point recording.
-- Desktop Audio Mixer workspace with channel selection, gain, balance, mute, solo, solo-safe and reset controls. It edits the active project mixer state and persists changes to the project.
+- Desktop Audio Mixer workspace with horizontal channel strips, vertical faders, stereo balance, mute, solo, solo-safe, reset, EQ/compressor insert shortcuts, output routing and pre/post-fader send creation. It edits the active project mixer state and persists changes to the project.
 - Generated audio test added to compare decoded output RMS against a -6 dB target.
 - Documentation and test coverage expanded.
 
