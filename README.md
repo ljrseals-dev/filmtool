@@ -18,7 +18,7 @@ renderer is pluggable; every stage reports honest capability status.
 - **Cubic-bezier keyframe evaluation** (Newton–Raphson + bisection), with
   deterministic per-frame FFmpeg evaluation for animated effects.
 - **Non-destructive audio filter chain** with correct filtergraph escaping.
-- **Mixer state foundation (in progress)** — OTIO-persisted channel strips, main outputs, pre/post sends, cycle-checked routing, constant-power pan, mute/solo/solo-safe, and frame-addressed automation metadata. This state model is not yet connected to render DSP or the desktop mixer.
+- **Integrated audio mixer (in progress)** — OTIO-persisted channel strips, offline FFmpeg gain/balance processing, main outputs, pre/post sends, submix routing, cycle checks, safe ordered inserts, and a desktop console with vertical faders, EQ/compressor shortcuts, routing and send controls. Automation is persisted but not yet connected to transport or export.
 - **Local ASR captions** via `faster-whisper` (optional). SRT/VTT export.
 - **Proxy media generation**.
 - **Project model** — `Project` with media registry, save/load, proxy batching.
