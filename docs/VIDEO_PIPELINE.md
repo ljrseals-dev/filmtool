@@ -70,3 +70,6 @@ the recorded event is truthful. A malformed or modified ledger returns
 The ingest command uses the existing media registry and checksum-based
 duplicate detection. The extraction command expects the registered media ID
 shown by ingest.
+
+
+The ledger is append-only by Filmtool's write behavior, not immutable storage. Without an external signed checkpoint or trusted remote anchor, deletion or truncation of the final ledger records may not be detectable. Use signed/off-host checkpoints when chain-of-custody requirements demand resistance to privileged tampering.

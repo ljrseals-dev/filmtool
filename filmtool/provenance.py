@@ -27,6 +27,8 @@ def _event_hash(event: dict[str, Any]) -> str:
 
 def _ledger_path(project_root: str | Path, *, create: bool = False) -> Path:
     root = Path(project_root).expanduser().resolve()
+    if not root.is_dir():
+        raise ValueError("project root must exist and be a directory")
     metadata = root / ".filmtool"
     if metadata.is_symlink():
         raise ValueError("provenance directory must not be a symlink")

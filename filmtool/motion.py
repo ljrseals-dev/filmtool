@@ -19,6 +19,8 @@ def _validate_frame(frame: dict[str, Any], position: int) -> tuple[Fraction, lis
     source = frame.get("source", {})
     if not isinstance(source, dict):
         raise ValueError(f"pose frame {position} source metadata must be an object")
+    if source.get("coordinate_frame") != "camera" or source.get("units") != "metres":
+        raise ValueError(f"pose frame {position} must declare camera coordinates in metres")
     pts = source.get("pts")
     time_base = source.get("time_base")
     if isinstance(pts, bool) or not isinstance(pts, int) or not isinstance(time_base, str):
