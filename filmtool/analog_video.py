@@ -123,6 +123,6 @@ def analog_video_filter(clip) -> str:
     if cfg.scanline_strength:
         alpha = cfg.scanline_strength
         filters.append(
-            f"drawgrid=w=iw:h=2:t=1:c=black@{alpha:.8g}:replace=1"
+            f"drawgrid=w=iw*2:h=2:t=1:c=black@{alpha:.8g}:replace=1"
         )
     return ",".join(filters) + ("," if filters else "")
