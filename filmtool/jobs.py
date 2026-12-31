@@ -146,11 +146,11 @@ class JobQueue:
 
     def _recover_expired(self, db: sqlite3.Connection, now: str) -> None:
         expired = db.execute(
-            "SELECT id,attempts,max_attempts FROM jobs WHERE status='running' AND lease_expires_at < ?",
+            "SELECT id,attempts,max_attempts,cancel_requested FROM jobs WHERE status='running' AND lease_expires_at < ?",
             (now,),
         ).fetchall()
         for row in expired:
-            status = "failed" if row["attempts"] >= row["max_attempts"] else "queued"
+            status = "cancelled" if row["cancel_requested"] else ("failed" if row["attempts"] >= row["max_attempts"] else "queued")
             db.execute(
                 """UPDATE jobs SET status=?, lease_owner=NULL, lease_expires_at=NULL, updated_at=?,
                    error_code='worker_lease_expired', error_message='Worker lease expired'
