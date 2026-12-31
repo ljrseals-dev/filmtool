@@ -126,14 +126,28 @@ class TemplateDiscoveryWindow(tk.Toplevel):
 
     def _show_record(self, record):
         self.preview.delete("all")
-        self.preview.create_rectangle(0, 0, 1080, 150, fill="#151923", outline="")
-        self.preview.create_rectangle(12, 12, 300, 138, outline="#a7b0c0", width=2)
-        self.preview.create_text(24, 28, anchor="nw", fill="#f4f4f4",
-                                 text=record.title[:38], width=250,
-                                 font=("TkDefaultFont", 12, "bold"))
-        self.preview.create_text(24, 76, anchor="nw", fill="#c3c9d4",
-                                 text="ILLUSTRATIVE METADATA PREVIEW\nNot source footage · not a verified asset",
+        self.preview.create_rectangle(0, 0, 1080, 150, fill="#10131b", outline="")
+        # Original vector illustration, generated from primitives rather than film imagery.
+        self.preview.create_rectangle(0, 108, 1080, 150, fill="#252b38", outline="")
+        for x, height, width in ((18, 52, 44), (70, 76, 52), (132, 43, 38),
+                                 (178, 64, 48), (236, 35, 36), (282, 58, 50)):
+            self.preview.create_rectangle(x, 108-height, x+width, 108,
+                                          fill="#30394a", outline="#69758a")
+            for wx in range(x+7, x+width-4, 13):
+                self.preview.create_rectangle(wx, 108-height+9, wx+4, 108-height+14,
+                                              fill="#c2a56b", outline="")
+        self.preview.create_polygon(365, 0, 560, 0, 700, 108, 470, 108,
+                                    fill="#303044", outline="")
+        self.preview.create_oval(520, -105, 760, 135, fill="#62513e", outline="")
+        self.preview.create_rectangle(720, 12, 1068, 138, outline="#b4a078", width=2)
+        self.preview.create_text(744, 30, anchor="nw", fill="#f4e8ca",
+                                 text=record.title[:42], width=300,
+                                 font=("TkDefaultFont", 13, "bold"))
+        self.preview.create_text(744, 76, anchor="nw", fill="#e0cda5",
+                                 text="ILLUSTRATIVE SYNTHETIC PREVIEW\\nNo film stills · no source footage · no rights claim",
                                  font=("TkDefaultFont", 9))
+        self.preview.create_text(18, 12, anchor="nw", fill="#e4d6b5",
+                                 text="FILMTOOL / TEMPLATE STUDY", font=("TkDefaultFont", 8, "bold"))
         verification = "No rights approval recorded"
         if record.verification:
             verification = (f"Verification: {record.verification.status} by "
