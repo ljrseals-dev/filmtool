@@ -22,7 +22,7 @@ renderer is pluggable; every stage reports honest capability status.
 - **Local ASR captions** via `faster-whisper` (optional). SRT/VTT export.
 - **Proxy media generation**.
 - **Project model** — `Project` with media registry, save/load, proxy batching.
-- **Analog-video effects** — opt-in, non-destructive clip metadata for deterministic composite chroma bleed/noise and CRT-inspired scanlines, vignette and curvature through the existing FFmpeg graph. These are stylized effects, not physical NTSC/VHS reconstruction.
+- **Analog-video effects** — opt-in, non-destructive, versioned clip metadata and portable presets for deterministic composite chroma bleed/noise and CRT-inspired scanlines, vignette and curvature through the existing FFmpeg graph. These are stylized effects, not physical NTSC/VHS reconstruction.
 - **Clip effects** — opacity, x/y, scale, rotate and brightness/contrast/
   saturation via `set_effects(clip, ...)`; animated values are evaluated
   per frame.
