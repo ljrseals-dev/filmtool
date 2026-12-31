@@ -25,8 +25,10 @@ def _project(tmp_path):
     audio = otio.schema.Track(name="A1", kind=otio.schema.TrackKind.Audio)
     p.timeline.tracks.append(audio)
     video.append(_clip("picture"))
+    video.append(otio.schema.Gap(duration=otio.opentime.RationalTime(60, 24)))
     audio.append(otio.schema.Gap(duration=otio.opentime.RationalTime(12, 24)))
     audio.append(_clip("sound"))
+    audio.append(otio.schema.Gap(duration=otio.opentime.RationalTime(60, 24)))
     p.save()
     ids = timeline_inventory(p)
     return p, ids[0].clip_id, ids[1].clip_id
@@ -61,8 +63,9 @@ def test_linked_move_preserves_audio_video_offset_and_undo_redo(tmp_path):
     vi = next(i for i, x in enumerate(video) if isinstance(x, otio.schema.Clip))
     ai = next(i for i, x in enumerate(audio) if isinstance(x, otio.schema.Clip))
     assert _start(audio, ai) - _start(video, vi) == 12
-    assert _start(video, vi) == 10
+    assert _start(video, vi) == 60
     assert session.undo()
+    video = p.timeline.tracks[0]
     assert _start(video, next(i for i, x in enumerate(video) if isinstance(x, otio.schema.Clip))) == 0
     assert session.redo()
 
