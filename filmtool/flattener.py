@@ -26,7 +26,9 @@ import opentimelineio as otio
 
 from .effects import DEFAULTS, effect_expression, evaluate_effects, is_animated_effect
 from .paths import media_path
-from .mixing import chain_suffix, master_filters
+from .mixing import chain_suffix, master_filters, ALLOWED, _SAFE
+from .audio import AudioChain, FilterNode
+from .mixer import get_mixer
 from .color_grading import grade_filter, timeline_grade, timeline_lut
 
 _probe_cache: dict[str, bool] = {}
@@ -372,6 +374,134 @@ def _track_audio_flags(track: otio.schema.Track) -> tuple[bool, bool]:
     return muted, solo
 
 
+
+def _apply_mixer_state(tl, track_audio, filter_parts: list[str]) -> list[str]:
+    """Apply optional project mixer routing to audio labels in deterministic FFmpeg rendering."""
+    state = get_mixer(tl)
+    if state is None:
+        return [label for _, label in track_audio if label]
+    state.validate()
+    by_source = {}
+    for channel in state.channels.values():
+        for key in (channel.source_track or channel.id, channel.name):
+            by_source.setdefault(key, set()).add(channel.id)
+    incoming = {key: [] for key in state.channels}
+    unbound = []
+    bound = False
+    for track, label in track_audio:
+        if not label:
+            continue
+        metadata = track.metadata.get("filmtool") or {}
+        explicit = metadata.get("mixer_channel_id") if hasattr(metadata, "get") else None
+        candidates = {explicit} if explicit is not None else by_source.get(track.name, set())
+        if explicit is not None and (not isinstance(explicit, str) or explicit not in state.channels):
+            raise ValueError("track mixer_channel_id references an unknown mixer channel")
+        if len(candidates) > 1:
+            raise ValueError(f"ambiguous mixer channel binding for track {track.name!r}")
+        if candidates:
+            incoming[next(iter(candidates))].append(label)
+            bound = True
+        else:
+            unbound.append(label)
+    if not bound:
+        return [label for _, label in track_audio if label]
+
+    serial = 0
+    def apply(label, filters, tag):
+        nonlocal serial
+        if not filters:
+            return label
+        out = f"[{tag}_{serial}]"
+        serial += 1
+        filter_parts.append(f"{label}{filters}{out}")
+        return out
+
+    def combine(labels, tag):
+        nonlocal serial
+        labels = [x for x in labels if x]
+        if not labels:
+            return ""
+        if len(labels) == 1:
+            return labels[0]
+        out = f"[{tag}_{serial}]"
+        serial += 1
+        filter_parts.append(f"{''.join(labels)}amix=inputs={len(labels)}:duration=longest:normalize=0{out}")
+        return out
+
+    def inserts_for(channel):
+        nodes = []
+        for item in channel.inserts:
+            if not hasattr(item, "get"):
+                raise ValueError("mixer insert must be a mapping")
+            name, params = item.get("name"), item.get("params") or {}
+            if name not in ALLOWED or not hasattr(params, "items"):
+                raise ValueError(f"unsupported or malformed mixer insert: {name!r}")
+            clean = {str(k): str(v) for k, v in params.items()}
+            for key, value in clean.items():
+                if not (_SAFE.fullmatch(key) and _SAFE.fullmatch(value)):
+                    raise ValueError(f"unsafe mixer insert parameter: {key!r}={value!r}")
+            nodes.append(FilterNode(name, clean))
+        return AudioChain(nodes).compile_ffmpeg_af()
+
+    # Topological source-first order; validate() has already rejected cycles.
+    order, visited = [], set()
+    def visit(node):
+        if node in visited:
+            return
+        visited.add(node)
+        channel = state.get_channel(node)
+        targets = ([channel.output_id] if channel.output_id else [])
+        targets.extend(s.target_id for s in channel.sends if s.enabled)
+        for target in targets:
+            visit(target)
+        order.append(node)
+    for channel_id in state.channels:
+        visit(channel_id)
+    order.reverse()
+
+    incoming[state.master_id].extend(unbound)
+    master_inputs = []
+    for channel_id in order:
+        channel = state.get_channel(channel_id)
+        source = combine(incoming[channel_id], "mixer_bus")
+        if not source:
+            continue
+        insert_chain = inserts_for(channel)
+        if insert_chain:
+            source = apply(source, insert_chain + ",", "mixer_insert")
+
+        # Pre-fader sends tap after inserts, before the channel fader.
+        for index, send in enumerate(channel.sends):
+            if send.enabled and send.pre_fader:
+                tap = apply(source, f"volume={send.level_db:.12g}dB,", "mixer_send_pre")
+                incoming[send.target_id].append(tap)
+
+        audible = state.audible(channel_id)
+        gain = channel.gain_db
+        # Stereo balance keeps the centered signal at unity; the standalone
+        # constant_power_pan helper remains available for mono-source panning.
+        left = 1.0 if channel.pan >= 0 else 1.0 + channel.pan
+        right = 1.0 - channel.pan if channel.pan >= 0 else 1.0
+        fader = f"volume={gain:.12g}dB" if audible else "volume=0"
+        if channel.channel_count in (1, 2):
+            fader += f",pan=stereo|c0={left:.12g}*c0|c1={right:.12g}*c1"
+        main = apply(source, fader, "mixer_fader")
+
+        # Post-fader sends tap after gain and pan.
+        for index, send in enumerate(channel.sends):
+            if send.enabled and not send.pre_fader:
+                tap = apply(main, f"volume={send.level_db:.12g}dB,", "mixer_send_post")
+                incoming[send.target_id].append(tap)
+
+        if channel.kind == "master":
+            master_inputs.append(main)
+        else:
+            incoming[channel.output_id or state.master_id].append(main)
+
+    result = combine(master_inputs, "master_output")
+    return [result] if result else []
+
+
 def flatten_timeline(
     tl: otio.schema.Timeline,
     fps: float,
@@ -424,7 +554,7 @@ def flatten_timeline(
             segs.append(_Segment(gap, short))
 
     videos: list[str] = []
-    audios: list[str] = []
+    audios: list[tuple[otio.schema.Track, str]] = []
     audio_sources = [track for track, _ in video + sound]
     solo_active = any(
         solo and not muted
@@ -450,10 +580,10 @@ def flatten_timeline(
                               project_dir, i > 0, f"t{i}_", gpu_scale)
         videos.append(v)
         if a:
-            audios.append(with_track_chain(a, track, f"vchain{i}"))
+            audios.append((track, with_track_chain(a, track, f"vchain{i}")))
     for i, (track, segs) in enumerate(sound):
         a = _flatten_audio_track(segs, graph, filter_parts, project_dir, f"s{i}_")
-        audios.append(with_track_chain(a, track, f"achain{i}"))
+        audios.append((track, with_track_chain(a, track, f"achain{i}")))
 
     current = videos[0]
     for i, upper in enumerate(videos[1:], 1):
@@ -476,10 +606,14 @@ def flatten_timeline(
     else:
         filter_parts.append(f"{current}format=yuv420p[vout]")
 
-    mix = ""
-    if len(audios) > 1:
-        mix = f"amix=inputs={len(audios)}:duration=longest:normalize=0,"
-    filter_parts.append("".join(audios) + mix + master_filters(tl) + "[aout]")
+    mixer_audios = _apply_mixer_state(tl, audios, filter_parts)
+    if not mixer_audios:
+        raise ValueError("mixer routing produced no master audio")
+    if len(mixer_audios) > 1:
+        audio_mix = f"{''.join(mixer_audios)}amix=inputs={len(mixer_audios)}:duration=longest:normalize=0,"
+    else:
+        audio_mix = mixer_audios[0]
+    filter_parts.append(audio_mix + master_filters(tl) + "[aout]")
 
     graph.filter_complex = ";".join(filter_parts)
     return graph

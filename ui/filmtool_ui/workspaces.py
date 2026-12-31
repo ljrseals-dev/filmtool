@@ -16,6 +16,7 @@ from filmtool.audio import AudioChain
 from filmtool.effects import evaluate_effects, set_effects
 from filmtool.editor import timeline_inventory
 from filmtool.mixing import get_chain, set_chain
+from filmtool.mixer import MixerState, ChannelStrip, Send, get_mixer, set_mixer
 from filmtool.timeline import timeline_duration_seconds
 from filmtool.media import (
     find_missing_media, generate_thumbnail, ingest_media, list_media,
@@ -942,6 +943,246 @@ class TimelineWorkspace(ttk.Frame):
     def stop_playback(self):
         self.preview_panel.stop_playback()
 
+
+class MixerPanel(ttk.Frame):
+    """Project-bound horizontal mixer console with vertical channel faders."""
+    def __init__(self, master, on_log=None):
+        super().__init__(master, padding=8)
+        self.project = None
+        self.on_log = on_log or (lambda message: None)
+        self.state = None
+        self._updating = False
+        self._controls = {}
+
+        toolbar = ttk.Frame(self)
+        toolbar.pack(fill="x")
+        ttk.Button(toolbar, text="Refresh tracks", command=self.refresh).pack(side="left", padx=2)
+        self.status = tk.StringVar(value="Open a project to mix its tracks.")
+        ttk.Label(toolbar, textvariable=self.status).pack(side="right")
+
+        self.canvas = tk.Canvas(self, height=500, highlightthickness=0)
+        self.scroll_x = ttk.Scrollbar(self, orient="horizontal", command=self.canvas.xview)
+        self.canvas.configure(xscrollcommand=self.scroll_x.set)
+        self.canvas.pack(fill="both", expand=True, pady=(8, 0))
+        self.scroll_x.pack(fill="x")
+        self.strip_host = ttk.Frame(self.canvas)
+        self.canvas_window = self.canvas.create_window((0, 0), window=self.strip_host, anchor="nw")
+        self.strip_host.bind("<Configure>", self._update_scroll_region)
+        self.canvas.bind("<Configure>", self._resize_canvas_window)
+
+        ttk.Label(self, text="Offline FFmpeg mixer · edits persist to the active OTIO project. Peak meters, live playback, insert editing and automation transport are not yet implemented.", foreground="#9a6700", wraplength=1000).pack(fill="x", pady=(8, 0))
+
+    def _update_scroll_region(self, _event=None):
+        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+
+    def _resize_canvas_window(self, _event=None):
+        # Keep each strip at its natural width; only the height follows the viewport.
+        self.canvas.itemconfigure(self.canvas_window, height=max(450, self.canvas.winfo_height()))
+
+    def set_project(self, project):
+        self.project = project
+        self.refresh()
+
+    def _persist(self):
+        if self.project is None or self.project.timeline is None:
+            return
+        set_mixer(self.project.timeline, self.state)
+        self.project.save()
+        self.status.set("Mixer changes saved to project")
+        self.on_log("Audio mixer state saved.")
+
+    def refresh(self):
+        for child in self.strip_host.winfo_children():
+            child.destroy()
+        self._controls.clear()
+        if self.project is None or self.project.timeline is None:
+            self.status.set("Open a project to mix its tracks.")
+            return
+        timeline = self.project.timeline
+        try:
+            self.state = get_mixer(timeline) or MixerState()
+            if "master" not in self.state.channels:
+                self.state.add_channel(ChannelStrip("master", "Master", kind="master"))
+            for index, track in enumerate(timeline.tracks):
+                metadata = track.metadata.get("filmtool")
+                metadata = dict(metadata.items()) if metadata is not None and hasattr(metadata, "items") else {}
+                channel_id = metadata.get("mixer_channel_id") or f"track-{index}"
+                if channel_id not in self.state.channels:
+                    kind = "dialogue" if track.kind == "Audio" else "sfx"
+                    self.state.add_channel(ChannelStrip(
+                        channel_id, track.name or f"Track {index + 1}",
+                        kind=kind, source_track=track.name or None,
+                    ))
+                metadata["mixer_channel_id"] = channel_id
+                track.metadata["filmtool"] = metadata
+            set_mixer(timeline, self.state)
+            self.project.save()
+        except Exception as exc:
+            self.status.set(f"Mixer state error: {exc}")
+            messagebox.showerror("Audio Mixer", str(exc), parent=self)
+            return
+
+        for channel_id, channel in self.state.channels.items():
+            self._build_strip(channel_id, channel)
+        self.status.set(f"{len(self.state.channels)} channel strips · project state loaded")
+        self._update_scroll_region()
+
+    def _build_strip(self, channel_id, channel):
+        strip = ttk.LabelFrame(self.strip_host, text=f"{channel.name}\n{channel.kind}", padding=7)
+        strip.pack(side="left", fill="y", padx=4, pady=4)
+        ttk.Label(strip, text=channel.color).pack()
+        gain_text = tk.StringVar(value=f"{channel.gain_db:.1f} dB")
+        gain = tk.DoubleVar(value=channel.gain_db)
+        fader = ttk.Scale(
+            strip, from_=24.0, to=-120.0, orient="vertical", length=245,
+            variable=gain,
+            command=lambda value, cid=channel_id, text=gain_text: self._change_gain(cid, value, text),
+        )
+        ttk.Label(strip, text="+24 dB").pack()
+        fader.pack(padx=8, pady=5)
+        ttk.Label(strip, text="0 dB  ·  -60 dB  ·  -120 dB").pack()
+        fader.bind("<ButtonRelease-1>", lambda _event: self._persist())
+        fader.bind("<KeyRelease>", lambda _event: self._persist())
+        ttk.Label(strip, textvariable=gain_text).pack()
+
+        pan_text = tk.StringVar(value=self._pan_label(channel.pan))
+        pan = tk.DoubleVar(value=channel.pan)
+        ttk.Label(strip, text="BAL").pack(pady=(8, 0))
+        pan_scale = ttk.Scale(
+            strip, from_=-1.0, to=1.0, orient="horizontal", length=110,
+            variable=pan,
+            command=lambda value, cid=channel_id, text=pan_text: self._change_pan(cid, value, text),
+        )
+        pan_scale.pack()
+        pan_scale.bind("<ButtonRelease-1>", lambda _event: self._persist())
+        pan_scale.bind("<KeyRelease>", lambda _event: self._persist())
+
+        controls = ttk.Frame(strip)
+        controls.pack(fill="x", pady=(8, 2))
+        mute = ttk.Button(controls, text="M" if channel.muted else "Mute",
+                          command=lambda cid=channel_id: self._toggle(cid, "muted"))
+        solo = ttk.Button(controls, text="S" if channel.solo else "Solo",
+                          command=lambda cid=channel_id: self._toggle(cid, "solo"))
+        safe = ttk.Button(controls, text="Safe" if channel.solo_safe else "Solo Safe",
+                          command=lambda cid=channel_id: self._toggle(cid, "solo_safe"))
+        mute.pack(fill="x", pady=1)
+        solo.pack(fill="x", pady=1)
+        safe.pack(fill="x", pady=1)
+        ttk.Label(strip, text="INSERTS").pack(anchor="w", pady=(8, 0))
+        fx_text = tk.StringVar(value=self._fx_label(channel))
+        ttk.Label(strip, textvariable=fx_text, wraplength=145).pack(fill="x")
+        fx_buttons = ttk.Frame(strip)
+        fx_buttons.pack(fill="x", pady=2)
+        ttk.Button(fx_buttons, text="+ EQ", command=lambda cid=channel_id: self._add_insert(cid, "equalizer")).pack(side="left", expand=True, fill="x")
+        ttk.Button(fx_buttons, text="+ Comp", command=lambda cid=channel_id: self._add_insert(cid, "acompressor")).pack(side="left", expand=True, fill="x")
+        ttk.Button(strip, text="Clear FX", command=lambda cid=channel_id: self._clear_inserts(cid)).pack(fill="x")
+
+        route_values = [f"{item.name} ({item.id})" for item in self.state.channels.values() if item.id != channel_id]
+        route_lookup = {f"{item.name} ({item.id})": item.id for item in self.state.channels.values() if item.id != channel_id}
+        ttk.Label(strip, text="OUTPUT").pack(anchor="w", pady=(8, 0))
+        route_box = ttk.Combobox(strip, values=route_values, state="readonly", width=18)
+        current_route = channel.output_id or self.state.master_id
+        route_box.set(next((label for label, target in route_lookup.items() if target == current_route),
+                           f"Master ({self.state.master_id})"))
+        route_box.pack(fill="x")
+        route_box.bind("<<ComboboxSelected>>", lambda _event, cid=channel_id, box=route_box, lookup=route_lookup: self._route_to(cid, box.get(), lookup))
+
+        ttk.Label(strip, text="SEND").pack(anchor="w", pady=(6, 0))
+        send_box = ttk.Combobox(strip, values=route_values, state="readonly", width=18)
+        send_box.set("Choose destination")
+        send_box.pack(fill="x")
+        pre_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(strip, text="Pre-fader", variable=pre_var).pack(anchor="w")
+        ttk.Button(strip, text="Add -12 dB Send",
+                   command=lambda cid=channel_id, box=send_box, lookup=route_lookup, pre=pre_var:
+                   self._add_send(cid, box.get(), lookup, pre.get())).pack(fill="x", pady=2)
+        ttk.Button(strip, text="Reset", command=lambda cid=channel_id: self._reset(cid)).pack(fill="x", pady=(5, 0))
+        self._controls[channel_id] = {
+            "gain": gain, "gain_text": gain_text, "pan": pan, "pan_text": pan_text,
+            "mute": mute, "solo": solo, "safe": safe, "fx_text": fx_text,
+        }
+
+    @staticmethod
+    def _pan_label(value):
+        return "L" if value < -0.01 else "R" if value > 0.01 else "C"
+
+    def _change_gain(self, channel_id, value, label):
+        if self._updating:
+            return
+        channel = self.state.get_channel(channel_id)
+        channel.gain_db = round(float(value), 1)
+        label.set(f"{channel.gain_db:.1f} dB")
+
+    def _change_pan(self, channel_id, value, label):
+        if self._updating:
+            return
+        channel = self.state.get_channel(channel_id)
+        channel.pan = max(-1.0, min(1.0, round(float(value), 2)))
+        label.set(self._pan_label(channel.pan))
+
+
+    @staticmethod
+    def _fx_label(channel):
+        return ", ".join(item.get("name", "unknown") for item in channel.inserts) or "None"
+
+    def _add_insert(self, channel_id, name):
+        channel = self.state.get_channel(channel_id)
+        defaults = {
+            "equalizer": {"f": "1000", "t": "q", "w": "1", "g": "0"},
+            "acompressor": {"threshold": "-18dB", "ratio": "2", "attack": "20", "release": "250"},
+        }
+        channel.inserts.append({"name": name, "params": defaults[name]})
+        self._persist()
+        self._controls[channel_id]["fx_text"].set(self._fx_label(channel))
+
+    def _clear_inserts(self, channel_id):
+        self.state.get_channel(channel_id).inserts.clear()
+        self._persist()
+        self._controls[channel_id]["fx_text"].set("None")
+
+    def _route_to(self, channel_id, value, lookup):
+        target_id = lookup.get(value)
+        if target_id is None:
+            return
+        try:
+            self.state.set_output(channel_id, target_id)
+            self._persist()
+        except Exception as exc:
+            messagebox.showerror("Mixer Routing", str(exc), parent=self)
+            self.refresh()
+
+    def _add_send(self, channel_id, value, lookup, pre_fader):
+        target_id = lookup.get(value)
+        if target_id is None:
+            messagebox.showwarning("Mixer Send", "Choose a send destination first.", parent=self)
+            return
+        try:
+            self.state.add_send(channel_id, Send(target_id, -12.0, pre_fader=pre_fader))
+            self._persist()
+        except Exception as exc:
+            messagebox.showerror("Mixer Send", str(exc), parent=self)
+            self.refresh()
+
+    def _toggle(self, channel_id, attribute):
+        channel = self.state.get_channel(channel_id)
+        setattr(channel, attribute, not getattr(channel, attribute))
+        self._persist()
+        controls = self._controls[channel_id]
+        controls["mute"].configure(text="M" if channel.muted else "Mute")
+        controls["solo"].configure(text="S" if channel.solo else "Solo")
+        controls["safe"].configure(text="Safe" if channel.solo_safe else "Solo Safe")
+
+    def _reset(self, channel_id):
+        channel = self.state.get_channel(channel_id)
+        channel.gain_db, channel.pan = 0.0, 0.0
+        channel.muted = channel.solo = channel.solo_safe = False
+        channel.sends.clear()
+        channel.inserts.clear()
+        channel.automation.clear()
+        self._persist()
+        self.refresh()
+
+
 class ProductionWorkspace(ttk.Notebook):
     """One integrated notebook bound to a single open Filmtool project."""
 
@@ -956,6 +1197,7 @@ class ProductionWorkspace(ttk.Notebook):
         self.storyboard_panel = StoryboardPanel(self, on_change=self.refresh_storyboard)
         self.subtitle_panel = SubtitlePanel(self, on_log=self.on_log)
         self.inspector_panel = ClipInspector(self, on_change=self._clip_settings_changed)
+        self.mixer_panel = MixerPanel(self, on_log=self.on_log)
         self.timeline_panel.on_selection = self.inspector_panel.set_selection
         self.add(self.timeline_workspace, text="Timeline")
         self.add(self.media_panel, text="Media")
@@ -963,6 +1205,7 @@ class ProductionWorkspace(ttk.Notebook):
         self.add(self.storyboard_panel, text="Storyboard / Shots")
         self.add(self.subtitle_panel, text="Subtitles")
         self.add(self.inspector_panel, text="Audio & Effects")
+        self.add(self.mixer_panel, text="Audio Mixer")
 
     def set_project(self, project):
         self.timeline_workspace.set_project(project)
@@ -971,6 +1214,7 @@ class ProductionWorkspace(ttk.Notebook):
         self.storyboard_panel.set_project(project)
         self.subtitle_panel.set_project(project)
         self.inspector_panel.set_project(project)
+        self.mixer_panel.set_project(project)
 
     def _clip_settings_changed(self):
         self.timeline_panel.refresh()
