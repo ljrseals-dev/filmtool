@@ -16,6 +16,7 @@ from filmtool.audio import AudioChain
 from filmtool.effects import evaluate_effects, set_effects
 from filmtool.editor import timeline_inventory
 from filmtool.mixing import get_chain, set_chain
+from filmtool.mixer import MixerState, ChannelStrip, get_mixer, set_mixer
 from filmtool.timeline import timeline_duration_seconds
 from filmtool.media import (
     find_missing_media, generate_thumbnail, ingest_media, list_media,
@@ -942,6 +943,178 @@ class TimelineWorkspace(ttk.Frame):
     def stop_playback(self):
         self.preview_panel.stop_playback()
 
+
+class MixerPanel(ttk.Frame):
+    """Project-bound desktop channel mixer; edits persisted OTIO mixer state."""
+    def __init__(self, master, on_log=None):
+        super().__init__(master, padding=8)
+        self.project = None
+        self.on_log = on_log or (lambda message: None)
+        self.state = None
+        self._updating = False
+
+        toolbar = ttk.Frame(self)
+        toolbar.pack(fill="x")
+        ttk.Button(toolbar, text="Refresh tracks", command=self.refresh).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Reset selected", command=self.reset_selected).pack(side="left", padx=2)
+        self.status = tk.StringVar(value="Open a project to mix its tracks.")
+        ttk.Label(toolbar, textvariable=self.status).pack(side="right")
+
+        body = ttk.Panedwindow(self, orient="horizontal")
+        body.pack(fill="both", expand=True, pady=(8, 0))
+        left = ttk.Frame(body, padding=4)
+        right = ttk.Frame(body, padding=12)
+        body.add(left, weight=1)
+        body.add(right, weight=3)
+
+        ttk.Label(left, text="CHANNELS", font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
+        self.channels = tk.Listbox(left, exportselection=False, width=28, height=22)
+        self.channels.pack(fill="both", expand=True)
+        self.channels.bind("<<ListboxSelect>>", self.select_channel)
+
+        self.selected_title = tk.StringVar(value="Select a channel")
+        ttk.Label(right, textvariable=self.selected_title, font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
+        self.gain_value = tk.StringVar(value="0.0 dB")
+        ttk.Label(right, text="FADER / GAIN").pack(anchor="w", pady=(18, 2))
+        self.gain = tk.DoubleVar(value=0.0)
+        self.gain_scale = ttk.Scale(right, from_=-60.0, to=12.0, variable=self.gain,
+                                    command=self.change_gain)
+        self.gain_scale.pack(fill="x")
+        ttk.Label(right, textvariable=self.gain_value).pack(anchor="e")
+
+        ttk.Label(right, text="STEREO BALANCE").pack(anchor="w", pady=(18, 2))
+        self.pan_value = tk.StringVar(value="Center")
+        self.pan = tk.DoubleVar(value=0.0)
+        self.pan_scale = ttk.Scale(right, from_=-1.0, to=1.0, variable=self.pan,
+                                   command=self.change_pan)
+        self.pan_scale.pack(fill="x")
+        ttk.Label(right, textvariable=self.pan_value).pack(anchor="e")
+
+        controls = ttk.Frame(right)
+        controls.pack(anchor="w", pady=18)
+        self.mute_button = ttk.Button(controls, text="Mute", command=lambda: self.toggle("muted"))
+        self.solo_button = ttk.Button(controls, text="Solo", command=lambda: self.toggle("solo"))
+        self.safe_button = ttk.Button(controls, text="Solo Safe", command=lambda: self.toggle("solo_safe"))
+        for button in (self.mute_button, self.solo_button, self.safe_button):
+            button.pack(side="left", padx=(0, 8))
+        ttk.Label(right, text="Changes are saved to the active OTIO project and used by offline FFmpeg rendering.").pack(anchor="w", pady=(12, 2))
+        ttk.Label(right, text="Metering, live playback control, insert editor and transport automation are not yet implemented.", foreground="#9a6700").pack(anchor="w")
+
+    def set_project(self, project):
+        self.project = project
+        self.refresh()
+
+    def _persist(self):
+        if self.project is None or self.project.timeline is None:
+            return
+        set_mixer(self.project.timeline, self.state)
+        self.project.save()
+        self.status.set("Mixer saved to project")
+        self.on_log("Audio mixer state saved.")
+
+    def refresh(self):
+        self.channels.delete(0, "end")
+        if self.project is None or self.project.timeline is None:
+            self.status.set("Open a project to mix its tracks.")
+            return
+        timeline = self.project.timeline
+        try:
+            self.state = get_mixer(timeline) or MixerState()
+            if "master" not in self.state.channels:
+                self.state.add_channel(ChannelStrip("master", "Master", kind="master"))
+            for index, track in enumerate(timeline.tracks):
+                metadata = track.metadata.get("filmtool")
+                metadata = dict(metadata.items()) if metadata is not None and hasattr(metadata, "items") else {}
+                channel_id = metadata.get("mixer_channel_id") or f"track-{index}"
+                if channel_id not in self.state.channels:
+                    kind = "dialogue" if track.kind == "Audio" else "sfx"
+                    self.state.add_channel(ChannelStrip(
+                        channel_id, track.name or f"Track {index + 1}",
+                        kind=kind, source_track=track.name or None,
+                    ))
+                metadata["mixer_channel_id"] = channel_id
+                track.metadata["filmtool"] = metadata
+            set_mixer(timeline, self.state)
+            self.project.save()
+        except Exception as exc:
+            self.status.set(f"Mixer state error: {exc}")
+            messagebox.showerror("Audio Mixer", str(exc), parent=self)
+            return
+        for channel in self.state.channels.values():
+            self.channels.insert("end", f"{channel.name}  [{channel.kind}]")
+        self._channel_ids = list(self.state.channels)
+        self.status.set(f"{len(self._channel_ids)} channels · project state loaded")
+        if self._channel_ids:
+            self.channels.selection_set(0)
+            self._show_channel(self._channel_ids[0])
+
+    def _selected_id(self):
+        selected = self.channels.curselection()
+        if not selected or not hasattr(self, "_channel_ids"):
+            return None
+        return self._channel_ids[selected[0]]
+
+    def select_channel(self, _event=None):
+        channel_id = self._selected_id()
+        if channel_id:
+            self._show_channel(channel_id)
+
+    def _show_channel(self, channel_id):
+        channel = self.state.get_channel(channel_id)
+        self._updating = True
+        self.selected_title.set(f"{channel.name}  ·  {channel.id}")
+        self.gain.set(channel.gain_db)
+        self.pan.set(channel.pan)
+        self.gain_value.set(f"{channel.gain_db:.1f} dB")
+        self.pan_value.set("Left" if channel.pan < -0.01 else "Right" if channel.pan > 0.01 else "Center")
+        self.mute_button.configure(text="Unmute" if channel.muted else "Mute")
+        self.solo_button.configure(text="Unsolo" if channel.solo else "Solo")
+        self.safe_button.configure(text="Disable Solo Safe" if channel.solo_safe else "Solo Safe")
+        self._updating = False
+
+    def change_gain(self, value):
+        if self._updating:
+            return
+        channel_id = self._selected_id()
+        if channel_id:
+            channel = self.state.get_channel(channel_id)
+            channel.gain_db = round(float(value), 1)
+            self.gain_value.set(f"{channel.gain_db:.1f} dB")
+            self._persist()
+
+    def change_pan(self, value):
+        if self._updating:
+            return
+        channel_id = self._selected_id()
+        if channel_id:
+            channel = self.state.get_channel(channel_id)
+            channel.pan = max(-1.0, min(1.0, round(float(value), 2)))
+            self.pan_value.set("Left" if channel.pan < -0.01 else "Right" if channel.pan > 0.01 else "Center")
+            self._persist()
+
+    def toggle(self, attribute):
+        channel_id = self._selected_id()
+        if not channel_id:
+            return
+        channel = self.state.get_channel(channel_id)
+        setattr(channel, attribute, not getattr(channel, attribute))
+        self._persist()
+        self._show_channel(channel_id)
+
+    def reset_selected(self):
+        channel_id = self._selected_id()
+        if not channel_id:
+            return
+        channel = self.state.get_channel(channel_id)
+        channel.gain_db, channel.pan = 0.0, 0.0
+        channel.muted = channel.solo = channel.solo_safe = False
+        channel.sends.clear()
+        channel.inserts.clear()
+        channel.automation.clear()
+        self._persist()
+        self._show_channel(channel_id)
+
+
 class ProductionWorkspace(ttk.Notebook):
     """One integrated notebook bound to a single open Filmtool project."""
 
@@ -956,6 +1129,7 @@ class ProductionWorkspace(ttk.Notebook):
         self.storyboard_panel = StoryboardPanel(self, on_change=self.refresh_storyboard)
         self.subtitle_panel = SubtitlePanel(self, on_log=self.on_log)
         self.inspector_panel = ClipInspector(self, on_change=self._clip_settings_changed)
+        self.mixer_panel = MixerPanel(self, on_log=self.on_log)
         self.timeline_panel.on_selection = self.inspector_panel.set_selection
         self.add(self.timeline_workspace, text="Timeline")
         self.add(self.media_panel, text="Media")
@@ -963,6 +1137,7 @@ class ProductionWorkspace(ttk.Notebook):
         self.add(self.storyboard_panel, text="Storyboard / Shots")
         self.add(self.subtitle_panel, text="Subtitles")
         self.add(self.inspector_panel, text="Audio & Effects")
+        self.add(self.mixer_panel, text="Audio Mixer")
 
     def set_project(self, project):
         self.timeline_workspace.set_project(project)
@@ -971,6 +1146,7 @@ class ProductionWorkspace(ttk.Notebook):
         self.storyboard_panel.set_project(project)
         self.subtitle_panel.set_project(project)
         self.inspector_panel.set_project(project)
+        self.mixer_panel.set_project(project)
 
     def _clip_settings_changed(self):
         self.timeline_panel.refresh()
