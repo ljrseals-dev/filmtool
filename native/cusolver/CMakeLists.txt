@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.24)
+project(filmtool_cusolver LANGUAGES CXX CUDA)
+find_package(CUDAToolkit REQUIRED)
+add_library(filmtool_cusolver SHARED cusolver_rgb_fit.cu)
+target_compile_features(filmtool_cusolver PRIVATE cxx_std_17)
+set_target_properties(filmtool_cusolver PROPERTIES CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED YES POSITION_INDEPENDENT_CODE ON OUTPUT_NAME filmtool_cusolver)
+target_link_libraries(filmtool_cusolver PRIVATE CUDA::cudart CUDA::cusolver CUDA::cublas)
