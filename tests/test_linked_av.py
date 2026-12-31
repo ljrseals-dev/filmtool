@@ -63,11 +63,15 @@ def test_linked_move_preserves_audio_video_offset_and_undo_redo(tmp_path):
     vi = next(i for i, x in enumerate(video) if isinstance(x, otio.schema.Clip))
     ai = next(i for i, x in enumerate(audio) if isinstance(x, otio.schema.Clip))
     assert _start(audio, ai) - _start(video, vi) == 12
-    assert _start(video, vi) == 60
+    assert _start(video, vi) == 10
     assert session.undo()
     video = p.timeline.tracks[0]
     assert _start(video, next(i for i, x in enumerate(video) if isinstance(x, otio.schema.Clip))) == 0
     assert session.redo()
+    video = p.timeline.tracks[0]
+    audio = p.timeline.tracks[1]
+    assert _start(video, next(i for i, x in enumerate(video) if isinstance(x, otio.schema.Clip))) == 10
+    assert _start(audio, next(i for i, x in enumerate(audio) if isinstance(x, otio.schema.Clip))) == 22
 
 
 def test_linked_trim_changes_both_streams_atomically(tmp_path):
