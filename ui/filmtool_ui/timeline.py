@@ -37,6 +37,7 @@ class TimelinePanel(ttk.Frame):
         self.on_change = on_change
         self.on_selection = on_selection
         self.selected_clip_id = None
+        self.selected_clip_ids = []
         self.playhead_seconds = 0.0
         self.zoom = 80.0
         self._clip_boxes = {}
@@ -64,6 +65,10 @@ class TimelinePanel(ttk.Frame):
         self.mute_button.pack(side="left", padx=2)
         self.solo_button = ttk.Button(toolbar, text="Solo track", command=self.toggle_solo)
         self.solo_button.pack(side="left", padx=2)
+        self.link_button = ttk.Button(toolbar, text="Link selected A/V", command=self.link_selected_av, state="disabled")
+        self.link_button.pack(side="left", padx=2)
+        self.unlink_button = ttk.Button(toolbar, text="Unlink A/V", command=self.unlink_selected_av, state="disabled")
+        self.unlink_button.pack(side="left", padx=2)
 
         nlebar = ttk.Frame(self, padding=(8, 0, 8, 5))
         nlebar.pack(fill="x")
@@ -205,7 +210,7 @@ class TimelinePanel(ttk.Frame):
                     if location is None:
                         cursor += duration
                         continue
-                    selected = location.clip_id == self.selected_clip_id
+                    selected = location.clip_id in self.selected_clip_ids or location.clip_id == self.selected_clip_id
                     fill = "#245f9e" if selected else ("#326b58" if track.kind == otio.schema.TrackKind.Audio else "#465b83")
                     outline = "#f0c674" if selected else "#7890b5"
                     self.canvas.create_rectangle(x1, y + 5, x2, y + 43, fill=fill, outline=outline, width=2 if selected else 1, tags=("clip", f"clip:{location.clip_id}"))
@@ -225,6 +230,8 @@ class TimelinePanel(ttk.Frame):
     def _update_selection_label(self) -> None:
         if not self.selected_clip_id or self.project is None:
             self.selection_label.configure(text="No clip selected")
+            self.link_button.state(["disabled"])
+            self.unlink_button.state(["disabled"])
             for button in (self.mute_button, self.solo_button, self.visibility_button, self.lock_button):
                 button.state(["disabled"])
             return
@@ -235,7 +242,17 @@ class TimelinePanel(ttk.Frame):
             for button in (self.mute_button, self.solo_button, self.visibility_button, self.lock_button):
                 button.state(["disabled"])
             return
-        self.selection_label.configure(text=f"{entry.name or entry.clip_id[:8]} · {entry.duration_frames} frames")
+        selected_entries = [x for x in timeline_inventory(self.project) if x.clip_id in self.selected_clip_ids]
+        if len(selected_entries) > 1:
+            self.selection_label.configure(text=f"{len(selected_entries)} clips selected")
+        else:
+            self.selection_label.configure(text=f"{entry.name or entry.clip_id[:8]} · {entry.duration_frames} frames")
+        self.link_button.state(["!disabled"] if len(selected_entries) == 2 else ["disabled"])
+        try:
+            from filmtool.linked import linked_clip_ids
+            self.unlink_button.state(["!disabled"] if len(linked_clip_ids(self.project, entry.clip_id)) == 2 else ["disabled"])
+        except (ValueError, KeyError):
+            self.unlink_button.state(["disabled"])
         self.mute_button.state(["!disabled"])
         self.solo_button.state(["!disabled"])
         self.lock_button.state(["!disabled"])
@@ -276,7 +293,15 @@ class TimelinePanel(ttk.Frame):
                     break
             if selected:
                 break
-        self.selected_clip_id = selected
+        if event.state & 0x0001 and selected:
+            if selected in self.selected_clip_ids:
+                self.selected_clip_ids.remove(selected)
+            else:
+                self.selected_clip_ids.append(selected)
+            self.selected_clip_id = selected if selected in self.selected_clip_ids else (self.selected_clip_ids[-1] if self.selected_clip_ids else None)
+        else:
+            self.selected_clip_id = selected
+            self.selected_clip_ids = [selected] if selected else []
         self._drag_origin = (selected, x, y) if selected else None
         self.refresh()
         if self.on_selection:
@@ -331,6 +356,7 @@ class TimelinePanel(ttk.Frame):
         try:
             self._apply("ripple_delete_clip", entry.clip_id)
             self.selected_clip_id = None
+            self.selected_clip_ids = []
             self.status.configure(text="Clip removed; following items closed the gap.")
             self._notify()
         except Exception as exc:
@@ -497,6 +523,40 @@ class TimelinePanel(ttk.Frame):
             self._run_nle(operation, entry.track_index, at_frame, new_item)
         except Exception as exc:
             self.status.configure(text=f"Insert/overwrite rejected: {exc}")
+
+    def link_selected_av(self) -> None:
+        """Link exactly one selected video clip and one selected audio clip."""
+        if self.project is None or len(self.selected_clip_ids) != 2:
+            self.status.configure(text="Select exactly one video clip and one audio clip (Shift-click).")
+            return
+        entries = [next((x for x in timeline_inventory(self.project) if x.clip_id == clip_id), None) for clip_id in self.selected_clip_ids]
+        if any(x is None for x in entries):
+            self.status.configure(text="Selection is stale; refresh the timeline.")
+            return
+        video = [x for x in entries if self.project.timeline.tracks[x.track_index].kind == otio.schema.TrackKind.Video]
+        audio = [x for x in entries if self.project.timeline.tracks[x.track_index].kind == otio.schema.TrackKind.Audio]
+        if len(video) != 1 or len(audio) != 1:
+            self.status.configure(text="Link requires exactly one video and one audio clip.")
+            return
+        try:
+            self._apply("link_av", video[0].clip_id, audio[0].clip_id)
+            self.status.configure(text="Audio/video clips linked. Shift-click both clips to select them.")
+            self._notify()
+        except Exception as exc:
+            self.status.configure(text=f"Link rejected: {exc}")
+
+    def unlink_selected_av(self) -> None:
+        """Remove the selected clip's persisted A/V association."""
+        entry = self._selected_entry()
+        if entry is None:
+            self.status.configure(text="Select a linked clip before unlinking.")
+            return
+        try:
+            self._apply("unlink_av", entry.clip_id)
+            self.status.configure(text="Audio/video link removed; clip placement is unchanged.")
+            self._notify()
+        except Exception as exc:
+            self.status.configure(text=f"Unlink rejected: {exc}")
 
     def _selected_entry(self):
         if self.project is None or not self.selected_clip_id:
