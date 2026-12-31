@@ -476,12 +476,13 @@ def _apply_mixer_state(tl, track_audio, filter_parts: list[str]) -> list[str]:
                 tap = apply(source, f"volume={send.level_db:.12g}dB,", "mixer_send_pre")
                 incoming[send.target_id].append(tap)
 
-        gain = channel.gain_db if state.audible(channel_id) else -120.0
+        audible = state.audible(channel_id)
+        gain = channel.gain_db
         # Stereo balance keeps the centered signal at unity; the standalone
         # constant_power_pan helper remains available for mono-source panning.
         left = 1.0 if channel.pan >= 0 else 1.0 + channel.pan
         right = 1.0 - channel.pan if channel.pan >= 0 else 1.0
-        fader = f"volume={gain:.12g}dB"
+        fader = f"volume={gain:.12g}dB" if audible else "volume=0"
         if channel.channel_count in (1, 2):
             fader += f",pan=stereo|c0={left:.12g}*c0|c1={right:.12g}*c1"
         main = apply(source, fader, "mixer_fader")
