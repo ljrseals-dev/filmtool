@@ -27,7 +27,7 @@ import opentimelineio as otio
 from .effects import DEFAULTS, effect_expression, evaluate_effects, is_animated_effect
 from .paths import media_path
 from .mixing import chain_suffix, master_filters
-from .color_grading import grade_filter, timeline_grade
+from .color_grading import grade_filter, timeline_grade, timeline_lut
 
 _probe_cache: dict[str, bool] = {}
 
@@ -459,6 +459,16 @@ def flatten_timeline(
     for i, upper in enumerate(videos[1:], 1):
         filter_parts.append(f"{current}{upper}overlay=0:0:format=auto[comp{i}]")
         current = f"[comp{i}]"
+    lut = timeline_lut(tl)
+    if lut is not None:
+        lut_path, lut_intensity = lut
+        if lut_intensity > 0.0:
+            filter_parts.append(f"{current}split=2[lut_base][lut_source]")
+            filter_parts.append(f"[lut_source]lut3d=file='{lut_path}'[lut_processed]")
+            filter_parts.append(
+                f"[lut_base][lut_processed]blend=all_expr='A*(1-{lut_intensity:.12g})+B*{lut_intensity:.12g}'[lut_mix]"
+            )
+            current = "[lut_mix]"
     grade = timeline_grade(tl)
     grade_chain = grade_filter(grade) if grade is not None else ""
     if grade_chain:
