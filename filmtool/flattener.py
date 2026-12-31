@@ -463,17 +463,17 @@ def _apply_mixer_state(tl, track_audio, filter_parts: list[str]) -> list[str]:
     master_inputs = []
     for channel_id in order:
         channel = state.get_channel(channel_id)
-        source = combine(incoming[channel_id], f"bus_{channel_id}")
+        source = combine(incoming[channel_id], "mixer_bus")
         if not source:
             continue
         insert_chain = inserts_for(channel)
         if insert_chain:
-            source = apply(source, insert_chain + ",", f"insert_{channel_id}")
+            source = apply(source, insert_chain + ",", "mixer_insert")
 
         # Pre-fader sends tap after inserts, before the channel fader.
         for index, send in enumerate(channel.sends):
             if send.enabled and send.pre_fader:
-                tap = apply(source, f"volume={send.level_db:.12g}dB,", f"sendpre_{channel_id}_{index}")
+                tap = apply(source, f"volume={send.level_db:.12g}dB,", "mixer_send_pre")
                 incoming[send.target_id].append(tap)
 
         gain = channel.gain_db if state.audible(channel_id) else -120.0
@@ -484,12 +484,12 @@ def _apply_mixer_state(tl, track_audio, filter_parts: list[str]) -> list[str]:
         fader = f"volume={gain:.12g}dB"
         if channel.channel_count in (1, 2):
             fader += f",pan=stereo|c0={left:.12g}*c0|c1={right:.12g}*c1"
-        main = apply(source, fader, f"fader_{channel_id}")
+        main = apply(source, fader, "mixer_fader")
 
         # Post-fader sends tap after gain and pan.
         for index, send in enumerate(channel.sends):
             if send.enabled and not send.pre_fader:
-                tap = apply(main, f"volume={send.level_db:.12g}dB,", f"sendpost_{channel_id}_{index}")
+                tap = apply(main, f"volume={send.level_db:.12g}dB,", "mixer_send_post")
                 incoming[send.target_id].append(tap)
 
         if channel.kind == "master":
