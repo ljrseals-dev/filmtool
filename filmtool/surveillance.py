@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from uuid import uuid4
 from fractions import Fraction
 from typing import Any
 
@@ -85,7 +86,7 @@ class MotionDetector:
             if area < self.min_area:
                 continue
             event = {
-                "event_id": f"motion-{frame_index}-{label}",
+                "event_id": f"motion-{uuid4()}",
                 "event_type": "motion_region",
                 "review_status": "pending",
                 "frame_index": frame_index,
