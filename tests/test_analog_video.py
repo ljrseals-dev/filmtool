@@ -86,7 +86,7 @@ def test_vhs_preset_compiles_tape_degradation_stages_deterministically():
     set_analog_video(item, preset="vhs_worn")
     first = analog_video_filter(item, stage="tape")
     assert first == analog_video_filter(item, stage="tape")
-    assert "lowpass=" in first
+    assert "gblur=" in first
     assert "noise=" in first
     assert "wave=" in first
     assert "drawbox=" in first
@@ -101,9 +101,9 @@ def test_tape_generation_loss_is_cumulative_and_monotonic():
     one_filter = analog_video_filter(one, stage="tape")
     three_filter = analog_video_filter(three, stage="tape")
     assert one_filter != three_filter
-    assert "lowpass=" in one_filter and "lowpass=" in three_filter
-    assert float(three_filter.split("lowpass=f=")[1].split(",")[0]) < float(
-        one_filter.split("lowpass=f=")[1].split(",")[0]
+    assert "gblur=" in one_filter and "gblur=" in three_filter
+    assert float(three_filter.split("gblur=sigma=")[1].split(",")[0]) > float(
+        one_filter.split("gblur=sigma=")[1].split(",")[0]
     )
 
 
