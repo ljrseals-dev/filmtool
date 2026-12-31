@@ -185,7 +185,11 @@ class MixerState:
         if channel.kind == "master" and any(c.kind == "master" for c in self.channels.values()):
             raise ValueError("mixer may contain only one master channel")
         self.channels[channel.id] = channel
-        self.validate()
+        try:
+            self.validate()
+        except Exception:
+            self.channels.pop(channel.id, None)
+            raise
 
     def get_channel(self, channel_id: str) -> ChannelStrip:
         try:
