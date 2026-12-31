@@ -181,9 +181,11 @@ def _add_segment(
             )
         # Analog-video treatment is clip-local and precedes track compositing.
         analog_signal = analog_video_filter(seg.item, stage="signal")
+        analog_tape = analog_video_filter(seg.item, stage="tape")
         analog_display = analog_video_filter(seg.item, stage="display")
         analog_display_suffix = f"{analog_display}," if analog_display else ","
         grade += (analog_signal + ",") if analog_signal else ""
+        grade += (analog_tape + ",") if analog_tape else ""
         transform_animated = any(
             is_animated_effect(seg.item, name)
             for name in ("opacity", "x", "y", "scale", "rotate")
