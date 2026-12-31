@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import shutil
+import tempfile
 import subprocess
 from dataclasses import asdict, dataclass
 from fractions import Fraction
@@ -149,14 +151,20 @@ def extract_video_frame(project: Project, media_id: str, frame_index: int, desti
     if not binary:
         raise FileNotFoundError(f"ffmpeg executable not found: {ffmpeg}")
     select_expr = f"select=eq(n\\,{frame_index})"
-    command = [binary, "-hide_banner", "-v", "error", "-i", str(source),
-               "-map", f"0:{stream_index}", "-vf", select_expr, "-vsync", "0",
-               "-frames:v", "1", "-f", "image2", str(output)]
+    fd, temporary_name = tempfile.mkstemp(
+        prefix=f".{output.stem}.", suffix=output.suffix or ".png", dir=str(output.parent)
+    )
+    os.close(fd)
+    temporary = Path(temporary_name)
     try:
+        command = [binary, "-hide_banner", "-v", "error", "-i", str(source),
+                   "-map", f"0:{stream_index}", "-vf", select_expr, "-vsync", "0",
+                   "-frames:v", "1", "-f", "image2", str(temporary)]
         subprocess.run(command, capture_output=True, text=True, check=True, timeout=timeout)
-        if not output.is_file() or output.stat().st_size == 0:
+        if not temporary.is_file() or temporary.stat().st_size == 0:
             raise RuntimeError("FFmpeg completed without producing a frame")
-        output_hash = sha256_file(output)
+        output_hash = sha256_file(temporary)
+        os.replace(temporary, output)
         source_hash = entry.metadata.get("sha256") or sha256_file(source)
         artifact_id = f"{media_id}:frame:{stream_index}:{frame_index}"
         event = append_event(
@@ -170,7 +178,6 @@ def extract_video_frame(project: Project, media_id: str, frame_index: int, desti
         return {"artifact_id": artifact_id, "output_path": str(output),
                 "output_sha256": output_hash, "frame": frame.to_dict(),
                 "provenance_event_hash": event["event_hash"]}
-    except Exception:
-        if output.exists():
-            output.unlink()
-        raise
+    finally:
+        if temporary.exists():
+            temporary.unlink()
