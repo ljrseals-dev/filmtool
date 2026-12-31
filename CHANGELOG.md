@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0 (unreleased)
+
+- Added a validated OTIO-persisted mixer state model for channel strips, sends, routing DAGs, constant-power pan, mute/solo/solo-safe, and frame-addressed automation lanes.
+- Added deterministic routing feedback-loop rejection and metadata round-trip tests. This is the mixer control/state foundation only; it is not yet wired into FFmpeg audio rendering or the desktop console.
+
 ## 0.11.0 (unreleased)
 
 - Added per-frame FFmpeg evaluation for keyframed opacity, position, scale, rotation and color-grade parameters.
