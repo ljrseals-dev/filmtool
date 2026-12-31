@@ -195,7 +195,7 @@ def test_project_mixer_sends_and_submix_route_to_master():
     set_mixer(tl, state)
     graph = flatten_timeline(tl, FPS, 64, 36).filter_complex
     assert "volume=-18dB" in graph
-    assert "amix=inputs=2" in graph
+    assert "amix=inputs=3" in graph
     assert graph.index("mixer_send_pre_") < graph.index("mixer_fader_")
 
 
