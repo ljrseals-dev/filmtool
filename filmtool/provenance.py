@@ -25,15 +25,21 @@ def _event_hash(event: dict[str, Any]) -> str:
     return hashlib.sha256(_canonical(payload)).hexdigest()
 
 
-def _ledger_path(project_root: str | Path) -> Path:
+def _ledger_path(project_root: str | Path, *, create: bool = False) -> Path:
     root = Path(project_root).expanduser().resolve()
     metadata = root / ".filmtool"
     if metadata.is_symlink():
         raise ValueError("provenance directory must not be a symlink")
-    metadata.mkdir(parents=True, exist_ok=True)
+    if create:
+        metadata.mkdir(parents=True, exist_ok=True)
+    if metadata.exists() and not metadata.is_dir():
+        raise ValueError("provenance metadata path is not a directory")
     if metadata.resolve().parent != root:
         raise ValueError("provenance directory escapes project root")
-    return metadata / "provenance.jsonl"
+    ledger = metadata / "provenance.jsonl"
+    if ledger.is_symlink():
+        raise ValueError("provenance ledger must not be a symlink")
+    return ledger
 
 
 def read_events(project_root: str | Path) -> list[dict[str, Any]]:
@@ -87,7 +93,7 @@ def append_event(project_root: str | Path, event_type: str, *, artifact_id: str,
     for label, digest in (("source_sha256", source_sha256), ("output_sha256", output_sha256)):
         if digest is not None and (len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower())):
             raise ValueError(f"{label} must be a 64-character SHA-256 hex digest")
-    path = _ledger_path(project_root)
+    path = _ledger_path(project_root, create=True)
     verification = verify_ledger(project_root)
     if verification["status"] == "INSUFFICIENT_EVIDENCE":
         raise ValueError(f"refusing to extend invalid provenance ledger: {verification['error']}")
