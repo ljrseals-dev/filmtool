@@ -235,3 +235,46 @@ def test_project_mixer_fader_changes_decoded_render_level(tmp_path):
     base_rms = math.sqrt(sum(x * x for x in base_samples) / len(base_samples))
     mixed_rms = math.sqrt(sum(x * x for x in mixed_samples) / len(mixed_samples))
     assert mixed_rms / base_rms == pytest.approx(10 ** (-6 / 20), abs=0.06)
+
+
+
+def test_project_mixer_insert_order_and_post_fader_send():
+    video = clip("picture-with-audio.mp4", 0, 2)
+    music = clip("music.wav", 0, 2)
+    tl = with_audio_track(video, music)
+    tl.tracks[1].name = "Music"
+    state = MixerState()
+    state.add_channel(ChannelStrip("master", "Master", kind="master"))
+    state.add_channel(ChannelStrip("fx", "FX Bus", kind="submix", output_id="master"))
+    state.add_channel(ChannelStrip(
+        "music", "Music", kind="music", source_track="Music",
+        output_id="master", gain_db=-3.0,
+        inserts=[
+            {"name": "equalizer", "params": {"f": "1000", "t": "q", "w": "1", "g": "2"}},
+            {"name": "acompressor", "params": {"threshold": "-18dB", "ratio": "2"}},
+        ],
+        sends=[Send("fx", -12.0, pre_fader=False)],
+    ))
+    set_mixer(tl, state)
+    graph = flatten_timeline(tl, FPS, 64, 36).filter_complex
+    eq = graph.index("equalizer=")
+    comp = graph.index("acompressor=")
+    fader = graph.index("mixer_fader_")
+    send = graph.index("mixer_send_post_")
+    assert eq < comp < fader < send
+
+
+def test_project_mixer_mute_is_exact_volume_zero():
+    video = clip("picture-with-audio.mp4", 0, 2)
+    music = clip("music.wav", 0, 2)
+    tl = with_audio_track(video, music)
+    tl.tracks[1].name = "Music"
+    state = MixerState()
+    state.add_channel(ChannelStrip("master", "Master", kind="master"))
+    state.add_channel(ChannelStrip(
+        "music", "Music", kind="music", source_track="Music",
+        muted=True, output_id="master",
+    ))
+    set_mixer(tl, state)
+    graph = flatten_timeline(tl, FPS, 64, 36).filter_complex
+    assert "volume=0" in graph
