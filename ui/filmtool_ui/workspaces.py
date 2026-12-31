@@ -1034,11 +1034,13 @@ class MixerPanel(ttk.Frame):
         gain_text = tk.StringVar(value=f"{channel.gain_db:.1f} dB")
         gain = tk.DoubleVar(value=channel.gain_db)
         fader = ttk.Scale(
-            strip, from_=12.0, to=-60.0, orient="vertical", length=245,
+            strip, from_=24.0, to=-120.0, orient="vertical", length=245,
             variable=gain,
             command=lambda value, cid=channel_id, text=gain_text: self._change_gain(cid, value, text),
         )
+        ttk.Label(strip, text="+24 dB").pack()
         fader.pack(padx=8, pady=5)
+        ttk.Label(strip, text="0 dB  ·  -60 dB  ·  -120 dB").pack()
         fader.bind("<ButtonRelease-1>", lambda _event: self._persist())
         fader.bind("<KeyRelease>", lambda _event: self._persist())
         ttk.Label(strip, textvariable=gain_text).pack()
