@@ -10,6 +10,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from filmtool import FFmpegRenderer, Project, RenderManager
 from .assistant import open_assistant
+from .discovery import TemplateDiscoveryWindow
 from .workspaces import ProductionWorkspace
 from filmtool.localization import ui_text
 
@@ -32,6 +33,7 @@ class App:
         self.root, self.project = root, None
         self.results: queue.Queue = queue.Queue()
         self.assistant_window = None
+        self.discovery_window = None
         self.assistant_output = None
         self.undo_token = None
         self.root = root
@@ -50,6 +52,7 @@ class App:
             button.pack(side="left", padx=4)
             self.buttons.append(button)
             self.button_keys.append(key)
+        ttk.Button(bar, text="Template Discovery", command=self.open_discovery).pack(side="left", padx=4)
         self.language_label = ttk.Label(bar, text=ui_text("interface_language", self.interface_language.get()))
         self.language_label.pack(side="right", padx=(8, 2))
         self.language_picker = ttk.Combobox(
@@ -100,6 +103,12 @@ class App:
         if paths:
             self.workspace.import_media(paths)
 
+    def open_discovery(self) -> None:
+        if self.discovery_window is not None and self.discovery_window.winfo_exists():
+            self.discovery_window.lift()
+            return
+        self.discovery_window = TemplateDiscoveryWindow(self.root)
+
     def render(self) -> None:
         if not self.project:
             return self.say("Open a project first.")
@@ -120,8 +129,6 @@ class App:
             render_project.timeline = timeline_snapshot
         for button in self.buttons:
             button.state(["disabled"])
-        # Tkinter variables must only be read on the UI thread. Capture the
-        # localized failure label before starting the background render worker.
         render_failed = ui_text("render_failed", self.interface_language.get())
         self.say(ui_text("rendering", self.interface_language.get()))
 

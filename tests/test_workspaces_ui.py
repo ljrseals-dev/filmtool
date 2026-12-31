@@ -92,3 +92,30 @@ def test_production_workspace_tabs_and_project_workflows(tmp_path):
         assert project.timeline.tracks[0].metadata["filmtool"]["solo"] is True
     finally:
         root.destroy()
+
+
+
+def test_template_discovery_gallery_is_available_and_read_only(tmp_path):
+    from filmtool.template_discovery import TemplateRecord
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = App(root)
+        app.open_discovery()
+        window = app.discovery_window
+        assert window is not None
+        window.catalog.add(TemplateRecord(
+            id="gallery-noir", title="Illustrative Noir Reference",
+            description="A synthetic gallery test record.",
+            categories=("film noir",), visual_style=("monochrome",),
+            source_name="Test fixture", source_url="https://example.org/noir",
+            rights_status="review_required", preview_ref="synthetic:gallery-noir",
+        ))
+        window._render()
+        root.update_idletasks()
+        assert window.cards.exists("gallery-noir")
+        assert "local catalog only" in window.status.get()
+        assert app.project is None
+    finally:
+        root.destroy()
