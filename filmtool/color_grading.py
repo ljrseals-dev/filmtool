@@ -119,6 +119,8 @@ def set_timeline_lut(timeline, lut_path: str, intensity: float = 1.0, source_com
     path = Path(lut_path).expanduser().resolve()
     if not path.is_file() or path.suffix.lower() != ".cube":
         raise ValueError("timeline LUT must reference an existing .cube file")
+    from .neural_lut_adapter import _validate_cube
+    _validate_cube(path)
     value = float(intensity)
     if not math.isfinite(value) or not 0.0 <= value <= 1.0:
         raise ValueError("LUT intensity must be finite and in 0..1")
@@ -166,6 +168,8 @@ def timeline_lut(timeline) -> tuple[str, float] | None:
     intensity = float(raw.get("intensity", 1.0))
     if path.suffix.lower() != ".cube" or not path.is_file():
         raise ValueError("timeline LUT file is missing or invalid")
+    from .neural_lut_adapter import _validate_cube
+    _validate_cube(path)
     expected_hash = str(raw.get("sha256", ""))
     actual_hash = hashlib.sha256(path.read_bytes()).hexdigest()
     if len(expected_hash) != 64 or actual_hash != expected_hash:
