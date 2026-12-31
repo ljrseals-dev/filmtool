@@ -133,4 +133,4 @@ def analog_video_filter(clip, *, stage: str = "all") -> str:
             f"drawgrid=w=iw*2:h=2:t=1:c=black@{alpha:.8g}:replace=1"
         )
     selected = signal + display if stage == "all" else signal if stage == "signal" else display
-    return ",".join(selected) + ("," if selected else "")
+    return ",".join(selected)
