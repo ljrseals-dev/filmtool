@@ -30,6 +30,7 @@ from .mixing import chain_suffix, master_filters, ALLOWED, _SAFE
 from .audio import AudioChain, FilterNode
 from .mixer import get_mixer
 from .color_grading import grade_filter, timeline_grade, timeline_lut
+from .analog_video import analog_video_filter
 
 _probe_cache: dict[str, bool] = {}
 
@@ -178,6 +179,13 @@ def _add_segment(
                 f":saturation='clip({expressions['saturation']},0,3)'"
                 f":eval=frame,"
             )
+        # Analog-video treatment is clip-local and precedes track compositing.
+        analog_signal = analog_video_filter(seg.item, stage="signal")
+        analog_tape = analog_video_filter(seg.item, stage="tape")
+        analog_display = analog_video_filter(seg.item, stage="display")
+        analog_display_suffix = f"{analog_display}," if analog_display else ","
+        grade += (analog_signal + ",") if analog_signal else ""
+        grade += (analog_tape + ",") if analog_tape else ""
         transform_animated = any(
             is_animated_effect(seg.item, name)
             for name in ("opacity", "x", "y", "scale", "rotate")
@@ -197,7 +205,7 @@ def _add_segment(
             f"setpts=PTS-STARTPTS,{grade}format={pix},"
             f"{scale},"
             f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2{pad_color},"
-            f"setsar=1,fps={fps},"
+            f"setsar=1,fps={fps},{analog_display_suffix}"
             f"tpad=start_mode=clone:start_duration={lead}"
             f":stop_mode=clone:stop_duration={length},"
             f"trim=duration={length},setpts=PTS-STARTPTS,settb=AVTB[{out_label}]"

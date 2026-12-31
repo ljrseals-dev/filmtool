@@ -20,6 +20,7 @@ from .project import Project, MediaEntry
 from .mixing import set_chain, get_chain
 from .mixer import (AutomationMode, AutomationPoint, AutomationLane, Send, ChannelStrip, MixerState, db_to_linear, linear_to_db, constant_power_pan, set_mixer, get_mixer)
 from .effects import set_effects, evaluate_effects
+from .analog_video import AnalogVideoSettings, set_analog_video, analog_video_filter, analog_video_settings
 from .language import LanguageSettings, normalize_language_tag
 from .llm import LLMConfig, OpenAICompatibleClient
 from .prompting import TEMPLATES, TEMPLATE_BY_ID, PromptStore, hygiene_check, diagnose, validate_template_output
@@ -51,7 +52,7 @@ __all__ = [
     "FilterNode", "AudioChain", "Captioner", "WhisperCaptioner", "segments_to_srt", "segments_to_vtt",
     "Renderer", "RenderCapabilities", "FFmpegRenderer", "RenderManager", "generate_proxy",
     "flatten_timeline", "FilterGraph", "Project", "MediaEntry", "set_effects", "set_chain",
-    "get_chain", "evaluate_effects", "LanguageSettings", "normalize_language_tag",
+    "get_chain", "evaluate_effects", "AnalogVideoSettings", "set_analog_video", "analog_video_filter", "analog_video_settings", "LanguageSettings", "normalize_language_tag",
     "LLMConfig", "OpenAICompatibleClient", "TEMPLATES", "TEMPLATE_BY_ID", "PromptStore",
     "hygiene_check", "diagnose", "validate_template_output", "validate_edit_plan",
     "preview_edit_plan", "apply_edit_plan", "undo_edit_plan", "load_latest_undo_token",
