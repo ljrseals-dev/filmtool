@@ -19,6 +19,8 @@ def pose_frame(pts):
             "pts": pts,
             "time_base": "1/1000",
             "input_depth_sha256": "a" * 64,
+            "coordinate_frame": "camera",
+            "units": "metres",
         },
     }
 
