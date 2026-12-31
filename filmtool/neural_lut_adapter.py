@@ -100,6 +100,8 @@ class NeuralLutAdapter:
             if pair.before.suffix.lower() != pair.after.suffix.lower():
                 raise ValueError("paired frames must use matching file extensions")
         output = Path(output).resolve()
+        if output in {path.resolve() for pair in pairs for path in (pair.before, pair.after)}:
+            raise ValueError("LUT output must not overwrite a training source frame")
         output.parent.mkdir(parents=True, exist_ok=True)
         hashes = tuple(_sha256(p) for pair in pairs for p in (pair.before, pair.after))
         with tempfile.TemporaryDirectory(prefix="filmtool-neural-lut-") as work:
