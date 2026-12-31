@@ -48,7 +48,7 @@ The desktop assistant includes filmmaking prompt templates, evaluation records, 
 
 ## Hollywood template discovery
 
-The discovery-only API supports noir, Hollywood feature-film, music-video, genre, visual-treatment, editing-style, music, and HD/4K/6K/8K search dimensions. The desktop toolbar opens a local gallery with search, genre/rights filters, and template detail inspection. The versioned JSON catalog supports validation, deterministic search, favorites, collections, and provenance-backed rights approval. It does not crawl automatically, download assets, apply templates, or claim that resolution tags prove rendering support. See [docs/HOLLYWOOD_TEMPLATE_DISCOVERY.md](docs/HOLLYWOOD_TEMPLATE_DISCOVERY.md).
+The discovery-only API supports noir, Hollywood feature-film, music-video, genre, visual-treatment, editing-style, music, and HD/4K/6K/8K search dimensions. The desktop toolbar opens a local gallery with search, genre/rights filters, and template detail inspection. The versioned JSON catalog supports validation, deterministic search, favorites, collections, and provenance-backed rights approval. It does not crawl automatically, download assets, apply templates, or claim that resolution tags prove rendering support. See [docs/HOLLYWOOD_TEMPLATE_DISCOVERY.md](docs/HOLLYWOOD_TEMPLATE_DISCOVERY.md) and [docs/CINEMATIC_GRADING_COLORIZATION.md](docs/CINEMATIC_GRADING_COLORIZATION.md).
 
 Example:
 

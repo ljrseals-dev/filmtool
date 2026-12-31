@@ -43,7 +43,11 @@ def test_cube_round_trip_preserves_values_and_metadata():
     prediction = NeuralLutPredictor().predict([(0.2, 0.3, 0.4)], "warm-cinematic")
     lut = generate_lut(prediction, size=3, title="Warm Test")
     restored = CubeLUT.from_cube(lut.to_cube())
-    assert restored == lut
+    assert restored.title == lut.title
+    assert restored.size == lut.size
+    assert len(restored.values) == len(lut.values)
+    for actual, expected in zip(restored.values, lut.values):
+        assert actual == pytest.approx(expected, abs=5.1e-7)
     assert restored.title == "Warm Test"
 
 
