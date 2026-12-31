@@ -26,6 +26,7 @@ from .editor import ClipLocation, timeline_inventory, ensure_clip_ids, add_track
 from .media import sha256_file, ingest_media, list_media, find_missing_media, verify_media, relink_media, generate_thumbnail
 from .story import Dialogue, Scene, Character, Shot, StoryProject, add_scene, add_character, add_shot, validate_story, import_fountain, export_fountain, save_story, load_story, export_shot_list_csv, export_production_markdown
 from .subtitles import SubtitleCue, SubtitleTrack, validate_subtitle_track, parse_srt, parse_vtt, export_srt, export_vtt, retime_subtitles, save_subtitle_track, load_subtitle_track, import_subtitle_file, export_subtitle_file
+from .template_discovery import TemplateRecord, SearchQuery, TemplateCatalog, TEMPLATE_VARIABLES, build_search_plan, discovery_sources
 
 __all__ = [
     "StageStatus",
