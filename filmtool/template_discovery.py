@@ -49,12 +49,9 @@ def _http_url(value: str, field: str) -> None:
 
 
 def _strings(value, field: str, *, maximum: int = 64) -> tuple[str, ...]:
-    if isinstance(value, (str, bytes)):
-        raise ValueError(f"{field} must be a sequence of strings")
-    try:
-        items = tuple(value)
-    except TypeError as exc:
-        raise ValueError(f"{field} must be a sequence of strings") from exc
+    if not isinstance(value, (list, tuple)):
+        raise ValueError(f"{field} must be a list or tuple of strings")
+    items = tuple(value)
     if len(items) > maximum or any(not isinstance(x, str) or not x.strip() or len(x) > 120 for x in items):
         raise ValueError(f"{field} contains invalid or excessive values")
     return tuple(dict.fromkeys(x.strip() for x in items))
@@ -124,7 +121,11 @@ class TemplateRecord:
             raise ValueError("description must be text no longer than 4000 characters")
         for field in ("source_url", "license_url", "asset_url"):
             _http_url(getattr(self, field), field)
-        if not isinstance(self.preview_ref, str) or (self.preview_ref and not self.preview_ref.startswith(("https://", "http://", "synthetic:"))):
+        if not isinstance(self.preview_ref, str):
+            raise ValueError("preview_ref must be text")
+        if self.preview_ref.startswith(("https://", "http://")):
+            _http_url(self.preview_ref, "preview_ref")
+        elif self.preview_ref and not self.preview_ref.startswith("synthetic:"):
             raise ValueError("preview_ref must be HTTP(S) or a synthetic preview reference")
         if self.rights_status not in RIGHTS_STATUSES:
             raise ValueError("unsupported rights_status")
@@ -331,7 +332,10 @@ class TemplateCatalog:
             if verification is not None:
                 if not isinstance(verification, dict):
                     raise ValueError("verification metadata must be an object")
-                item["verification"] = VerificationRecord(**verification)
+                try:
+                    item["verification"] = VerificationRecord(**verification)
+                except (TypeError, AttributeError) as exc:
+                    raise ValueError(f"invalid verification metadata: {exc}") from exc
             for key in ("categories", "tags", "resolution_tags", "visual_style", "editing_style", "mood"):
                 item.setdefault(key, [])
                 if not isinstance(item[key], list):
@@ -354,7 +358,10 @@ class TemplateCatalog:
         for name, ids in collections.items():
             if not isinstance(ids, list):
                 raise ValueError("collection members must be arrays")
-            catalog.set_collection(name, ids)
+            try:
+                catalog.set_collection(name, ids)
+            except (TypeError, KeyError) as exc:
+                raise ValueError("collections contain invalid or unknown template identifiers") from exc
         return catalog
 
     @classmethod
