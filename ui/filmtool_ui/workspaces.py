@@ -16,7 +16,7 @@ from filmtool.audio import AudioChain
 from filmtool.effects import evaluate_effects, set_effects
 from filmtool.editor import timeline_inventory
 from filmtool.mixing import get_chain, set_chain
-from filmtool.mixer import MixerState, ChannelStrip, get_mixer, set_mixer
+from filmtool.mixer import MixerState, ChannelStrip, Send, get_mixer, set_mixer
 from filmtool.timeline import timeline_duration_seconds
 from filmtool.media import (
     find_missing_media, generate_thumbnail, ingest_media, list_media,
@@ -1066,10 +1066,38 @@ class MixerPanel(ttk.Frame):
         mute.pack(fill="x", pady=1)
         solo.pack(fill="x", pady=1)
         safe.pack(fill="x", pady=1)
+        ttk.Label(strip, text="INSERTS").pack(anchor="w", pady=(8, 0))
+        fx_text = tk.StringVar(value=self._fx_label(channel))
+        ttk.Label(strip, textvariable=fx_text, wraplength=145).pack(fill="x")
+        fx_buttons = ttk.Frame(strip)
+        fx_buttons.pack(fill="x", pady=2)
+        ttk.Button(fx_buttons, text="+ EQ", command=lambda cid=channel_id: self._add_insert(cid, "equalizer")).pack(side="left", expand=True, fill="x")
+        ttk.Button(fx_buttons, text="+ Comp", command=lambda cid=channel_id: self._add_insert(cid, "acompressor")).pack(side="left", expand=True, fill="x")
+        ttk.Button(strip, text="Clear FX", command=lambda cid=channel_id: self._clear_inserts(cid)).pack(fill="x")
+
+        route_values = [f"{item.name} ({item.id})" for item in self.state.channels.values() if item.id != channel_id]
+        route_lookup = {f"{item.name} ({item.id})": item.id for item in self.state.channels.values() if item.id != channel_id}
+        ttk.Label(strip, text="OUTPUT").pack(anchor="w", pady=(8, 0))
+        route_box = ttk.Combobox(strip, values=route_values, state="readonly", width=18)
+        current_route = channel.output_id or self.state.master_id
+        route_box.set(next((label for label, target in route_lookup.items() if target == current_route),
+                           f"Master ({self.state.master_id})"))
+        route_box.pack(fill="x")
+        route_box.bind("<<ComboboxSelected>>", lambda _event, cid=channel_id, box=route_box, lookup=route_lookup: self._route_to(cid, box.get(), lookup))
+
+        ttk.Label(strip, text="SEND").pack(anchor="w", pady=(6, 0))
+        send_box = ttk.Combobox(strip, values=route_values, state="readonly", width=18)
+        send_box.set("Choose destination")
+        send_box.pack(fill="x")
+        pre_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(strip, text="Pre-fader", variable=pre_var).pack(anchor="w")
+        ttk.Button(strip, text="Add -12 dB Send",
+                   command=lambda cid=channel_id, box=send_box, lookup=route_lookup, pre=pre_var:
+                   self._add_send(cid, box.get(), lookup, pre.get())).pack(fill="x", pady=2)
         ttk.Button(strip, text="Reset", command=lambda cid=channel_id: self._reset(cid)).pack(fill="x", pady=(5, 0))
         self._controls[channel_id] = {
             "gain": gain, "gain_text": gain_text, "pan": pan, "pan_text": pan_text,
-            "mute": mute, "solo": solo, "safe": safe,
+            "mute": mute, "solo": solo, "safe": safe, "fx_text": fx_text,
         }
 
     @staticmethod
@@ -1089,6 +1117,49 @@ class MixerPanel(ttk.Frame):
         channel = self.state.get_channel(channel_id)
         channel.pan = max(-1.0, min(1.0, round(float(value), 2)))
         label.set(self._pan_label(channel.pan))
+
+
+    @staticmethod
+    def _fx_label(channel):
+        return ", ".join(item.get("name", "unknown") for item in channel.inserts) or "None"
+
+    def _add_insert(self, channel_id, name):
+        channel = self.state.get_channel(channel_id)
+        defaults = {
+            "equalizer": {"f": "1000", "t": "q", "w": "1", "g": "0"},
+            "acompressor": {"threshold": "-18dB", "ratio": "2", "attack": "20", "release": "250"},
+        }
+        channel.inserts.append({"name": name, "params": defaults[name]})
+        self._persist()
+        self._controls[channel_id]["fx_text"].set(self._fx_label(channel))
+
+    def _clear_inserts(self, channel_id):
+        self.state.get_channel(channel_id).inserts.clear()
+        self._persist()
+        self._controls[channel_id]["fx_text"].set("None")
+
+    def _route_to(self, channel_id, value, lookup):
+        target_id = lookup.get(value)
+        if target_id is None:
+            return
+        try:
+            self.state.set_output(channel_id, target_id)
+            self._persist()
+        except Exception as exc:
+            messagebox.showerror("Mixer Routing", str(exc), parent=self)
+            self.refresh()
+
+    def _add_send(self, channel_id, value, lookup, pre_fader):
+        target_id = lookup.get(value)
+        if target_id is None:
+            messagebox.showwarning("Mixer Send", "Choose a send destination first.", parent=self)
+            return
+        try:
+            self.state.add_send(channel_id, Send(target_id, -12.0, pre_fader=pre_fader))
+            self._persist()
+        except Exception as exc:
+            messagebox.showerror("Mixer Send", str(exc), parent=self)
+            self.refresh()
 
     def _toggle(self, channel_id, attribute):
         channel = self.state.get_channel(channel_id)
