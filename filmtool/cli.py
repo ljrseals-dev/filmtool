@@ -17,6 +17,7 @@ from .captions import (
 )
 from .interchange import export_edl, export_fcpxml, import_fcpxml
 from .project import Project
+from .media import ingest_media
 from .provenance import verify_ledger
 from .video import inspect_video, list_video_frames, extract_video_frame
 from .render_manager import RenderManager
@@ -113,6 +114,9 @@ def main(argv: list[str] | None = None) -> None:
 
     vp = sub.add_parser("video", help="Inspect and extract video frames")
     vs = vp.add_subparsers(dest="video_cmd", required=True)
+    vg = vs.add_parser("ingest", help="Register video files in a Filmtool project")
+    vg.add_argument("project", type=Path)
+    vg.add_argument("sources", type=Path, nargs="+")
     vi = vs.add_parser("inspect", help="Inspect video streams and source checksum")
     vi.add_argument("source", type=Path)
     vf = vs.add_parser("frames", help="List decoded frames with presentation timestamps")
@@ -137,6 +141,14 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     if args.cmd == "video":
+        if args.video_cmd == "ingest":
+            results = ingest_media(Project.load(args.project), args.sources)
+            print(json.dumps([
+                {"stage": item.stage, "status": item.status.value, "data": item.data,
+                 "reason": item.reason, "error": item.error, "metadata": item.metadata}
+                for item in results
+            ], indent=2, default=str))
+            sys.exit(1 if any(item.status == StageStatus.FAILED for item in results) else 0)
         if args.video_cmd == "inspect":
             result = inspect_video(args.source)
             print(json.dumps(result, indent=2, default=str))
