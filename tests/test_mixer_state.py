@@ -106,3 +106,38 @@ def test_failed_channel_addition_rolls_back_state():
         ))
     assert "broken" not in state.channels
     state.validate()
+
+
+def test_ffmpeg_automation_expression_interpolates_and_holds():
+    from filmtool.mixer import (
+        AutomationLane, AutomationMode, AutomationPoint,
+        ffmpeg_automation_expression,
+    )
+    lane = AutomationLane(
+        "gain_db",
+        [AutomationPoint(0, -12.0), AutomationPoint(30, 0.0), AutomationPoint(60, -6.0)],
+        AutomationMode.READ,
+    )
+    expression = ffmpeg_automation_expression(lane, -3.0, 30.0)
+    assert "if(lt" in expression
+    assert "0.5" in expression
+    assert "-12" in expression
+    assert "-6" in expression
+
+
+def test_ffmpeg_automation_expression_off_mode_uses_default():
+    from filmtool.mixer import (
+        AutomationLane, AutomationMode, AutomationPoint,
+        ffmpeg_automation_expression,
+    )
+    lane = AutomationLane("gain_db", [AutomationPoint(0, -12.0)], AutomationMode.OFF)
+    assert ffmpeg_automation_expression(lane, -3.0, 24.0) == "-3"
+
+
+def test_ffmpeg_automation_expression_rejects_boolean_gain():
+    from filmtool.mixer import (
+        AutomationLane, AutomationPoint, ffmpeg_automation_expression,
+    )
+    lane = AutomationLane("gain_db", [AutomationPoint(0, True)])
+    with pytest.raises(ValueError, match="numeric"):
+        ffmpeg_automation_expression(lane, 0.0, 30.0)
