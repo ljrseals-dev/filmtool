@@ -71,7 +71,7 @@ def link_av(project: Project, video_clip_id: str, audio_clip_id: str) -> str:
         raise ValueError("audio_clip_id must identify an audio-track clip")
     _assert_unlocked(video_track)
     _assert_unlocked(audio_track)
-    if any(isinstance(x, otio.schema.Transition) for x in video_track + audio_track):
+    if any(isinstance(x, otio.schema.Transition) for track in (video_track, audio_track) for x in track):
         raise ValueError("tracks with transitions cannot be linked")
     rate = float(project.fps)
     vstart = _clip_start(video_track, video_index, rate)
