@@ -28,8 +28,8 @@ TEMPLATE_VARIABLES = {
 RIGHTS_STATUSES = frozenset({"unknown", "metadata_only", "review_required", "approved", "restricted", "prohibited", "public_domain_verified", "license_verified"})
 APPROVAL_STATUSES = frozenset({"approved", "public_domain_verified", "license_verified"})
 SCHEMA_VERSION = "1.1"
-_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,95}\\Z")
-_ASPECT = re.compile(r"(?:[1-9][0-9]{0,2}):(?:[1-9][0-9]{0,2})\\Z")
+_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,95}\Z")
+_ASPECT = re.compile(r"(?:[1-9][0-9]{0,2}):(?:[1-9][0-9]{0,2})\Z")
 _RESOLUTIONS = frozenset({"SD", "HD 720p", "HD 1080p", "2K", "UHD 4K", "6K", "8K", "HDR10", "HLG", "DCI cinema"})
 
 
