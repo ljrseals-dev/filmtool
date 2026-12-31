@@ -11,6 +11,15 @@ class ColorizationResult:
     inference: str
     warnings: tuple[str, ...] = ()
 
+class CallableColorizerAdapter:
+    """Wrap an already initialized in-memory colorizer; performs no model loading."""
+    def __init__(self, transform_frame, name: str = "external-colorizer"):
+        if not callable(transform_frame): raise TypeError("transform_frame must be callable")
+        self.transform_frame, self.name = transform_frame, str(name)
+
+    def colorize(self, frames: Sequence[Any], *, scene_context: dict | None = None):
+        return tuple(self.transform_frame(frame, scene_context=scene_context) for frame in frames)
+
 class ColorizationAdapter(Protocol):
     name: str
     def colorize(self, frames: Sequence[Any], *, scene_context: dict | None = None) -> Sequence[Any]: ...
