@@ -64,6 +64,11 @@ def test_flattener_applies_analog_effect_without_touching_audio_graph():
     assert "chromashift=" in graph.filter_complex
     assert "drawgrid=" in graph.filter_complex
     assert graph.filter_complex.index("chromashift=") < graph.filter_complex.index("drawgrid=")
+    item2 = clip("source.mp4", 0, 2)
+    set_analog_video(item2, tape_wear=0.5, tracking_error=0.2)
+    tape_graph = flatten_timeline(timeline([item2]), FPS, 64, 36)
+    assert "wave=" in tape_graph.filter_complex
+    assert tape_graph.filter_complex.index("wave=") < tape_graph.filter_complex.index("drawgrid=")
     assert "[aout]" in graph.filter_complex
 
 
