@@ -44,6 +44,9 @@ class AnalogVideoSettings:
             raise ValueError("seed must be between 0 and 2147483647")
 
 
+PRESET_SCHEMA_VERSION = 1
+
+
 PRESETS: dict[str, dict[str, Any]] = {
     "composite": {"chroma_bleed": 2.0, "chroma_noise": 5.0, "seed": 17},
     "vhs_soft": {
@@ -61,6 +64,12 @@ def analog_video_settings(clip) -> AnalogVideoSettings:
     raw = metadata.get("analog_video") or {}
     if not hasattr(raw, "items"):
         raise ValueError("analog_video metadata must be a mapping")
+    if "schema_version" in raw:
+        if raw.get("schema_version") != PRESET_SCHEMA_VERSION:
+            raise ValueError("unsupported analog-video schema version")
+        raw = raw.get("parameters")
+        if not hasattr(raw, "items"):
+            raise ValueError("analog-video parameters must be a mapping")
     allowed = set(AnalogVideoSettings.__dataclass_fields__)
     unknown = set(raw) - allowed
     if unknown:
@@ -85,7 +94,10 @@ def set_analog_video(clip, *, preset: str | None = None, **settings: Any) -> Non
         raise ValueError("filmtool metadata must be a mapping")
     else:
         metadata = dict(metadata.items())
-    metadata["analog_video"] = asdict(config)
+    metadata["analog_video"] = {
+        "schema_version": PRESET_SCHEMA_VERSION,
+        "parameters": asdict(config),
+    }
     clip.metadata["filmtool"] = metadata
 
 
