@@ -65,14 +65,16 @@ class PoseIntrinsics:
     def validate(self) -> None:
         for name in ("fx", "fy", "cx", "cy"):
             value = getattr(self, name)
-            if not math.isfinite(value):
-                raise ValueError(f"intrinsics {name} must be finite")
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ValueError(f"intrinsics {name} must be a finite number")
         if self.fx <= 0 or self.fy <= 0:
             raise ValueError("intrinsics focal lengths must be positive")
         if (isinstance(self.width, bool) or isinstance(self.height, bool)
                 or not isinstance(self.width, int) or not isinstance(self.height, int)
-                or self.width <= 0 or self.height <= 0):
-            raise ValueError("intrinsics width and height must be positive integers")
+                or self.width <= 0 or self.height <= 0
+                or self.width > 8192 or self.height > 8192
+                or self.width * self.height > 16_777_216):
+            raise ValueError("intrinsics dimensions must be positive integers within the 16-megapixel limit")
 
 
 class HushPoseAdapter:
@@ -146,9 +148,12 @@ class HushPoseAdapter:
         except ImportError as exc:
             raise RuntimeError("Hush adapter requires NumPy; install the optional pose dependencies") from exc
         intrinsics.validate()
-        depth = np.asarray(depth_m, dtype=np.float32)
-        if depth.ndim != 2 or depth.shape != (intrinsics.height, intrinsics.width):
+        raw_depth = np.asarray(depth_m)
+        if raw_depth.ndim != 2 or raw_depth.shape != (intrinsics.height, intrinsics.width):
             raise ValueError("depth frame shape must match intrinsics height and width")
+        if raw_depth.size > 16_777_216:
+            raise ValueError("depth frame exceeds the 16-megapixel processing limit")
+        depth = np.asarray(raw_depth, dtype=np.float32)
         if not np.isfinite(depth).all() or (depth < 0).any():
             raise ValueError("depth frame must contain finite, non-negative metre values")
         revision, engine_hash = self._verify_installation()
