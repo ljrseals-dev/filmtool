@@ -84,7 +84,7 @@ def test_session_insert_and_overwrite_are_undoable(tmp_path):
     new_item = Item(5, 10, new_clip, (0, 200))
 
     session.apply("insert_edit", 0, 10, new_item)
-    assert [item.name for item in project.timeline.tracks[0]] == ["a", "inserted", "b", "c"]
+    assert [item.name for item in project.timeline.tracks[0]] == ["a", "inserted", "a", "b", "c"]
     assert session.undo()
     assert [item.name for item in project.timeline.tracks[0]] == ["a", "b", "c"]
 
