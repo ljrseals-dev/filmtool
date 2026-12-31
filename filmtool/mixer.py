@@ -316,6 +316,46 @@ class MixerState:
         return state
 
 
+
+def ffmpeg_automation_expression(
+    lane: AutomationLane, default: float, fps: float, time_expr: str = "t"
+) -> str:
+    """Compile a READ automation lane to an FFmpeg expression in timeline seconds.
+
+    The FFmpeg volume filter evaluates this expression once per audio frame.
+    This is block/frame-rate automation, not sample-accurate automation.
+    """
+    lane.validate()
+    if not math.isfinite(float(default)):
+        raise ValueError("automation default must be finite")
+    if not math.isfinite(float(fps)) or fps <= 0:
+        raise ValueError("fps must be positive and finite")
+    if lane.mode in (AutomationMode.OFF, AutomationMode.WRITE) or not lane.points:
+        return format(float(default), ".12g")
+    if any(isinstance(point.value, bool) for point in lane.points):
+        raise ValueError("gain automation values must be numeric")
+    points = [(point.frame / fps, float(point.value)) for point in lane.points]
+    expression = format(points[-1][1], ".12g")
+    for index in range(len(points) - 2, -1, -1):
+        left_t, left_v = points[index]
+        right_t, right_v = points[index + 1]
+        t0, t1 = format(left_t, ".12g"), format(right_t, ".12g")
+        interpolation = (
+            f"({format(left_v, '.12g')}+"
+            f"({format(right_v - left_v, '.12g')})*"
+            f"(({time_expr})-{t0})/({format(right_t-left_t, '.12g')}))"
+        )
+        expression = (
+            f"if(lt(({time_expr})\\,{t0})\\,{format(left_v, '.12g')}\\,"
+            f"if(lt(({time_expr})\\,{t1})\\,{interpolation}\\,{expression}))"
+        )
+    first_t, first_v = points[0]
+    return (
+        f"if(lt(({time_expr})\\,{format(first_t, '.12g')})\\,"
+        f"{format(first_v, '.12g')}\\,{expression})"
+    )
+
+
 def set_mixer(timeline, mixer: MixerState) -> None:
     """Persist mixer state in timeline metadata without replacing other metadata."""
     payload = mixer.to_metadata()

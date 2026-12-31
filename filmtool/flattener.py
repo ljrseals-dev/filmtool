@@ -375,7 +375,7 @@ def _track_audio_flags(track: otio.schema.Track) -> tuple[bool, bool]:
 
 
 
-def _apply_mixer_state(tl, track_audio, filter_parts: list[str]) -> list[str]:
+def _apply_mixer_state(tl, track_audio, filter_parts: list[str], fps: float = 30.0) -> list[str]:
     """Apply optional project mixer routing to audio labels in deterministic FFmpeg rendering."""
     state = get_mixer(tl)
     if state is None:
@@ -477,12 +477,17 @@ def _apply_mixer_state(tl, track_audio, filter_parts: list[str]) -> list[str]:
                 incoming[send.target_id].append(tap)
 
         audible = state.audible(channel_id)
-        gain = channel.gain_db
+        gain_lane = channel.automation.get("gain_db")
+        if audible and gain_lane is not None and gain_lane.mode.value == "read" and gain_lane.points:
+            from .mixer import ffmpeg_automation_expression
+            gain_expression = ffmpeg_automation_expression(gain_lane, channel.gain_db, fps)
+            fader = f"volume=exp(({gain_expression})*0.11512925464970229):eval=frame"
+        else:
+            fader = f"volume={channel.gain_db:.12g}dB" if audible else "volume=0"
         # Stereo balance keeps the centered signal at unity; the standalone
         # constant_power_pan helper remains available for mono-source panning.
         left = 1.0 if channel.pan >= 0 else 1.0 + channel.pan
         right = 1.0 - channel.pan if channel.pan >= 0 else 1.0
-        fader = f"volume={gain:.12g}dB" if audible else "volume=0"
         if channel.channel_count in (1, 2):
             fader += f",pan=stereo|c0={left:.12g}*c0|c1={right:.12g}*c1"
         main = apply(source, fader, "mixer_fader")
@@ -606,7 +611,7 @@ def flatten_timeline(
     else:
         filter_parts.append(f"{current}format=yuv420p[vout]")
 
-    mixer_audios = _apply_mixer_state(tl, audios, filter_parts)
+    mixer_audios = _apply_mixer_state(tl, audios, filter_parts, fps)
     if not mixer_audios:
         raise ValueError("mixer routing produced no master audio")
     if len(mixer_audios) > 1:
