@@ -30,6 +30,7 @@ from .subtitles import SubtitleCue, SubtitleTrack, validate_subtitle_track, pars
 from .template_discovery import (TemplateRecord, VerificationRecord, SearchQuery, TemplateCatalog, DiscoveryProvider, LocalCatalogProvider, TEMPLATE_VARIABLES, build_search_plan, discovery_sources)
 
 __all__ = [
+    "CuSolverRGBFitter",
     "StageStatus",
     "StageResult",
     "Keyframe",
