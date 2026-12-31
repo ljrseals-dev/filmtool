@@ -24,7 +24,7 @@ jobs:
       - name: Install FFmpeg and virtual display
         run: sudo apt-get update && sudo apt-get install -y ffmpeg xvfb xauth
       - name: Install package
-        run: pip install -e ".[dev]" pytest-cov
+        run: pip install -e ".[dev,pose]" pytest-cov
       - name: Install and import the UI package
         run: |
           pip install -e ./ui
