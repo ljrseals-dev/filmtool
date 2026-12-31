@@ -37,3 +37,21 @@ def test_colorization_adapter_is_independent_and_reversible():
     assert frames == ("original-a", "original-b")
     failed, none = colorize_frames(frames, enabled=True)
     assert failed.status.value == "skipped" and none is None
+
+def test_grade_is_compiled_after_timeline_composite():
+    from filmtool.flattener import flatten_timeline
+    tl = otio.schema.Timeline(name="render-grade")
+    track = otio.schema.Track(kind=otio.schema.TrackKind.Video)
+    track.append(otio.schema.Clip(
+        name="fixture",
+        media_reference=otio.schema.ExternalReference(target_url="/tmp/filmtool-grade-fixture.mp4"),
+        source_range=otio.opentime.TimeRange(
+            start_time=otio.opentime.RationalTime(0, 24),
+            duration=otio.opentime.RationalTime(24, 24)),
+    ))
+    tl.tracks.append(track)
+    set_timeline_grade(tl, preset("classic-noir", .4))
+    graph = flatten_timeline(tl, 24, 64, 36)
+    assert "colorbalance=" in graph.filter_complex
+    assert ":pl=1" in graph.filter_complex
+    assert graph.filter_complex.index("colorbalance=") > graph.filter_complex.index("overlay=") if "overlay=" in graph.filter_complex else True
