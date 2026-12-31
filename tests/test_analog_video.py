@@ -45,6 +45,8 @@ def test_filter_is_deterministic_and_contains_only_validated_values():
     assert "drawgrid=" in first
     assert "lenscorrection=" in first
     assert "vignette=" in first
+    assert "chromashift=" in analog_video_filter(item, stage="signal")
+    assert "drawgrid=" in analog_video_filter(item, stage="display")
 
 
 def test_unknown_settings_and_presets_are_rejected():
@@ -61,6 +63,7 @@ def test_flattener_applies_analog_effect_without_touching_audio_graph():
     graph = flatten_timeline(timeline([item]), FPS, 64, 36)
     assert "chromashift=" in graph.filter_complex
     assert "drawgrid=" in graph.filter_complex
+    assert graph.filter_complex.index("chromashift=") < graph.filter_complex.index("drawgrid=")
     assert "[aout]" in graph.filter_complex
 
 
