@@ -26,10 +26,12 @@ def pose_frame(pts):
 
 
 def test_export_pose_sequence_writes_ply_and_manifest(tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
     result = export_pose_sequence(
         [pose_frame(100), pose_frame(200)],
         tmp_path / "assets",
-        project_root=tmp_path / "project",
+        project_root=project_root,
     )
     assert result["frame_count"] == 2
     first = (tmp_path / "assets" / "frame_000000.ply").read_text()
