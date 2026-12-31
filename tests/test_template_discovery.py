@@ -37,7 +37,8 @@ def test_add_update_remove_and_lookup():
     {"id": "../escape"}, {"id": "bad id"}, {"title": " "},
     {"source_url": "file:///etc/passwd"}, {"source_url": "https://user:pass@example.org/x"},
     {"aspect_ratio": "wide"}, {"resolution_tags": ("16K",)},
-    {"rights_status": "free_to_use"},
+    {"rights_status": "free_to_use"}, {"preview_ref": "https://user:pass@example.org/preview"},
+    {"categories": {"unexpected": "mapping"}},
 ])
 def test_rejects_invalid_records(kwargs):
     with pytest.raises(ValueError):
@@ -89,7 +90,10 @@ def test_favorites_and_collections_round_trip(tmp_path):
 def test_invalid_and_corrupted_imports_fail_closed():
     for payload in ("{broken", "[]", json.dumps({"schema_version": "99", "records": []}),
                     json.dumps({"schema_version": "1.1", "records": [{"id": "../x"}]}),
-                    json.dumps({"schema_version": "1.1", "records": [], "favorites": ["missing"]})):
+                    json.dumps({"schema_version": "1.1", "records": [], "favorites": ["missing"]}),
+                    json.dumps({"schema_version": "1.1", "records": [{"id": "x", "title": "x",
+                        "description": "", "verification": {"unexpected": "field"}}]}),
+                    json.dumps({"schema_version": "1.1", "records": [], "collections": {"bad": ["missing"]}})):
         with pytest.raises(ValueError):
             TemplateCatalog.from_json(payload)
 
