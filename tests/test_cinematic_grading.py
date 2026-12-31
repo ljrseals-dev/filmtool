@@ -1,7 +1,8 @@
 import pytest
 import opentimelineio as otio
 from filmtool.color_grading import (GradeSettings, preset, set_timeline_grade,
-    clear_timeline_grade, timeline_grade, grade_filter, suggest_scene_grade)
+    clear_timeline_grade, timeline_grade, grade_filter, suggest_scene_grade,
+    set_timeline_lut, clear_timeline_lut, timeline_lut)
 from filmtool.colorization_adapter import colorize_frames
 
 def test_timeline_grade_round_trip_and_reversal():
@@ -55,3 +56,39 @@ def test_grade_is_compiled_after_timeline_composite():
     assert "colorbalance=" in graph.filter_complex
     assert ":pl=1" in graph.filter_complex
     assert graph.filter_complex.index("colorbalance=") > graph.filter_complex.index("overlay=") if "overlay=" in graph.filter_complex else True
+
+
+def test_timeline_lut_is_non_destructive_adjustable_and_reversible(tmp_path):
+    from filmtool.flattener import flatten_timeline
+    tl = otio.schema.Timeline(name="neural-lut")
+    track = otio.schema.Track(kind=otio.schema.TrackKind.Video)
+    track.append(otio.schema.Clip(
+        name="fixture",
+        media_reference=otio.schema.ExternalReference(target_url="/tmp/filmtool-lut-fixture.mp4"),
+        source_range=otio.opentime.TimeRange(
+            start_time=otio.opentime.RationalTime(0, 24),
+            duration=otio.opentime.RationalTime(24, 24)),
+    ))
+    tl.tracks.append(track)
+    lut = tmp_path / "trained.cube"
+    lut.write_text("LUT_3D_SIZE 33\n" + "0 0 0\n" * (33 ** 3), encoding="utf-8")
+    set_timeline_lut(tl, str(lut), 0.35)
+    assert timeline_lut(tl) == (str(lut.resolve()), 0.35)
+    graph = flatten_timeline(tl, 24, 64, 36)
+    assert "lut3d=file=" in graph.filter_complex
+    assert "blend=all_expr=" in graph.filter_complex
+    assert "B*0.35" in graph.filter_complex
+    clear_timeline_lut(tl)
+    assert timeline_lut(tl) is None
+    restored = flatten_timeline(tl, 24, 64, 36)
+    assert "lut3d=file=" not in restored.filter_complex
+
+
+def test_timeline_lut_rejects_bad_file_and_intensity(tmp_path):
+    tl = otio.schema.Timeline(name="bad-lut")
+    with pytest.raises(ValueError):
+        set_timeline_lut(tl, str(tmp_path / "missing.cube"))
+    lut = tmp_path / "look.cube"
+    lut.write_text("LUT_3D_SIZE 2\n")
+    with pytest.raises(ValueError):
+        set_timeline_lut(tl, str(lut), float("nan"))
