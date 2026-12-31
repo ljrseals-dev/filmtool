@@ -8,7 +8,6 @@ on:
       - "tests/test_cusolver_adapter.py"
       - ".github/workflows/cusolver-native.yml"
   push:
-    branches: [main]
     paths:
       - "native/cusolver/**"
       - "filmtool/cusolver_adapter.py"
