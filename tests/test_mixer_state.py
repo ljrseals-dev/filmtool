@@ -95,3 +95,14 @@ def test_insert_order_is_preserved():
     assert [node["name"] for node in restored.get_channel("master").inserts] == [
         "equalizer", "acompressor"
     ]
+
+
+
+def test_failed_channel_addition_rolls_back_state():
+    state = mixer()
+    with pytest.raises(ValueError, match="unknown output route"):
+        state.add_channel(ChannelStrip(
+            "broken", "Broken", output_id="missing",
+        ))
+    assert "broken" not in state.channels
+    state.validate()
