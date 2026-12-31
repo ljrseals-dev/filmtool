@@ -116,27 +116,73 @@ def unlink_av(project: Project, clip_id: str) -> tuple[str, ...]:
     return ids
 
 
+def _move_clip_by_delta(project: Project, clip_id: str, delta_frames: int) -> None:
+    """Move a clip by inserting/consuming timeline gap space on its own track."""
+    track, index, clip = _locate(project, clip_id)
+    _assert_unlocked(track)
+    if any(isinstance(item, otio.schema.Transition) for item in track):
+        raise ValueError("tracks with transitions cannot be moved as linked A/V")
+    rate = float(project.fps)
+    duration = _frame_value(clip.duration(), rate)
+    if delta_frames > 0:
+        moved = deepcopy(clip)
+        del track[index]
+        track.insert(index, otio.schema.Gap(
+            duration=otio.opentime.RationalTime(delta_frames, rate)
+        ))
+        track.insert(index + 1, moved)
+        return
+    if delta_frames < 0:
+        amount = -delta_frames
+        if index == 0 or not isinstance(track[index - 1], otio.schema.Gap):
+            raise ValueError("linked move earlier requires an available preceding gap")
+        preceding = track[index - 1]
+        available = _frame_value(preceding.duration(), rate)
+        if amount > available:
+            raise ValueError("linked move earlier exceeds the available preceding gap")
+        moved = deepcopy(clip)
+        remaining = available - amount
+        del track[index]
+        if remaining:
+            preceding.duration = otio.opentime.RationalTime(remaining, rate)
+            track.insert(index, moved)
+        else:
+            del track[index - 1]
+            track.insert(index - 1, moved)
+
+
 def move_linked_av(project: Project, clip_id: str, delta_frames: int) -> tuple[str, ...]:
-    """Move both linked streams by the same frame delta; reject atomically on collision."""
+    """Move both linked streams by the same delta, preserving their relative offset.
+
+    Moving later inserts explicit timeline gap before each clip. Moving earlier
+    consumes an immediately preceding gap and fails closed if either track lacks
+    sufficient room. All linked members are changed and saved atomically.
+    """
     if type(delta_frames) is not int:
         raise ValueError("delta_frames must be an integer")
     ids = linked_clip_ids(project, clip_id)
     if len(ids) == 1:
         raise ValueError("clip is not linked to an audio/video partner")
-    locations = _inventory(project)
-    starts = {}
+    if delta_frames == 0:
+        return ids
     for member_id in ids:
-        entry = locations[member_id]
-        track = project.timeline.tracks[entry.track_index]
+        track, index, clip = _locate(project, member_id)
         _assert_unlocked(track)
-        starts[member_id] = _clip_start(track, entry.item_index, float(project.fps))
-    if any(start + delta_frames < 0 for start in starts.values()):
-        raise ValueError("linked move would place a clip before frame zero")
+        start = _clip_start(track, index, float(project.fps))
+        if start + delta_frames < 0:
+            raise ValueError("linked move would place a clip before frame zero")
+        if any(isinstance(item, otio.schema.Transition) for item in track):
+            raise ValueError("tracks with transitions cannot be moved as linked A/V")
+        if delta_frames < 0:
+            if index == 0 or not isinstance(track[index - 1], otio.schema.Gap):
+                raise ValueError("linked move earlier requires an available preceding gap")
+            if -delta_frames > _frame_value(track[index - 1].duration(), float(project.fps)):
+                raise ValueError("linked move earlier exceeds the available preceding gap")
     snapshot = deepcopy(project.timeline)
     try:
         for member_id in ids:
-            entry = locations[member_id]
-            move_clip_to_frame(project, member_id, entry.track_index, starts[member_id] + delta_frames)
+            _move_clip_by_delta(project, member_id, delta_frames)
+        project.save()
     except Exception:
         project.timeline = snapshot
         project.save()
