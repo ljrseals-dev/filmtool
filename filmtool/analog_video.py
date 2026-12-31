@@ -101,28 +101,36 @@ def set_analog_video(clip, *, preset: str | None = None, **settings: Any) -> Non
     clip.metadata["filmtool"] = metadata
 
 
-def analog_video_filter(clip) -> str:
-    """Return a safe FFmpeg filter chain; empty means exact passthrough."""
+def analog_video_filter(clip, *, stage: str = "all") -> str:
+    """Return a safe FFmpeg chain for signal, display, or both stages.
+
+    Composite chroma/noise is applied before downscaling. CRT presentation
+    (curvature, vignette and scanlines) is applied after Filmtool's downscale.
+    """
+    if stage not in ("all", "signal", "display"):
+        raise ValueError("stage must be 'all', 'signal', or 'display'")
     cfg = analog_video_settings(clip)
-    filters: list[str] = []
+    signal: list[str] = []
+    display: list[str] = []
     if cfg.chroma_bleed:
         shift = format(cfg.chroma_bleed, ".8g")
-        filters.append(f"chromashift=cbh={shift}:crh={shift}:edge=smear")
+        signal.append(f"chromashift=cbh={shift}:crh={shift}:edge=smear")
     if cfg.luma_noise or cfg.chroma_noise:
         # A fixed seed makes the temporal noise sequence reproducible per render.
-        filters.append(
+        signal.append(
             f"noise=c0s={cfg.luma_noise:.8g}:c1s={cfg.chroma_noise:.8g}:"
             f"c2s={cfg.chroma_noise:.8g}:allf=t+u:all_seed={cfg.seed}"
         )
     if cfg.curvature:
         k1 = -cfg.curvature
-        filters.append(f"lenscorrection=k1={k1:.8g}:k2=0:i=bilinear")
+        display.append(f"lenscorrection=k1={k1:.8g}:k2=0:i=bilinear")
     if cfg.vignette:
         angle = 0.25 + cfg.vignette * 0.65
-        filters.append(f"vignette=angle={angle:.8g}")
+        display.append(f"vignette=angle={angle:.8g}")
     if cfg.scanline_strength:
         alpha = cfg.scanline_strength
-        filters.append(
+        display.append(
             f"drawgrid=w=iw*2:h=2:t=1:c=black@{alpha:.8g}:replace=1"
         )
-    return ",".join(filters) + ("," if filters else "")
+    selected = signal + display if stage == "all" else signal if stage == "signal" else display
+    return ",".join(selected) + ("," if selected else "")
