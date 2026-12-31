@@ -7,7 +7,7 @@ approval requires an explicit verification record.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from itertools import product
 import json
 import os
@@ -34,12 +34,17 @@ _RESOLUTIONS = frozenset({"SD", "HD 720p", "HD 1080p", "2K", "UHD 4K", "6K", "8K
 
 
 def _http_url(value: str, field: str) -> None:
-    if not value:
+    if value == "":
         return
     if not isinstance(value, str) or len(value) > 2048:
         raise ValueError(f"{field} must be a URL no longer than 2048 characters")
-    parsed = urlsplit(value)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+    try:
+        parsed = urlsplit(value)
+        valid = parsed.scheme in {"http", "https"} and bool(parsed.hostname) and not parsed.username and not parsed.password
+        _ = parsed.port
+    except ValueError:
+        valid = False
+    if not valid:
         raise ValueError(f"{field} must be an absolute HTTP(S) URL without embedded credentials")
 
 
@@ -66,8 +71,10 @@ class VerificationRecord:
     def __post_init__(self):
         if self.status not in APPROVAL_STATUSES:
             raise ValueError("verification status must be an explicit approval status")
-        if not self.reviewer.strip() or len(self.reviewer) > 120:
+        if not isinstance(self.reviewer, str) or not self.reviewer.strip() or len(self.reviewer) > 120:
             raise ValueError("verification reviewer is required")
+        if not isinstance(self.notes, str) or len(self.notes) > 1000:
+            raise ValueError("verification notes must be text no longer than 1000 characters")
         _http_url(self.evidence_url, "evidence_url")
         if not self.evidence_url:
             raise ValueError("approval requires an evidence URL")
@@ -117,23 +124,26 @@ class TemplateRecord:
             raise ValueError("description must be text no longer than 4000 characters")
         for field in ("source_url", "license_url", "asset_url"):
             _http_url(getattr(self, field), field)
-        if self.preview_ref and not self.preview_ref.startswith(("https://", "http://", "synthetic:")):
+        if not isinstance(self.preview_ref, str) or (self.preview_ref and not self.preview_ref.startswith(("https://", "http://", "synthetic:"))):
             raise ValueError("preview_ref must be HTTP(S) or a synthetic preview reference")
         if self.rights_status not in RIGHTS_STATUSES:
             raise ValueError("unsupported rights_status")
+        if self.verification is not None and not isinstance(self.verification, VerificationRecord):
+            raise ValueError("verification must be a VerificationRecord")
         if self.rights_status in APPROVAL_STATUSES:
             if self.verification is None or self.verification.status != self.rights_status:
                 raise ValueError("approved rights status requires matching verification evidence")
-        if self.verification is not None and not isinstance(self.verification, VerificationRecord):
-            raise ValueError("verification must be a VerificationRecord")
         for field in ("categories", "tags", "resolution_tags", "visual_style", "editing_style", "mood"):
             object.__setattr__(self, field, _strings(getattr(self, field), field))
         if any(x not in _RESOLUTIONS for x in self.resolution_tags):
             raise ValueError("unsupported resolution metadata value")
         if self.aspect_ratio and not _ASPECT.fullmatch(self.aspect_ratio):
             raise ValueError("aspect_ratio must use integer W:H notation")
-        if self.rating is not None and (isinstance(self.rating, bool) or not 0 <= self.rating <= 5):
-            raise ValueError("rating must be between 0 and 5")
+        if self.rating is not None and (
+            isinstance(self.rating, bool) or not isinstance(self.rating, (int, float))
+            or not 0 <= self.rating <= 5
+        ):
+            raise ValueError("rating must be a number between 0 and 5")
         for field in ("source_name", "license", "format", "provenance", "era", "frame_rate", "production_category", "attribution", "version", "notes"):
             value = getattr(self, field)
             if not isinstance(value, str) or len(value) > 1000:
@@ -327,7 +337,10 @@ class TemplateCatalog:
                 if not isinstance(item[key], list):
                     raise ValueError(f"{key} must be a JSON array")
                 item[key] = tuple(item[key])
-            records.append(TemplateRecord(**item))
+            try:
+                records.append(TemplateRecord(**item))
+            except (TypeError, AttributeError) as exc:
+                raise ValueError(f"invalid template record: {exc}") from exc
         catalog = cls(records)
         favorites = payload.get("favorites", [])
         collections = payload.get("collections", {})
