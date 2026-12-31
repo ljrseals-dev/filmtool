@@ -25,7 +25,7 @@ not automatically applied to media.
 `filmtool.colorization_adapter` is a separate opt-in adapter boundary.
 Disabled or unconfigured adapters skip without changing input frames. A
 configured adapter must return exactly one non-empty output per input frame.
-The module does not fetch model weights or claim DeOldify/optical-flow capability.
+A `CallableColorizerAdapter` can wrap an already initialized in-memory colorizer. Filmtool does not load DeOldify, clone repositories, fetch model weights, or change PyTorch checkpoint-loading policy. The upstream cinematic-colorization bootstrap currently performs a runtime clone/download and overrides `torch.load(weights_only=False)`; that bootstrap is intentionally not imported or executed. Its optional DeOldify runtime must be separately pinned, reviewed, installed and initialized by the host application.
 Adapter errors fail the stage and preserve the caller's original frame sequence.
 
 ## Reversibility and tests
