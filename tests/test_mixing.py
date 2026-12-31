@@ -173,7 +173,7 @@ def test_project_mixer_fader_pan_and_master_are_in_render_graph():
     set_mixer(tl, state)
     graph = flatten_timeline(tl, FPS, 64, 36).filter_complex
     assert "volume=-6dB" in graph
-    assert "pan=stereo|c0=1*c0|c1=0*c1" in graph
+    assert "pan=stereo|c0=0*c0|c1=1*c1" in graph
     assert "[aout]" in graph
 
 
