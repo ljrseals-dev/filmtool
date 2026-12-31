@@ -120,6 +120,7 @@ class TimelinePanel(ttk.Frame):
         self.project = project
         self.session = TimelineSession(project) if project is not None else None
         self.selected_clip_id = None
+        self.selected_clip_ids = []
         self.playhead_seconds = 0.0
         self._update_history_controls()
         self.refresh()
@@ -238,7 +239,10 @@ class TimelinePanel(ttk.Frame):
         entry = next((x for x in timeline_inventory(self.project) if x.clip_id == self.selected_clip_id), None)
         if entry is None:
             self.selected_clip_id = None
+            self.selected_clip_ids = []
             self.selection_label.configure(text="No clip selected")
+            self.link_button.state(["disabled"])
+            self.unlink_button.state(["disabled"])
             for button in (self.mute_button, self.solo_button, self.visibility_button, self.lock_button):
                 button.state(["disabled"])
             return
