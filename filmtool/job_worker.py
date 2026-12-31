@@ -30,6 +30,16 @@ class JobWorker:
                             "No worker handler is registered for this job type")
             return True
         cancelled = lambda: self.queue.is_cancel_requested(job["id"], self.worker_id)
+        heartbeat_stop = threading.Event()
+
+        def renew_lease() -> None:
+            interval = max(1.0, self.queue.lease_seconds / 3)
+            while not heartbeat_stop.wait(interval):
+                if not self.queue.heartbeat(job["id"], self.worker_id):
+                    return
+
+        heartbeat = threading.Thread(target=renew_lease, name=f"filmtool-lease-{job['id'][:8]}", daemon=True)
+        heartbeat.start()
         try:
             if cancelled():
                 self.queue.fail(job["id"], self.worker_id, "cancelled", "Cancellation requested before execution")
@@ -42,6 +52,9 @@ class JobWorker:
         except Exception as exc:  # worker boundary: persist bounded error, keep process alive
             LOG.exception("media job %s failed", job["id"])
             self.queue.fail(job["id"], self.worker_id, type(exc).__name__, str(exc))
+        finally:
+            heartbeat_stop.set()
+            heartbeat.join(timeout=2)
         return True
 
     def serve(self, *, poll_seconds: float = 0.5, stop: threading.Event | None = None) -> None:
