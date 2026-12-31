@@ -122,7 +122,7 @@ def set_timeline_lut(timeline, lut_path: str, intensity: float = 1.0) -> None:
     if not math.isfinite(value) or not 0.0 <= value <= 1.0:
         raise ValueError("LUT intensity must be finite and in 0..1")
     # Restrict filter-graph metacharacters rather than risk FFmpeg option injection.
-    if any(char in str(path) for char in (":", "'", ",", "[", "]", ";", "\\n", "\\r", "\\\\")):
+    if any(char in str(path) for char in (":", "'", ",", "[", "]", ";", "\n", "\r", "\\")):
         raise ValueError("LUT path contains unsupported FFmpeg filter characters")
     metadata = timeline.metadata.get("filmtool")
     if metadata is None:
@@ -164,6 +164,6 @@ def timeline_lut(timeline) -> tuple[str, float] | None:
         raise ValueError("timeline LUT file is missing or invalid")
     if not math.isfinite(intensity) or not 0.0 <= intensity <= 1.0:
         raise ValueError("timeline LUT intensity must be finite and in 0..1")
-    if any(char in str(path) for char in (":", "'", ",", "[", "]", ";", "\\n", "\\r", "\\\\")):
+    if any(char in str(path) for char in (":", "'", ",", "[", "]", ";", "\n", "\r", "\\")):
         raise ValueError("LUT path contains unsupported FFmpeg filter characters")
     return str(path), intensity
