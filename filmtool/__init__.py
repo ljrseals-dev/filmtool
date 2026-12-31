@@ -27,8 +27,14 @@ from .media import sha256_file, ingest_media, list_media, find_missing_media, ve
 from .story import Dialogue, Scene, Character, Shot, StoryProject, add_scene, add_character, add_shot, validate_story, import_fountain, export_fountain, save_story, load_story, export_shot_list_csv, export_production_markdown
 from .subtitles import SubtitleCue, SubtitleTrack, validate_subtitle_track, parse_srt, parse_vtt, export_srt, export_vtt, retime_subtitles, save_subtitle_track, load_subtitle_track, import_subtitle_file, export_subtitle_file
 from .template_discovery import (TemplateRecord, VerificationRecord, SearchQuery, TemplateCatalog, DiscoveryProvider, LocalCatalogProvider, TEMPLATE_VARIABLES, build_search_plan, discovery_sources)
+from .color_grading import GradeSettings, preset as grading_preset, set_timeline_grade, clear_timeline_grade, timeline_grade, suggest_scene_grade
+from .colorization_adapter import ColorizationAdapter, ColorizationResult, colorize_frames
+from .neural_lut_predictor import NeuralLutPredictor, CubeLUT, analyze_frame, generate_lut
 
 __all__ = [
+    "GradeSettings", "grading_preset", "set_timeline_grade", "clear_timeline_grade", "timeline_grade", "suggest_scene_grade",
+    "ColorizationAdapter", "ColorizationResult", "colorize_frames",
+    "NeuralLutPredictor", "CubeLUT", "analyze_frame", "generate_lut",
     "StageStatus",
     "StageResult",
     "Keyframe",
