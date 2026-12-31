@@ -26,6 +26,8 @@ from .editor import (
     trim_clip,
 )
 from .project import Project
+from . import nle_core
+from .nle_ops import edit_track
 
 
 def set_track_visible(project: Project, track_index: int, visible: bool) -> None:
@@ -125,6 +127,12 @@ class TimelineSession:
             "add_track": add_track,
             "move_clip": move_clip,
             "move_clip_to_frame": move_clip_to_frame,
+            "roll_edit": lambda project, track_index, left_index, delta: edit_track(project, track_index, nle_core.roll, left_index, delta),
+            "slip_edit": lambda project, track_index, item_index, delta: edit_track(project, track_index, nle_core.slip, item_index, delta),
+            "slide_edit": lambda project, track_index, item_index, delta: edit_track(project, track_index, nle_core.slide, item_index, delta),
+            "nle_ripple_trim": lambda project, track_index, item_index, edge, delta: edit_track(project, track_index, nle_core.ripple_trim, item_index, edge, delta),
+            "insert_edit": lambda project, track_index, at_frame, new_item: edit_track(project, track_index, nle_core.insert, at_frame, new_item),
+            "overwrite_edit": lambda project, track_index, at_frame, new_item: edit_track(project, track_index, nle_core.overwrite, at_frame, new_item),
             "place_clip": place_clip,
             "ripple_delete_clip": ripple_delete_clip,
             "ripple_trim_clip": ripple_trim_clip,
