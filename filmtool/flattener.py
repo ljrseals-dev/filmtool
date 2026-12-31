@@ -431,10 +431,10 @@ def _apply_mixer_state(tl, track_audio, filter_parts: list[str]) -> list[str]:
     def inserts_for(channel):
         nodes = []
         for item in channel.inserts:
-            if not isinstance(item, dict):
+            if not hasattr(item, "get"):
                 raise ValueError("mixer insert must be a mapping")
             name, params = item.get("name"), item.get("params") or {}
-            if name not in ALLOWED or not isinstance(params, dict):
+            if name not in ALLOWED or not hasattr(params, "items"):
                 raise ValueError(f"unsupported or malformed mixer insert: {name!r}")
             clean = {str(k): str(v) for k, v in params.items()}
             for key, value in clean.items():
