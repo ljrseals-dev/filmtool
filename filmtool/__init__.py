@@ -1,6 +1,7 @@
-"""Agnostic, local-first filmmaking toolkit."""
+"Agnostic, local-first filmmaking toolkit."""
 __version__ = "0.11.0"
 
+from .cusolver_adapter import CuSolverRGBFitter
 from .stage import StageStatus, StageResult
 from .keyframes import Keyframe, KeyframeTrack, cubic_bezier
 from .timeline import (
