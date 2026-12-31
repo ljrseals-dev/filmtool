@@ -99,8 +99,8 @@ class JobQueue:
             return None
         value = dict(row)
         value["payload"] = json.loads(value.pop("payload_json"))
-        value["result"] = json.loads(value.pop("result_json")) if value["result_json"] else None
-        value.pop("result_json")
+        result_json = value.pop("result_json")
+        value["result"] = json.loads(result_json) if result_json else None
         value["cancel_requested"] = bool(value["cancel_requested"])
         return value
 
