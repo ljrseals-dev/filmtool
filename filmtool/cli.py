@@ -17,6 +17,8 @@ from .captions import (
 )
 from .interchange import export_edl, export_fcpxml, import_fcpxml
 from .project import Project
+from .provenance import verify_ledger
+from .video import inspect_video, list_video_frames, extract_video_frame
 from .render_manager import RenderManager
 from .renderer import FFmpegRenderer
 from .stage import StageStatus
@@ -109,11 +111,52 @@ def main(argv: list[str] | None = None) -> None:
         verb = "status" if argv[1] == "open" else argv[1]
         argv[:2] = [f"project-{verb}"]
 
+    vp = sub.add_parser("video", help="Inspect and extract video frames")
+    vs = vp.add_subparsers(dest="video_cmd", required=True)
+    vi = vs.add_parser("inspect", help="Inspect video streams and source checksum")
+    vi.add_argument("source", type=Path)
+    vf = vs.add_parser("frames", help="List decoded frames with presentation timestamps")
+    vf.add_argument("source", type=Path)
+    vf.add_argument("--stream-index", type=int, default=0)
+    ve = vs.add_parser("extract-frame", help="Extract a frame by presentation-order index")
+    ve.add_argument("project", type=Path)
+    ve.add_argument("media_id")
+    ve.add_argument("frame_index", type=int)
+    ve.add_argument("--out", type=Path, required=True)
+    ve.add_argument("--stream-index", type=int, default=0)
+    ve.add_argument("--overwrite", action="store_true")
+
+    prov = sub.add_parser("provenance", help="Verify project provenance history")
+    prov.add_argument("verb", choices=["verify"])
+    prov.add_argument("project", type=Path)
+
     pa = sub.add_parser("project-add", help="Append a media file to a project")
     pa.add_argument("root", type=Path)
     pa.add_argument("media", type=Path)
 
     args = parser.parse_args(argv)
+
+    if args.cmd == "video":
+        if args.video_cmd == "inspect":
+            result = inspect_video(args.source)
+            print(json.dumps(result, indent=2, default=str))
+        elif args.video_cmd == "frames":
+            result = [frame.to_dict() for frame in list_video_frames(
+                args.source, stream_index=args.stream_index
+            )]
+            print(json.dumps(result, indent=2))
+        else:
+            result = extract_video_frame(
+                Project.load(args.project), args.media_id, args.frame_index, args.out,
+                stream_index=args.stream_index, allow_overwrite=args.overwrite,
+            )
+            print(json.dumps(result, indent=2))
+        return
+
+    if args.cmd == "provenance":
+        result = verify_ledger(args.project)
+        print(json.dumps(result, indent=2))
+        sys.exit(0 if result["status"] != "INSUFFICIENT_EVIDENCE" else 2)
 
     if args.cmd == "interchange":
         if args.verb == "import-fcpxml":
