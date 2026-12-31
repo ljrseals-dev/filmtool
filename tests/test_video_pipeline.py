@@ -89,3 +89,11 @@ def test_inspect_video_rejects_non_video_media(tmp_path, monkeypatch):
     monkeypatch.setattr(video.shutil, "which", lambda name: name)
     with pytest.raises(ValueError, match="no video stream"):
         video.inspect_video(source)
+
+
+def test_provenance_verification_is_read_only_for_empty_project(tmp_path):
+    from filmtool.provenance import verify_ledger
+
+    report = verify_ledger(tmp_path)
+    assert report["status"] == "integrity_chain_valid"
+    assert not (tmp_path / ".filmtool").exists()
