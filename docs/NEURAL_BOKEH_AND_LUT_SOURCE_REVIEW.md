@@ -24,7 +24,7 @@ Known limitations from the upstream README:
 - Hidden background behind a subject cannot be reconstructed; blur halos can remain.
 - The documented CLI accepts still-image inputs, not a complete video/timeline stream.
 
-**Filmtool integration boundary:** treat bokeh as an independent optical post-process, not as colorization and not as a LUT. Preserve original frames and write processed outputs separately. A production timeline integration needs a frame-sequence adapter, stable frame dimensions/rates, audio passthrough, caching, cancellation and deterministic restore. Until that is implemented and tested, do not claim native timeline-wide bokeh support.
+**Filmtool integration:** `filmtool.neural_bokeh_adapter.NeuralBokehAdapter` now wraps the upstream still-image CLI as an ordered PNG frame-sequence operation. It requires explicit weights or a depth-map directory, stages derived frames, checks cancellation between frames, uses a per-sequence tracking-state file, and caches completed sequences in-process. It never overwrites source frames. It is not a native video codec/timeline renderer: Filmtool remains responsible for timestamps and original-audio muxing. Real-footage visual quality, upstream C++ build and full timeline/audio acceptance remain unverified.
 
 ## Neural-LUT
 
@@ -38,7 +38,7 @@ Inspected source:
 
 The Python trainer reserves the final sorted pair as held-out data, measures the baked LUT's trilinear lookup error against a no-change baseline, and writes the LUT. Its video command applies the LUT with FFmpeg. The upstream README explicitly cautions that FiveK data is subject to its own terms and that the public dataset download/training have not been run.
 
-**Filmtool integration boundary:** this is the actual neural color-grade training source. Use aligned, shot-separated before/after frames; retain the held-out-vs-no-change acceptance gate; record LUT size, source hashes, model/training settings and LUT SHA-256; and apply the resulting LUT as a non-destructive timeline effect. Never silently train on the same shot used for validation or auto-apply a LUT that fails the held-out gate.
+**Filmtool integration:** `filmtool.neural_lut_adapter.NeuralLutAdapter` invokes the upstream Python training CLI through an argument-array subprocess call. It requires two or more training pairs plus one held-out pair from a distinct shot, stages that pair last to match the upstream trainer's current split behavior, checks the reported held-out error against the no-change baseline, validates a 33-point LUT with 35,937 finite RGB entries, and records input and output SHA-256 values. It does not auto-apply the LUT. Actual upstream training and representative footage evaluation remain unverified.
 
 ## Relationship to Filmtool PR #40
 
@@ -48,8 +48,8 @@ The two upstream projects are separate capabilities:
 1. Neural-LUT: learned color grading / LUT training and application.
 2. Neural Bokeh Predictor: depth-aware optical bokeh rendering.
 
-Do not conflate either with cinematic colorization. A separate, opt-in adapter is needed for each, with independent tests, stage results, outputs and rollback. The current PR should not be accepted as completing either upstream integration until those adapters and their real-source acceptance tests exist.
+Do not conflate either with cinematic colorization. Separate opt-in adapters now exist in `filmtool/neural_lut_adapter.py` and `filmtool/neural_bokeh_adapter.py`, with separate mocked-subprocess unit tests and separate derived outputs. The deterministic `filmtool.neural_lut_predictor` remains a fallback/profile baseline, not the upstream trained network. The generic `filmtool.colorization_adapter` remains unrelated to bokeh.
 
 ## Verification status
 
-Repository and source inspection completed through GitHub. No upstream build, CTest, Python test, training run, model download or visual sample render was executed during this review. Those remain **NOT RUN**.
+Source pins recorded in the adapters: Neural-LUT `5ee212cde9d906a4ed9571327e890ee240845e20`; Neural Bokeh `6e7ee4b1ac345b6e71028b8607c05b1aee0e9296`. Adapter tests are written but have not yet been executed in this environment. Upstream Python tests/training, CMake/CTest/build, real-footage visual evaluation, timeline/audio mux validation and desktop before/after UI acceptance remain **NOT RUN**.
