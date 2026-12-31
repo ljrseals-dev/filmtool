@@ -945,64 +945,39 @@ class TimelineWorkspace(ttk.Frame):
 
 
 class MixerPanel(ttk.Frame):
-    """Project-bound desktop channel mixer; edits persisted OTIO mixer state."""
+    """Project-bound horizontal mixer console with vertical channel faders."""
     def __init__(self, master, on_log=None):
         super().__init__(master, padding=8)
         self.project = None
         self.on_log = on_log or (lambda message: None)
         self.state = None
         self._updating = False
+        self._controls = {}
 
         toolbar = ttk.Frame(self)
         toolbar.pack(fill="x")
         ttk.Button(toolbar, text="Refresh tracks", command=self.refresh).pack(side="left", padx=2)
-        ttk.Button(toolbar, text="Reset selected", command=self.reset_selected).pack(side="left", padx=2)
         self.status = tk.StringVar(value="Open a project to mix its tracks.")
         ttk.Label(toolbar, textvariable=self.status).pack(side="right")
 
-        body = ttk.Panedwindow(self, orient="horizontal")
-        body.pack(fill="both", expand=True, pady=(8, 0))
-        left = ttk.Frame(body, padding=4)
-        right = ttk.Frame(body, padding=12)
-        body.add(left, weight=1)
-        body.add(right, weight=3)
+        self.canvas = tk.Canvas(self, height=500, highlightthickness=0)
+        self.scroll_x = ttk.Scrollbar(self, orient="horizontal", command=self.canvas.xview)
+        self.canvas.configure(xscrollcommand=self.scroll_x.set)
+        self.canvas.pack(fill="both", expand=True, pady=(8, 0))
+        self.scroll_x.pack(fill="x")
+        self.strip_host = ttk.Frame(self.canvas)
+        self.canvas_window = self.canvas.create_window((0, 0), window=self.strip_host, anchor="nw")
+        self.strip_host.bind("<Configure>", self._update_scroll_region)
+        self.canvas.bind("<Configure>", self._resize_canvas_window)
 
-        ttk.Label(left, text="CHANNELS", font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
-        self.channels = tk.Listbox(left, exportselection=False, width=28, height=22)
-        self.channels.pack(fill="both", expand=True)
-        self.channels.bind("<<ListboxSelect>>", self.select_channel)
+        ttk.Label(self, text="Offline FFmpeg mixer · edits persist to the active OTIO project. Peak meters, live playback, insert editing and automation transport are not yet implemented.", foreground="#9a6700", wraplength=1000).pack(fill="x", pady=(8, 0))
 
-        self.selected_title = tk.StringVar(value="Select a channel")
-        ttk.Label(right, textvariable=self.selected_title, font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
-        self.gain_value = tk.StringVar(value="0.0 dB")
-        ttk.Label(right, text="FADER / GAIN").pack(anchor="w", pady=(18, 2))
-        self.gain = tk.DoubleVar(value=0.0)
-        self.gain_scale = ttk.Scale(right, from_=-60.0, to=12.0, variable=self.gain,
-                                    command=self.change_gain)
-        self.gain_scale.pack(fill="x")
-        self.gain_scale.bind("<ButtonRelease-1>", lambda _event: self._persist())
-        self.gain_scale.bind("<KeyRelease>", lambda _event: self._persist())
-        ttk.Label(right, textvariable=self.gain_value).pack(anchor="e")
+    def _update_scroll_region(self, _event=None):
+        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
 
-        ttk.Label(right, text="STEREO BALANCE").pack(anchor="w", pady=(18, 2))
-        self.pan_value = tk.StringVar(value="Center")
-        self.pan = tk.DoubleVar(value=0.0)
-        self.pan_scale = ttk.Scale(right, from_=-1.0, to=1.0, variable=self.pan,
-                                   command=self.change_pan)
-        self.pan_scale.pack(fill="x")
-        self.pan_scale.bind("<ButtonRelease-1>", lambda _event: self._persist())
-        self.pan_scale.bind("<KeyRelease>", lambda _event: self._persist())
-        ttk.Label(right, textvariable=self.pan_value).pack(anchor="e")
-
-        controls = ttk.Frame(right)
-        controls.pack(anchor="w", pady=18)
-        self.mute_button = ttk.Button(controls, text="Mute", command=lambda: self.toggle("muted"))
-        self.solo_button = ttk.Button(controls, text="Solo", command=lambda: self.toggle("solo"))
-        self.safe_button = ttk.Button(controls, text="Solo Safe", command=lambda: self.toggle("solo_safe"))
-        for button in (self.mute_button, self.solo_button, self.safe_button):
-            button.pack(side="left", padx=(0, 8))
-        ttk.Label(right, text="Changes are saved to the active OTIO project and used by offline FFmpeg rendering.").pack(anchor="w", pady=(12, 2))
-        ttk.Label(right, text="Metering, live playback control, insert editor and transport automation are not yet implemented.", foreground="#9a6700").pack(anchor="w")
+    def _resize_canvas_window(self, _event=None):
+        # Keep each strip at its natural width; only the height follows the viewport.
+        self.canvas.itemconfigure(self.canvas_window, height=max(450, self.canvas.winfo_height()))
 
     def set_project(self, project):
         self.project = project
@@ -1013,11 +988,13 @@ class MixerPanel(ttk.Frame):
             return
         set_mixer(self.project.timeline, self.state)
         self.project.save()
-        self.status.set("Mixer saved to project")
+        self.status.set("Mixer changes saved to project")
         self.on_log("Audio mixer state saved.")
 
     def refresh(self):
-        self.channels.delete(0, "end")
+        for child in self.strip_host.winfo_children():
+            child.destroy()
+        self._controls.clear()
         if self.project is None or self.project.timeline is None:
             self.status.set("Open a project to mix its tracks.")
             return
@@ -1044,69 +1021,85 @@ class MixerPanel(ttk.Frame):
             self.status.set(f"Mixer state error: {exc}")
             messagebox.showerror("Audio Mixer", str(exc), parent=self)
             return
-        for channel in self.state.channels.values():
-            self.channels.insert("end", f"{channel.name}  [{channel.kind}]")
-        self._channel_ids = list(self.state.channels)
-        self.status.set(f"{len(self._channel_ids)} channels · project state loaded")
-        if self._channel_ids:
-            self.channels.selection_set(0)
-            self._show_channel(self._channel_ids[0])
 
-    def _selected_id(self):
-        selected = self.channels.curselection()
-        if not selected or not hasattr(self, "_channel_ids"):
-            return None
-        return self._channel_ids[selected[0]]
+        for channel_id, channel in self.state.channels.items():
+            self._build_strip(channel_id, channel)
+        self.status.set(f"{len(self.state.channels)} channel strips · project state loaded")
+        self._update_scroll_region()
 
-    def select_channel(self, _event=None):
-        channel_id = self._selected_id()
-        if channel_id:
-            self._show_channel(channel_id)
+    def _build_strip(self, channel_id, channel):
+        strip = ttk.LabelFrame(self.strip_host, text=f"{channel.name}\n{channel.kind}", padding=7)
+        strip.pack(side="left", fill="y", padx=4, pady=4)
+        ttk.Label(strip, text=channel.color).pack()
+        gain_text = tk.StringVar(value=f"{channel.gain_db:.1f} dB")
+        gain = tk.DoubleVar(value=channel.gain_db)
+        fader = ttk.Scale(
+            strip, from_=12.0, to=-60.0, orient="vertical", length=245,
+            variable=gain,
+            command=lambda value, cid=channel_id, text=gain_text: self._change_gain(cid, value, text),
+        )
+        fader.pack(padx=8, pady=5)
+        fader.bind("<ButtonRelease-1>", lambda _event: self._persist())
+        fader.bind("<KeyRelease>", lambda _event: self._persist())
+        ttk.Label(strip, textvariable=gain_text).pack()
 
-    def _show_channel(self, channel_id):
+        pan_text = tk.StringVar(value=self._pan_label(channel.pan))
+        pan = tk.DoubleVar(value=channel.pan)
+        ttk.Label(strip, text="BAL").pack(pady=(8, 0))
+        pan_scale = ttk.Scale(
+            strip, from_=-1.0, to=1.0, orient="horizontal", length=110,
+            variable=pan,
+            command=lambda value, cid=channel_id, text=pan_text: self._change_pan(cid, value, text),
+        )
+        pan_scale.pack()
+        pan_scale.bind("<ButtonRelease-1>", lambda _event: self._persist())
+        pan_scale.bind("<KeyRelease>", lambda _event: self._persist())
+
+        controls = ttk.Frame(strip)
+        controls.pack(fill="x", pady=(8, 2))
+        mute = ttk.Button(controls, text="M" if channel.muted else "Mute",
+                          command=lambda cid=channel_id: self._toggle(cid, "muted"))
+        solo = ttk.Button(controls, text="S" if channel.solo else "Solo",
+                          command=lambda cid=channel_id: self._toggle(cid, "solo"))
+        safe = ttk.Button(controls, text="Safe" if channel.solo_safe else "Solo Safe",
+                          command=lambda cid=channel_id: self._toggle(cid, "solo_safe"))
+        mute.pack(fill="x", pady=1)
+        solo.pack(fill="x", pady=1)
+        safe.pack(fill="x", pady=1)
+        ttk.Button(strip, text="Reset", command=lambda cid=channel_id: self._reset(cid)).pack(fill="x", pady=(5, 0))
+        self._controls[channel_id] = {
+            "gain": gain, "gain_text": gain_text, "pan": pan, "pan_text": pan_text,
+            "mute": mute, "solo": solo, "safe": safe,
+        }
+
+    @staticmethod
+    def _pan_label(value):
+        return "L" if value < -0.01 else "R" if value > 0.01 else "C"
+
+    def _change_gain(self, channel_id, value, label):
+        if self._updating:
+            return
         channel = self.state.get_channel(channel_id)
-        self._updating = True
-        self.selected_title.set(f"{channel.name}  ·  {channel.id}")
-        self.gain.set(channel.gain_db)
-        self.pan.set(channel.pan)
-        self.gain_value.set(f"{channel.gain_db:.1f} dB")
-        self.pan_value.set("Left" if channel.pan < -0.01 else "Right" if channel.pan > 0.01 else "Center")
-        self.mute_button.configure(text="Unmute" if channel.muted else "Mute")
-        self.solo_button.configure(text="Unsolo" if channel.solo else "Solo")
-        self.safe_button.configure(text="Disable Solo Safe" if channel.solo_safe else "Solo Safe")
-        self._updating = False
+        channel.gain_db = round(float(value), 1)
+        label.set(f"{channel.gain_db:.1f} dB")
 
-    def change_gain(self, value):
+    def _change_pan(self, channel_id, value, label):
         if self._updating:
             return
-        channel_id = self._selected_id()
-        if channel_id:
-            channel = self.state.get_channel(channel_id)
-            channel.gain_db = round(float(value), 1)
-            self.gain_value.set(f"{channel.gain_db:.1f} dB")
+        channel = self.state.get_channel(channel_id)
+        channel.pan = max(-1.0, min(1.0, round(float(value), 2)))
+        label.set(self._pan_label(channel.pan))
 
-    def change_pan(self, value):
-        if self._updating:
-            return
-        channel_id = self._selected_id()
-        if channel_id:
-            channel = self.state.get_channel(channel_id)
-            channel.pan = max(-1.0, min(1.0, round(float(value), 2)))
-            self.pan_value.set("Left" if channel.pan < -0.01 else "Right" if channel.pan > 0.01 else "Center")
-
-    def toggle(self, attribute):
-        channel_id = self._selected_id()
-        if not channel_id:
-            return
+    def _toggle(self, channel_id, attribute):
         channel = self.state.get_channel(channel_id)
         setattr(channel, attribute, not getattr(channel, attribute))
         self._persist()
-        self._show_channel(channel_id)
+        controls = self._controls[channel_id]
+        controls["mute"].configure(text="M" if channel.muted else "Mute")
+        controls["solo"].configure(text="S" if channel.solo else "Solo")
+        controls["safe"].configure(text="Safe" if channel.solo_safe else "Solo Safe")
 
-    def reset_selected(self):
-        channel_id = self._selected_id()
-        if not channel_id:
-            return
+    def _reset(self, channel_id):
         channel = self.state.get_channel(channel_id)
         channel.gain_db, channel.pan = 0.0, 0.0
         channel.muted = channel.solo = channel.solo_safe = False
@@ -1114,7 +1107,7 @@ class MixerPanel(ttk.Frame):
         channel.inserts.clear()
         channel.automation.clear()
         self._persist()
-        self._show_channel(channel_id)
+        self.refresh()
 
 
 class ProductionWorkspace(ttk.Notebook):
