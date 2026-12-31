@@ -162,7 +162,7 @@ def _tape_filters(cfg: AnalogVideoSettings) -> list[str]:
         # A slow, bounded wave approximates line displacement/flagging. This
         # does not model capstan, drum, servo or actual time-base circuitry.
         amplitude = 1.0 + 7.0 * tracking
-        filters.append(f"wave=amplitude={amplitude:.8g}:period=160:speed=0.7")
+        filters.append(f"wave=amplitude={amplitude:.8g}:frequency=0.00625:speed=0.7")
         if tracking >= 0.05:
             filters.append(
                 f"drawbox=x=0:y=ih*0.18:w=iw:h=2:color=white@"
@@ -185,7 +185,7 @@ def _tape_filters(cfg: AnalogVideoSettings) -> list[str]:
         )
     if cfg.time_base_error:
         amplitude = 1.0 + cfg.time_base_error * 5.0
-        filters.append(f"wave=amplitude={amplitude:.8g}:period=96:speed=1.1")
+        filters.append(f"wave=amplitude={amplitude:.8g}:frequency=0.0104167:speed=1.1")
     return filters
 
 
