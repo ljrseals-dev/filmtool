@@ -20,9 +20,10 @@ Date: 2026-12-31
 
 ## NTSCRT source and licensing review
 - Reference commit inspected: `finnmckenty/NTSCRT@47c7bad61e67e8d0f32882ddd33e8f1117a1ead5`.
-- Source/documentation reviewed: README.md, DEVELOPMENT.md, OFX/README.md, port/README.md, windows-port-plan.md and THIRD_PARTY_NOTICES.md.
+- Source/documentation reviewed: README.md, DEVELOPMENT.md, OFX/README.md, port/README.md, windows-port-plan.md, THIRD_PARTY_NOTICES.md, `Sources/CrtApp/Timeline.swift`, `Sources/CrtApp/CLI/MCPServer.swift`, and `Sources/CrtApp/CLI/CLIHelp.swift`.
 - Pipeline concepts: digital codec/capture → NTSC composite signal → downscale → VHS/VCR → TV glitch → CRT shader/display. The project describes simulated rather than physically exact gear.
 - NTSCRT's own code at the inspected commit is GPL-3.0-or-later; its notice says releases through 0.31.0 were MIT. Third-party components have separate licenses, including ntsc-rs (MIT OR ISC OR Apache-2.0), librashader (MPL-2.0), and individual RetroArch shaders with varying licenses.
+- Source-level findings: `Timeline.swift` uses whole-state keyframe snapshots with normalized clip-relative time, segment easing (linear/ease-in/ease-out/ease-in-out/hold), and descriptor-aware interpolation (continuous values lerp, integer values round, bool/enum/unknown values hold). `MCPServer.swift` exposes JSON-RPC tools over stdio; tools dispatch CLI child processes for preview/render/describe/looks, isolating render failures from the server. `CLIHelp.swift` confirms CLI-driven stage configuration, dry-run, frame-time preview, and save-look workflow. These are architectural references, not code to transplant.
 - No NTSCRT source, shader, preset data, or third-party implementation is copied. This change uses independently authored FFmpeg filter composition and documented analog-video concepts only.
 - No new runtime dependency is planned.
 
