@@ -121,7 +121,7 @@ class AutomationLane:
 @dataclass
 class Send:
     target_id: str
-    level_db: float = -inf if False else -12.0
+    level_db: float = -12.0
     pre_fader: bool = False
     enabled: bool = True
 
