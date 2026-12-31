@@ -24,6 +24,8 @@ def test_preset_persists_through_otio_round_trip():
     set_analog_video(item, preset="vhs_soft", chroma_bleed=5)
     encoded = otio.adapters.write_to_string(timeline([item]), "otio_json")
     restored = otio.adapters.read_from_string(encoded, "otio_json").tracks[0][0]
+    stored = restored.metadata["filmtool"]["analog_video"]
+    assert stored["schema_version"] == 1
     cfg = analog_video_settings(restored)
     assert cfg.chroma_bleed == 5
     assert cfg.chroma_noise == 16
@@ -60,3 +62,12 @@ def test_flattener_applies_analog_effect_without_touching_audio_graph():
     assert "chromashift=" in graph.filter_complex
     assert "drawgrid=" in graph.filter_complex
     assert "[aout]" in graph.filter_complex
+
+
+def test_unknown_schema_version_fails_closed():
+    item = clip("source.mp4", 0, 2)
+    item.metadata["filmtool"] = {
+        "analog_video": {"schema_version": 99, "parameters": {}}
+    }
+    with pytest.raises(ValueError, match="unsupported analog-video schema"):
+        analog_video_settings(item)
