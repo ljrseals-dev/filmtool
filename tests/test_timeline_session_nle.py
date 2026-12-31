@@ -51,9 +51,11 @@ def test_session_roll_slip_slide_and_ripple_trim_are_undoable(tmp_path):
     assert project.timeline.tracks[0][0].source_range.start_time.value == 0
 
     session.apply("slide_edit", 0, 1, 2)
-    assert [item.duration().value for item in project.timeline.tracks[0]] == [22, 20, 18]
+    # Sliding the middle clip extends its left neighbour and shortens its right.
+    assert [item.duration().value for item in project.timeline.tracks[0]] == [24, 18, 18]
     assert session.undo()
-    assert [item.duration().value for item in project.timeline.tracks[0]] == [20, 20, 20]
+    # Undo restores the state after the earlier roll edit.
+    assert [item.duration().value for item in project.timeline.tracks[0]] == [22, 18, 20]
 
     session.apply("nle_ripple_trim", 0, 1, "tail", -4)
     assert [item.duration().value for item in project.timeline.tracks[0]] == [20, 16, 20]
