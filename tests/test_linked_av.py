@@ -77,7 +77,8 @@ def test_linked_trim_changes_both_streams_atomically(tmp_path):
     TimelineSession(p).apply("trim_linked_av", video_id, 4, 40)
     assert next(x for x in p.timeline.tracks[0] if isinstance(x, otio.schema.Clip)).duration().value == 36
     assert next(x for x in p.timeline.tracks[1] if isinstance(x, otio.schema.Clip)).duration().value == 36
-    assert Project.load(p.root).timeline.tracks[1][-1].duration().value == 36
+    loaded_audio = Project.load(p.root).timeline.tracks[1]
+    assert next(x for x in loaded_audio if isinstance(x, otio.schema.Clip)).duration().value == 36
 
 
 def test_linked_move_rejects_locked_partner_without_partial_mutation(tmp_path):
@@ -95,7 +96,8 @@ def test_linked_move_rejects_locked_partner_without_partial_mutation(tmp_path):
 def test_link_av_rejects_duration_mismatch_without_mutation(tmp_path):
     from filmtool.linked import link_av
     p, video_id, audio_id = _project(tmp_path)
-    p.timeline.tracks[1][-1].source_range = otio.opentime.TimeRange(
+    audio_clip = next(x for x in p.timeline.tracks[1] if isinstance(x, otio.schema.Clip))
+    audio_clip.source_range = otio.opentime.TimeRange(
         otio.opentime.RationalTime(0, 24), otio.opentime.RationalTime(30, 24))
     before = otio.adapters.write_to_string(p.timeline, "otio_json")
     with pytest.raises(ValueError, match="equal durations"):
