@@ -36,6 +36,7 @@ renderer is pluggable; every stage reports honest capability status.
   `filmtool captions in.wav --timeline edit.otio --out cap.srt`; a plug-in
   hook for object tracking.
 - **Structured StageResult** on every stage.
+- **Hollywood template discovery** — bounded variable-driven search plans and a local provenance/licensing catalogue; discovery only, with no asset downloads or timeline changes.
 - **CI** — GitHub Actions runs pytest on Python 3.10–3.12 with FFmpeg.
 
 ## Optional language and LLM assistance
@@ -43,6 +44,22 @@ renderer is pluggable; every stage reports honest capability status.
 Language preferences and OpenAI-compatible LLM assistance are opt-in and disabled by default. Local Ollama/LM Studio endpoints and explicitly authorized remote HTTPS endpoints are supported. No media is attached automatically.
 
 The desktop assistant includes filmmaking prompt templates, evaluation records, prompt version history, hygiene checks, five-question diagnostics, defensive patch audits, structured edit-plan validation, preview, explicit apply and undo. See [docs/PROMPT_PLAYBOOK_INTEGRATION.md](docs/PROMPT_PLAYBOOK_INTEGRATION.md) and [docs/LLM_AND_LANGUAGE.md](docs/LLM_AND_LANGUAGE.md).
+
+
+## Hollywood template discovery
+
+The discovery-only API supports noir, Hollywood feature-film, music-video, genre, visual-treatment, editing-style, music, and HD/4K/6K/8K search dimensions. It generates bounded GitHub search URLs and maintains a local JSON catalogue of references with source and rights metadata. It does not crawl automatically, download assets, apply templates, or claim that resolution tags prove rendering support. See [docs/HOLLYWOOD_TEMPLATE_DISCOVERY.md](docs/HOLLYWOOD_TEMPLATE_DISCOVERY.md).
+
+Example:
+
+    from filmtool import TemplateCatalog, build_search_plan
+    plan = build_search_plan({
+        "genre": ["film noir", "science fiction"],
+        "production": ["Hollywood feature film", "music video"],
+        "resolution": ["UHD 4K", "8K"],
+    }, max_queries=12)
+    catalog = TemplateCatalog()
+    catalog.save("templates/catalog.json")
 
 ## Installation
 
