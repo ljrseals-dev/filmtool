@@ -1,4 +1,4 @@
-""""TimelineSession integration tests for the six frame-exact NLE operations."""
+"""TimelineSession integration tests for the six frame-exact NLE operations."""
 import opentimelineio as otio
 import pytest
 
