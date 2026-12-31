@@ -8,6 +8,7 @@ import opentimelineio as otio
 
 from filmtool.editor import move_clip, timeline_inventory
 from filmtool.timeline_session import TimelineSession
+from filmtool.nle_ops import item_from_clip
 
 
 LEFT = 112
@@ -63,6 +64,18 @@ class TimelinePanel(ttk.Frame):
         self.mute_button.pack(side="left", padx=2)
         self.solo_button = ttk.Button(toolbar, text="Solo track", command=self.toggle_solo)
         self.solo_button.pack(side="left", padx=2)
+
+        nlebar = ttk.Frame(self, padding=(8, 0, 8, 5))
+        nlebar.pack(fill="x")
+        ttk.Label(nlebar, text="NLE delta (frames)").pack(side="left")
+        self.nle_delta = tk.IntVar(value=1)
+        ttk.Spinbox(nlebar, from_=-100000, to=100000, width=7, textvariable=self.nle_delta).pack(side="left", padx=4)
+        ttk.Button(nlebar, text="Roll", command=self.nle_roll).pack(side="left", padx=2)
+        ttk.Button(nlebar, text="Slip", command=self.nle_slip).pack(side="left", padx=2)
+        ttk.Button(nlebar, text="Slide", command=self.nle_slide).pack(side="left", padx=2)
+        ttk.Button(nlebar, text="Ripple trim tail", command=self.nle_ripple_trim).pack(side="left", padx=2)
+        ttk.Button(nlebar, text="Insert at playhead", command=lambda: self.nle_insert(False)).pack(side="left", padx=2)
+        ttk.Button(nlebar, text="Overwrite at playhead", command=lambda: self.nle_insert(True)).pack(side="left", padx=2)
 
         trimbar = ttk.Frame(self, padding=(8, 0, 8, 5))
         trimbar.pack(fill="x")
@@ -441,6 +454,49 @@ class TimelinePanel(ttk.Frame):
             self._notify()
         except Exception as exc:
             self.status.configure(text=f"Track lock failed: {exc}")
+
+    def _run_nle(self, operation, *args):
+        try:
+            self._apply(operation, *args)
+            self.status.configure(text="NLE edit applied.")
+            self._notify()
+        except Exception as exc:
+            self.status.configure(text=f"NLE edit rejected: {exc}")
+            self.refresh()
+
+    def nle_roll(self):
+        entry = self._selected_entry()
+        if entry is not None:
+            self._run_nle("roll_edit", entry.track_index, entry.item_index, self.nle_delta.get())
+
+    def nle_slip(self):
+        entry = self._selected_entry()
+        if entry is not None:
+            self._run_nle("slip_edit", entry.track_index, entry.item_index, self.nle_delta.get())
+
+    def nle_slide(self):
+        entry = self._selected_entry()
+        if entry is not None:
+            self._run_nle("slide_edit", entry.track_index, entry.item_index, self.nle_delta.get())
+
+    def nle_ripple_trim(self):
+        entry = self._selected_entry()
+        if entry is not None:
+            self._run_nle("nle_ripple_trim", entry.track_index, entry.item_index, "tail", self.nle_delta.get())
+
+    def nle_insert(self, overwrite):
+        entry = self._selected_entry()
+        if entry is None:
+            self.status.configure(text="Select a source clip first.")
+            return
+        try:
+            source = self.project.timeline.tracks[entry.track_index][entry.item_index]
+            new_item = item_from_clip(source, float(self.project.fps))
+            at_frame = round(self.playhead_seconds * self.project.fps)
+            operation = "overwrite_edit" if overwrite else "insert_edit"
+            self._run_nle(operation, entry.track_index, at_frame, new_item)
+        except Exception as exc:
+            self.status.configure(text=f"Insert/overwrite rejected: {exc}")
 
     def _selected_entry(self):
         if self.project is None or not self.selected_clip_id:
