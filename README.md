@@ -27,6 +27,7 @@ renderer is pluggable; every stage reports honest capability status.
 - **Mixing and mastering** — dedicated audio tracks, clip/track/master chains
   via `set_chain`; loudnorm (-16 LUFS target) on the mix unless the master
   chain is set otherwise.
+- **Linked A/V editing** — explicit persisted video/audio associations, synchronized transactional move/trim, and desktop Shift-click selection with link/unlink controls (see [workflow map](docs/HITFILM_WORKFLOW_TRANSLATION.md)).
 - **Interchange** — FCPXML import/export and EDL export:
   `filmtool interchange export-edl in.otio out.edl`
   (`pip install -e '.[interchange]'`). AAF: install `otio-aaf-adapter` and
