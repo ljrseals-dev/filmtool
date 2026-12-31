@@ -36,6 +36,7 @@ sprite = ["Pillow>=10"]
 filmtool = "filmtool.cli:main"
 filmtool-jobs-server = "filmtool.jobs_cli:server_main"
 filmtool-jobs-worker = "filmtool.jobs_cli:worker_main"
+filmtool-sprite-sim = "filmtool.sprite_sim_cli:main"
 
 [project.urls]
 Homepage = "https://github.com/ljrseals-dev/filmtool"

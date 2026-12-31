@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import threading
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from .jobs import JobQueue
@@ -43,7 +44,7 @@ class JobWorker:
                 self.queue.fail(job["id"], self.worker_id, "cancelled", "Cancellation requested before execution")
                 return True
             result = handler(job["payload"], cancelled)
-            if cancelled():
+            if cancelled() or (isinstance(result, dict) and result.get("cancelled")):
                 self.queue.complete(job["id"], self.worker_id, {"cancelled": True})
             else:
                 self.queue.complete(job["id"], self.worker_id, result)
@@ -66,8 +67,6 @@ class JobWorker:
 
 def build_default_handlers(*, allowed_input_roots: list[str], output_root: str) -> dict[str, Handler]:
     """Build a conservative handler allowlist; paths must remain inside configured roots."""
-    from pathlib import Path
-
     roots = [Path(root).expanduser().resolve(strict=True) for root in allowed_input_roots]
     destination_root = Path(output_root).expanduser().resolve()
     destination_root.mkdir(parents=True, exist_ok=True)
@@ -126,8 +125,26 @@ def build_default_handlers(*, allowed_input_roots: list[str], output_root: str) 
             view=payload.get("view", "isometric"),
         )
 
+    def simulate_sprites(payload: dict[str, Any], cancelled: Callable[[], bool]) -> Any:
+        if cancelled():
+            return {"cancelled": True}
+        name = payload.get("output_name", "sprite-simulation")
+        if not isinstance(name, str) or not name or Path(name).name != name or name in {".", ".."}:
+            raise ValueError("output_name must be a simple directory name")
+        from .sprite_sim import run_sprite_generation_simulation
+        return run_sprite_generation_simulation(
+            destination_root / name,
+            frame_count=payload.get("frame_count", 24),
+            fps=payload.get("fps", 12),
+            columns=payload.get("columns", 6),
+            cell_size=payload.get("cell_size", 192),
+            view=payload.get("view", "isometric"),
+            cancelled=cancelled,
+        )
+
     return {
         "video.inspect": inspect_video,
         "video.list_frames": list_frames,
         "pose.render_sprite_sheet": render_sprites,
+        "pose.simulate_sprite_generation": simulate_sprites,
     }
