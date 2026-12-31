@@ -28,7 +28,7 @@ from .effects import DEFAULTS, effect_expression, evaluate_effects, is_animated_
 from .paths import media_path
 from .mixing import chain_suffix, master_filters, ALLOWED, _SAFE
 from .audio import AudioChain, FilterNode
-from .mixer import get_mixer, constant_power_pan
+from .mixer import get_mixer
 from .color_grading import grade_filter, timeline_grade, timeline_lut
 
 _probe_cache: dict[str, bool] = {}
