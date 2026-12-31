@@ -59,7 +59,7 @@ def test_search_combines_filters_and_ranks_deterministically():
     catalog = TemplateCatalog([
         record(),
         record("space-001", title="Space Opera", categories=("science fiction",),
-               visual_style=("anamorphic",), mood=("uplifting",), era="future",
+               visual_style=("anamorphic",), mood=("uplifting",), era="future", rating=2.0,
                production_category="music video", resolution_tags=("8K",)),
         record("noir-002", title="Noir Trailer", date_added="2026-12-30", rating=3.0, mood=("ominous",)),
     ])
