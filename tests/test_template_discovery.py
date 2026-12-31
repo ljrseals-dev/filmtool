@@ -61,7 +61,7 @@ def test_search_combines_filters_and_ranks_deterministically():
         record("space-001", title="Space Opera", categories=("science fiction",),
                visual_style=("anamorphic",), mood=("uplifting",), era="future",
                production_category="music video", resolution_tags=("8K",)),
-        record("noir-002", title="Noir Trailer", date_added="2026-12-30", rating=3.0),
+        record("noir-002", title="Noir Trailer", date_added="2026-12-30", rating=3.0, mood=("ominous",)),
     ])
     args = dict(query="noir", genre="film noir", resolution="UHD 4K",
                 visual_style="monochrome", mood="tense", era="1940s",
