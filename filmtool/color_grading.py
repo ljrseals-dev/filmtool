@@ -31,12 +31,7 @@ class GradeSettings:
         if type(self.skin_tone_protection) is not bool:
             raise ValueError("skin_tone_protection must be boolean")
 
-LOOKS = {
-    "neutral": GradeSettings.__new__(GradeSettings),
-    "film-noir": None, "neo-noir": None, "hollywood-warm": None,
-    "hollywood-cool": None, "music-video": None,
-}
-LOOKS["neutral"] = GradeSettings.__new__(GradeSettings)
+LOOKS = frozenset({"neutral", "film-noir", "neo-noir", "hollywood-warm", "hollywood-cool", "music-video", "classic-noir", "1970s-sci-fi", "natural-documentary", "warm-vintage"})
 # Values are authored original starting points, not emulations of a specific film.
 def preset(name: str, intensity: float = 1.0, skin_tone_protection: bool = True) -> GradeSettings:
     values = {
@@ -46,6 +41,10 @@ def preset(name: str, intensity: float = 1.0, skin_tone_protection: bool = True)
         "hollywood-warm": ((0.015,0.005,-0.02),(0.025,0.01,-0.015),(0.04,0.02,-0.025),1.06,0.98),
         "hollywood-cool": ((-0.025,0.0,0.035),(-0.01,0.005,0.025),(0.015,0.01,0.02),1.06,0.96),
         "music-video": ((-0.01,0.0,0.025),(0.01,-0.005,0.02),(0.025,0.0,0.025),1.14,1.12),
+        "classic-noir": ((-0.04,-0.02,0.03),(-0.01,0,0.02),(0.04,0.02,-0.02),1.25,0.45),
+        "1970s-sci-fi": ((-0.025,-0.005,0.025),(0.015,0.005,-0.01),(0.03,0.015,-0.02),1.08,0.68),
+        "natural-documentary": ((0,0,0),(0.005,0.002,-0.003),(0.005,0.002,-0.003),1.02,0.85),
+        "warm-vintage": ((0.01,0,-0.01),(0.02,0.005,-0.015),(0.035,0.015,-0.025),1.05,0.75),
     }
     if name not in values: raise ValueError("unsupported grading profile")
     sh, mid, hi, contrast, saturation = values[name]
