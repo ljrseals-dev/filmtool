@@ -89,7 +89,7 @@ def test_timeline_lut_rejects_bad_file_and_intensity(tmp_path):
     with pytest.raises(ValueError):
         set_timeline_lut(tl, str(tmp_path / "missing.cube"))
     lut = tmp_path / "look.cube"
-    lut.write_text("LUT_3D_SIZE 2\n")
+    lut.write_text("LUT_3D_SIZE 33\n" + "0 0 0\n" * (33 ** 3))
     with pytest.raises(ValueError):
         set_timeline_lut(tl, str(lut), float("nan"))
 
@@ -97,9 +97,9 @@ def test_timeline_lut_rejects_bad_file_and_intensity(tmp_path):
 def test_timeline_lut_hash_provenance_fails_closed_on_modified_file(tmp_path):
     tl = otio.schema.Timeline(name="lut-provenance")
     lut = tmp_path / "pinned.cube"
-    lut.write_text("LUT_3D_SIZE 2\n" + "0 0 0\n" * 8, encoding="utf-8")
+    lut.write_text("LUT_3D_SIZE 33\n" + "0 0 0\n" * (33 ** 3), encoding="utf-8")
     set_timeline_lut(tl, str(lut), source_commit="5ee212cde9d906a4ed9571327e890ee240845e20")
     assert timeline_lut(tl) == (str(lut.resolve()), 1.0)
-    lut.write_text("LUT_3D_SIZE 2\n" + "1 1 1\n" * 8, encoding="utf-8")
+    lut.write_text("LUT_3D_SIZE 33\n" + "1 1 1\n" * (33 ** 3), encoding="utf-8")
     with pytest.raises(ValueError, match="hash mismatch"):
         timeline_lut(tl)
