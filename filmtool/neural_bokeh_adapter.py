@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+import math
 from pathlib import Path
 import shutil
 import subprocess
@@ -46,6 +47,9 @@ class NeuralBokehAdapter:
             raise ValueError("Neural Bokeh source commit is not the reviewed pin")
         if (weights is None) == (depth_dir is None):
             raise ValueError("provide exactly one of weights or depth_dir")
+        numeric = (settings.f_number, settings.focal_mm, settings.highlight, settings.max_radius)
+        if not all(math.isfinite(float(value)) for value in numeric):
+            raise ValueError("lens settings must be finite")
         if settings.f_number <= 0 or settings.focal_mm <= 0 or settings.max_radius < 0:
             raise ValueError("invalid lens settings")
         self.executable = str(executable)
@@ -67,6 +71,15 @@ class NeuralBokehAdapter:
         digest.update(self.source_commit.encode())
         digest.update(repr(self.settings).encode())
         digest.update(str(self.weights or self.depth_dir).encode())
+        executable_path = Path(self.executable)
+        if executable_path.is_file():
+            with executable_path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+        if self.weights is not None:
+            with self.weights.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
         for frame in frames:
             digest.update(frame.name.encode())
             with frame.open("rb") as stream:
