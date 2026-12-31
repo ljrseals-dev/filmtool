@@ -57,3 +57,16 @@ the recorded event is truthful. A malformed or modified ledger returns
 - Frame extraction is an offline FFmpeg operation, not a live capture service.
 - Multi-writer ledger locking and signed manifests are not yet implemented.
 - Hardware paths must be validated separately before claiming GPU/Kinect support.
+
+
+## Command-line usage
+
+    filmtool video inspect camera-recording.mp4
+    filmtool video frames camera-recording.mp4 --stream-index 0
+    filmtool video ingest my-filmtool-project camera-recording.mp4
+    filmtool video extract-frame my-filmtool-project camera-recording 125 --out exports/frame-00125.png
+    filmtool provenance verify my-filmtool-project
+
+The ingest command uses the existing media registry and checksum-based
+duplicate detection. The extraction command expects the registered media ID
+shown by ingest.

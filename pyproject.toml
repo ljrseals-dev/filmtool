@@ -29,6 +29,7 @@ classifiers = [
 whisper = ["faster-whisper>=1.0"]
 interchange = ["otio-fcpx-xml-adapter", "otio-cmx3600-adapter"]
 dev = ["pytest>=7", "otio-fcpx-xml-adapter", "otio-cmx3600-adapter"]
+pose = ["numpy>=1.24", "opencv-python-headless>=4.8"]
 
 [project.scripts]
 filmtool = "filmtool.cli:main"
