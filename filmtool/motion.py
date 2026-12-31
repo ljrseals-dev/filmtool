@@ -123,9 +123,10 @@ def export_pose_sequence(
             raise ValueError("pose frame timestamps must be strictly increasing")
         previous = timestamp
         validated.append((timestamp, joints, bones, frame.get("source", {})))
-    destination = Path(output_dir).expanduser().resolve()
-    if destination.is_symlink():
+    raw_destination = Path(output_dir).expanduser()
+    if raw_destination.is_symlink():
         raise ValueError("output directory must not be a symlink")
+    destination = raw_destination.resolve()
     destination.mkdir(parents=True, exist_ok=True)
     records = []
     for index, (timestamp, joints, bones, source) in enumerate(validated):
