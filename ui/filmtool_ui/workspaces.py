@@ -980,6 +980,8 @@ class MixerPanel(ttk.Frame):
         self.gain_scale = ttk.Scale(right, from_=-60.0, to=12.0, variable=self.gain,
                                     command=self.change_gain)
         self.gain_scale.pack(fill="x")
+        self.gain_scale.bind("<ButtonRelease-1>", lambda _event: self._persist())
+        self.gain_scale.bind("<KeyRelease>", lambda _event: self._persist())
         ttk.Label(right, textvariable=self.gain_value).pack(anchor="e")
 
         ttk.Label(right, text="STEREO BALANCE").pack(anchor="w", pady=(18, 2))
@@ -988,6 +990,8 @@ class MixerPanel(ttk.Frame):
         self.pan_scale = ttk.Scale(right, from_=-1.0, to=1.0, variable=self.pan,
                                    command=self.change_pan)
         self.pan_scale.pack(fill="x")
+        self.pan_scale.bind("<ButtonRelease-1>", lambda _event: self._persist())
+        self.pan_scale.bind("<KeyRelease>", lambda _event: self._persist())
         ttk.Label(right, textvariable=self.pan_value).pack(anchor="e")
 
         controls = ttk.Frame(right)
@@ -1080,7 +1084,6 @@ class MixerPanel(ttk.Frame):
             channel = self.state.get_channel(channel_id)
             channel.gain_db = round(float(value), 1)
             self.gain_value.set(f"{channel.gain_db:.1f} dB")
-            self._persist()
 
     def change_pan(self, value):
         if self._updating:
@@ -1090,7 +1093,6 @@ class MixerPanel(ttk.Frame):
             channel = self.state.get_channel(channel_id)
             channel.pan = max(-1.0, min(1.0, round(float(value), 2)))
             self.pan_value.set("Left" if channel.pan < -0.01 else "Right" if channel.pan > 0.01 else "Center")
-            self._persist()
 
     def toggle(self, attribute):
         channel_id = self._selected_id()
