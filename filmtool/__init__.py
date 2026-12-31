@@ -129,4 +129,4 @@ __all__ = [
 from .neural_lut_adapter import NeuralLutAdapter, NeuralLutTrainingResult, TrainingPair
 from .neural_bokeh_adapter import NeuralBokehAdapter, BokehSettings, BokehSequenceResult
 
-__all__ += ["set_timeline_lut", "clear_timeline_lut", "timeline_lut"]
+__all__ += ["set_timeline_lut", "clear_timeline_lut", "timeline_lut", "NeuralLutAdapter", "NeuralLutTrainingResult", "TrainingPair", "NeuralBokehAdapter", "BokehSettings", "BokehSequenceResult"]
