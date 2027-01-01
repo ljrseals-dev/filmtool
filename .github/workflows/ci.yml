@@ -142,3 +142,16 @@ jobs:
         run: |
           pip install -e ".[whisper]"
           python -c "import faster_whisper, filmtool.captions"
+
+  materials-extra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install optional material-processing dependencies
+        run: pip install -e ".[dev,materials]"
+      - name: Test PBR normal-map pixel and file processing
+        run: python -m pytest tests/test_material_maps.py -v --tb=short
