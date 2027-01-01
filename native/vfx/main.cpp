@@ -69,7 +69,7 @@ int main(int argc,char** argv) {
             std::cerr<<"volumetric transport failed at tick "<<i<<'\n'; return 1;
         }
     }
-    auto aov=vfx::render(scene,smoke);
+    auto aov=vfx::render(scene,smoke,combustion);
     if(!aov.ok()) { std::cerr<<aov.message<<'\n'; return 1; }
     auto frame=vfx::composite(aov.value,{1.0F,0.18F,0.008F,scene.seed});
     if(!frame.ok()) { std::cerr<<frame.message<<'\n'; return 1; }
