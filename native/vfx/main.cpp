@@ -3,6 +3,7 @@
 #include "native/vfx/composite.hpp"
 #include "native/vfx/render.hpp"
 #include "native/vfx/volumetrics.hpp"
+#include "native/vfx/particle_volume.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <fstream>
@@ -26,6 +27,10 @@ int main(int argc,char** argv) {
     for(int i=0;i<ticks;++i) {
         if(vfx::step(particles,smoke,1.0F/24.0F)!=core::ErrorCode::Ok) {
             std::cerr<<"simulation failed at tick "<<i<<'\n'; return 1;
+        }
+        const vfx::ParticleVolumeParams injection{{-8.0F,0.0F,-8.0F},{8.0F,12.0F,8.0F},0.00008F,0.0F};
+        if(vfx::inject_particles(particles,smoke,injection)!=core::ErrorCode::Ok) {
+            std::cerr<<"particle-to-volume injection failed at tick "<<i<<'\n'; return 1;
         }
         const vfx::SmokeTransportParams transport{
             {0.12F,0.0F,0.03F},0.42F,0.08F,0.10F};
