@@ -4,6 +4,7 @@
 #include "native/vfx/render.hpp"
 #include "native/vfx/volumetrics.hpp"
 #include "native/vfx/particle_volume.hpp"
+#include "native/vfx/velocity_field.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <fstream>
@@ -23,6 +24,18 @@ int main(int argc,char** argv) {
         const float dx=(static_cast<float>(x)-15.5F)/12.0F, dy=(static_cast<float>(y)-11.5F)/9.0F;
         smoke.density[smoke.index(x,y,z)]=std::max(0.0F,1.0F-(dx*dx+dy*dy))*0.55F;
     }
+    vfx::VelocityGrid flow(smoke.nx,smoke.ny,smoke.nz);
+    if(!flow.valid()) { std::cerr<<"velocity grid allocation failed\\n"; return 1; }
+    for(std::uint32_t z=0;z<flow.nz;++z) for(std::uint32_t y=0;y<flow.ny;++y) for(std::uint32_t x=0;x<flow.nx;++x) {
+        const auto index=flow.index(x,y,z);
+        const float px=static_cast<float>(x)/static_cast<float>(flow.nx);
+        const float py=static_cast<float>(y)/static_cast<float>(flow.ny);
+        const float pz=static_cast<float>(z)/static_cast<float>(flow.nz);
+        flow.u[index]=0.12F+0.18F*std::sin(6.28318530718F*py);
+        flow.v[index]=0.16F*std::sin(6.28318530718F*pz);
+        flow.w[index]=0.03F+0.12F*std::cos(6.28318530718F*px);
+    }
+    const vfx::ProjectionParams projection{1.0F,1.0F,1.0F,64U};
     constexpr int ticks=12;
     for(int i=0;i<ticks;++i) {
         if(vfx::step(particles,smoke,1.0F/24.0F)!=core::ErrorCode::Ok) {
@@ -32,8 +45,20 @@ int main(int argc,char** argv) {
         if(vfx::inject_particles(particles,smoke,injection)!=core::ErrorCode::Ok) {
             std::cerr<<"particle-to-volume injection failed at tick "<<i<<'\n'; return 1;
         }
+        if(vfx::project_velocity(flow,projection)!=core::ErrorCode::Ok) {
+            std::cerr<<"velocity pressure projection failed at tick "<<i<<'\\n'; return 1;
+        }
+        const float inv_count=1.0F/static_cast<float>(flow.u.size());
+        float mean_u=0.0F,mean_v=0.0F,mean_w=0.0F;
+        for(std::size_t j=0;j<flow.u.size();++j) {
+            mean_u+=flow.u[j]*inv_count;
+            mean_v+=flow.v[j]*inv_count;
+            mean_w+=flow.w[j]*inv_count;
+        }
+        // The scalar transport stage currently consumes the projected field's
+        // mean flow; per-voxel velocity advection is a later integration step.
         const vfx::SmokeTransportParams transport{
-            {0.12F,0.0F,0.03F},0.42F,0.08F,0.10F};
+            {mean_u,mean_v,mean_w},0.42F,0.08F,0.10F};
         if(vfx::advance_smoke(smoke,1.0F/24.0F,transport)!=core::ErrorCode::Ok) {
             std::cerr<<"volumetric transport failed at tick "<<i<<'\n'; return 1;
         }
