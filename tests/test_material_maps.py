@@ -164,3 +164,12 @@ def test_file_processing_preserves_palette_transparency(tmp_path):
     with Image.open(destination) as converted:
         assert converted.mode == "RGBA"
         assert converted.getpixel((0, 0))[3] == 0
+
+
+def test_degenerate_zero_vector_uses_flat_positive_z_fallback():
+    result = convert_normal_pixels(
+        [(128, 128, 128, 41)],
+        NormalMapSettings(strength=1.0, source_convention="opengl", target_convention="directx"),
+    )[0]
+    assert result[:3] == (128, 128, 255)
+    assert result[3] == 41
