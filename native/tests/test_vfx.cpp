@@ -43,12 +43,14 @@ int main() {
     const auto source=smoke_a.index(5U,3U,4U);
     smoke_a.density[source]=0.9F;
     smoke_b.density[source]=0.9F;
+    const auto initial_smoke_hash=core::Sha256::hash_floats(smoke_a.density);
     const vfx::SmokeTransportParams transport{{0.2F,0.0F,0.0F},0.5F,0.06F,0.08F};
     for(int i=0;i<6;++i) {
         assert(vfx::advance_smoke(smoke_a,1.0F/30.0F,transport)==core::ErrorCode::Ok);
         assert(vfx::advance_smoke(smoke_b,1.0F/30.0F,transport)==core::ErrorCode::Ok);
     }
     assert(core::Sha256::hash_floats(smoke_a.density)==core::Sha256::hash_floats(smoke_b.density));
+    assert(core::Sha256::hash_floats(smoke_a.density)!=initial_smoke_hash);
     assert(smoke_a.valid());
     bool changed=false;
     for(std::size_t i=0;i<smoke_a.density.size();++i) {
