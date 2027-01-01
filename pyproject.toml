@@ -28,6 +28,7 @@ classifiers = [
 [project.optional-dependencies]
 whisper = ["faster-whisper>=1.0"]
 interchange = ["otio-fcpx-xml-adapter", "otio-cmx3600-adapter"]
+materials = ["Pillow>=9"]
 dev = ["pytest>=7", "otio-fcpx-xml-adapter", "otio-cmx3600-adapter"]
 
 [project.scripts]
