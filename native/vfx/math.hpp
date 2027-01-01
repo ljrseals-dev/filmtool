@@ -9,6 +9,12 @@ struct Vec3 {
     [[nodiscard]] constexpr Vec3 operator-(Vec3 b) const noexcept { return {x-b.x,y-b.y,z-b.z}; }
     [[nodiscard]] constexpr Vec3 operator*(float s) const noexcept { return {x*s,y*s,z*s}; }
     [[nodiscard]] constexpr float dot(Vec3 b) const noexcept { return x*b.x+y*b.y+z*b.z; }
+    [[nodiscard]] constexpr Vec3 cross(Vec3 b) const noexcept {
+        return {y*b.z-z*b.y,z*b.x-x*b.z,x*b.y-y*b.x};
+    }
+    [[nodiscard]] bool finite() const noexcept {
+        return std::isfinite(x)&&std::isfinite(y)&&std::isfinite(z);
+    }
     [[nodiscard]] Vec3 normalized() const noexcept {
         const float n=std::sqrt(dot(*this));
         return n>1.0e-12F ? *this*(1.0F/n) : Vec3{};
