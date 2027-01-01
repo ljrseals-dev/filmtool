@@ -27,7 +27,7 @@ int main(int argc,char** argv) {
         smoke.density[smoke.index(x,y,z)]=std::max(0.0F,1.0F-(dx*dx+dy*dy))*0.55F;
     }
     vfx::VelocityGrid flow(smoke.nx,smoke.ny,smoke.nz);
-    if(!flow.valid()) { std::cerr<<"velocity grid allocation failed\\n"; return 1; }
+    if(!flow.valid()) { std::cerr<<"velocity grid allocation failed\n"; return 1; }
     for(std::uint32_t z=0;z<flow.nz;++z) for(std::uint32_t y=0;y<flow.ny;++y) for(std::uint32_t x=0;x<flow.nx;++x) {
         const auto index=flow.index(x,y,z);
         const float px=static_cast<float>(x)/static_cast<float>(flow.nx);
@@ -48,7 +48,7 @@ int main(int argc,char** argv) {
             std::cerr<<"particle-to-volume injection failed at tick "<<i<<'\n'; return 1;
         }
         if(vfx::project_velocity(flow,projection)!=core::ErrorCode::Ok) {
-            std::cerr<<"velocity pressure projection failed at tick "<<i<<'\\n'; return 1;
+            std::cerr<<"velocity pressure projection failed at tick "<<i<<'\n'; return 1;
         }
         const float inv_count=1.0F/static_cast<float>(flow.u.size());
         float mean_u=0.0F,mean_v=0.0F,mean_w=0.0F;
