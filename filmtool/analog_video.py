@@ -122,6 +122,10 @@ def set_analog_video(clip, *, preset: str | None = None, **settings: Any) -> Non
         merged.update(settings)
     else:
         merged = dict(settings)
+    allowed = set(AnalogVideoSettings.__dataclass_fields__)
+    unknown = set(merged) - allowed
+    if unknown:
+        raise ValueError(f"unknown analog-video setting(s): {sorted(unknown)}")
     config = AnalogVideoSettings(**merged)
     metadata = clip.metadata.get("filmtool")
     if metadata is None:
