@@ -47,11 +47,13 @@ def _probe(path: Path) -> dict:
 
 def _duration_seconds(raw_duration: object) -> float | None:
     """Normalize ffprobe duration and reject values unsafe for timeline metadata."""
-    if raw_duration in (None, "", "N/A"):
+    if raw_duration is None or raw_duration == "" or raw_duration == "N/A":
         return None
+    if isinstance(raw_duration, bool):
+        raise ValueError(f"ffprobe returned an invalid duration: {raw_duration!r}")
     try:
         duration = float(raw_duration)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"ffprobe returned an invalid duration: {raw_duration!r}") from exc
     if not math.isfinite(duration) or duration < 0:
         raise ValueError(f"ffprobe returned an invalid duration: {raw_duration!r}")
