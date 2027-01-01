@@ -31,8 +31,15 @@ endif()
 add_executable(filmtool_vfx_cli native/vfx/main.cpp)
 target_link_libraries(filmtool_vfx_cli PRIVATE filmtool_native)
 
+add_executable(ftlc native/compiler/main.cpp)
+target_link_libraries(ftlc PRIVATE filmtool_native)
+
 if(FILMTOOL_BUILD_TESTS)
   add_executable(filmtool_vfx_tests native/tests/test_vfx.cpp)
   target_link_libraries(filmtool_vfx_tests PRIVATE filmtool_native)
   add_test(NAME filmtool_vfx_determinism COMMAND filmtool_vfx_tests)
+
+  add_executable(filmtool_ftlc_tests native/tests/test_ftlc.cpp)
+  target_link_libraries(filmtool_ftlc_tests PRIVATE filmtool_native)
+  add_test(NAME filmtool_ftlc_determinism COMMAND filmtool_ftlc_tests)
 endif()
