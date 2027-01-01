@@ -78,9 +78,10 @@ def _convert_pixel(pixel: Sequence[int], settings: NormalMapSettings, flip_green
 
     x *= settings.strength
     y *= settings.strength
-    if settings.strength == 1.0:
+    if settings.strength == 1.0 and source_length > 1e-12:
         # With unit strength, convention conversion is exactly a green-channel
         # inversion. Avoid a decode/re-encode pass so round trips are lossless.
+        # A degenerate zero vector still falls through to the flat +Z fallback.
         rgb = (int(pixel[0]), 255 - int(pixel[1]) if flip_green else int(pixel[1]), int(pixel[2]))
         return rgb + ((int(pixel[3]),) if channel_count == 4 else ())
 
