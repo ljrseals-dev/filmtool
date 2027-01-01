@@ -120,3 +120,24 @@ def test_template_discovery_gallery_is_available_and_read_only(tmp_path):
         assert app.project is None
     finally:
         root.destroy()
+
+
+
+def test_filmtool_branding_and_dark_theme_are_applied(tmp_path):
+    from filmtool_ui.app import FILMTOOL_COLORS
+    from tkinter import ttk
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = App(root)
+        root.update_idletasks()
+        assert app.brand_header.winfo_exists()
+        assert app.brand_wordmark.cget("text") == "FILMTOOL"
+        assert app.brand_header.tagline.cget("text") == "LOCAL-FIRST FILMMAKING STUDIO"
+        assert root.cget("background") == FILMTOOL_COLORS["background"]
+        assert app.style.theme_use() == "clam" if "clam" in app.style.theme_names() else True
+        assert isinstance(app.workspace, ttk.Notebook)
+        assert len(app.workspace.tabs()) == 7
+    finally:
+        root.destroy()
