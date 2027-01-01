@@ -1,6 +1,7 @@
 #include "native/core/frame_buffer.hpp"
 #include "native/core/sha256.hpp"
 #include "native/fx/intellitrack.hpp"
+#include "native/fx/depth_relight.hpp"
 #include "native/fx/magic_mask.hpp"
 #include <cassert>
 #include <cmath>
@@ -89,6 +90,44 @@ int main() {
     core::FrameRGBA wrong_size(16U, 16U, 0.0F);
     auto mismatch = fx::track_point_ssd(previous, wrong_size, initial);
     assert(!mismatch.ok() && mismatch.error == core::ErrorCode::DimensionMismatch);
+
+
+    // Relight consumes an existing normalized depth map; it does not infer depth.
+    core::FrameRGBA flat_color(8U, 8U, 0.4F);
+    core::GrayPlane flat_depth(8U, 8U, 0.5F);
+    fx::RelightParams relight{};
+    relight.ambient = 0.25F;
+    relight.lights = {{fx::LightType::Directional, 0.0F, 0.0F, 1.0F}};
+    auto lit = fx::run_depth_relight(flat_color, flat_depth, relight);
+    assert(lit.ok());
+    assert(std::fabs(lit.value.at(4U, 4U, 0U) - 0.5F) < 1.0e-5F);
+    assert(lit.value.at(4U, 4U, 3U) == 0.4F);
+    auto lit_again = fx::run_depth_relight(flat_color, flat_depth, relight);
+    assert(lit_again.ok());
+    assert(core::Sha256::hash_floats(lit.value.data) ==
+           core::Sha256::hash_floats(lit_again.value.data));
+
+    fx::RelightParams point{};
+    point.ambient = 0.0F;
+    point.lights = {{fx::LightType::Point, 0.0F, 0.0F, 1.0F,
+                     0.5F, 0.5F, 1.0F, 1.0F, 0.0F}};
+    auto point_result = fx::run_depth_relight(flat_color, flat_depth, point);
+    assert(point_result.ok() && point_result.value.at(4U, 4U, 0U) > 0.0F);
+
+    fx::RelightParams spot{};
+    spot.ambient = 0.0F;
+    spot.lights = {{fx::LightType::Spot, 0.0F, 0.0F, -1.0F,
+                    0.5F, 0.5F, 1.0F, 1.0F, 0.0F, 0.9F, 0.7F}};
+    auto spot_result = fx::run_depth_relight(flat_color, flat_depth, spot);
+    assert(spot_result.ok() && spot_result.value.at(4U, 4U, 0U) > 0.0F);
+
+    fx::RelightParams invalid_light{};
+    invalid_light.lights = {{fx::LightType::Directional, 0.0F, 0.0F, 0.0F}};
+    auto bad_light = fx::run_depth_relight(flat_color, flat_depth, invalid_light);
+    assert(!bad_light.ok() && bad_light.error == core::ErrorCode::InvalidParameter);
+    flat_depth.at(0U, 0U) = NAN;
+    auto bad_depth = fx::run_depth_relight(flat_color, flat_depth, relight);
+    assert(!bad_depth.ok() && bad_depth.error == core::ErrorCode::InvalidParameter);
 
     std::cout << "native deterministic tests passed\n";
     return 0;
