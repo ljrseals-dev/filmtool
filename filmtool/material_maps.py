@@ -178,7 +178,10 @@ def process_normal_map(
                     bottom = min(height, top + strip_height)
                     strip = image.crop((0, top, width, bottom))
                     raw = bytearray()
-                    for pixel in strip.getdata():
+                    source_bytes = strip.tobytes()
+                    channel_count = len(mode)
+                    for offset in range(0, len(source_bytes), channel_count):
+                        pixel = source_bytes[offset:offset + channel_count]
                         raw.extend(_convert_pixel(pixel, settings, flip_green))
                     converted_strip = Image.frombytes(
                         mode, (width, bottom - top), bytes(raw)
