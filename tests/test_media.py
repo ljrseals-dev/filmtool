@@ -74,7 +74,6 @@ def test_thumbnail_is_generated_without_changing_source(tmp_path):
     assert video.read_bytes() == before
 
 
-
 def test_image_ingestion_and_timeline_placement(tmp_path):
     project = Project.create(tmp_path / "project", fps=24)
     image = tmp_path / "still.png"
@@ -91,3 +90,69 @@ def test_image_ingestion_and_timeline_placement(tmp_path):
     assert placed.metadata["media_kind"] == "image"
     clip = project.timeline.tracks[0][0]
     assert clip.source_range.duration.to_seconds() == 5.0
+
+
+@pytest.mark.parametrize("duration", ["NaN", "inf", "-inf", "-0.25", "not-a-duration", True, 10**400])
+def test_ingest_rejects_invalid_ffprobe_duration(tmp_path, monkeypatch, duration):
+    import filmtool.media as media_module
+
+    project = Project.create(tmp_path / "project")
+    source = tmp_path / "broken.mp4"
+    source.write_bytes(b"fixture")
+    monkeypatch.setattr(media_module, "_probe", lambda _path: {
+        "streams": [{"codec_type": "video", "width": 64, "height": 36}],
+        "format": {"duration": duration},
+    })
+
+    result = ingest_media(project, [source])[0]
+
+    assert not result.ok
+    assert "invalid duration" in result.error
+    assert "broken" not in project.media
+
+
+@pytest.mark.parametrize("duration, expected", [(None, None), ("N/A", None), ("", None), ("0", 0.0), ("1.25", 1.25)])
+def test_ingest_normalizes_valid_or_unknown_ffprobe_duration(tmp_path, monkeypatch, duration, expected):
+    import filmtool.media as media_module
+
+    project = Project.create(tmp_path / "project")
+    source = tmp_path / "scene.mp4"
+    source.write_bytes(b"fixture")
+    monkeypatch.setattr(media_module, "_probe", lambda _path: {
+        "streams": [{"codec_type": "video", "width": 64, "height": 36}],
+        "format": {"duration": duration},
+    })
+
+    result = ingest_media(project, [source])[0]
+
+    assert result.ok, result.error
+    assert project.media["scene"].duration_seconds == expected
+
+
+@pytest.mark.parametrize("payload", ['[]', '{"streams": null}', '{"streams": {}}'])
+def test_probe_rejects_invalid_json_structure(tmp_path, monkeypatch, payload):
+    from types import SimpleNamespace
+    import filmtool.media as media_module
+
+    monkeypatch.setattr(media_module.subprocess, "run", lambda *_args, **_kwargs: SimpleNamespace(stdout=payload))
+    with pytest.raises(ValueError, match="invalid media metadata structure"):
+        media_module._probe(tmp_path / "fixture.mp4")
+
+
+@pytest.mark.parametrize("format_metadata", [None, [], "invalid"])
+def test_ingest_rejects_invalid_format_metadata_without_registering(tmp_path, monkeypatch, format_metadata):
+    import filmtool.media as media_module
+
+    project = Project.create(tmp_path / "project")
+    source = tmp_path / "bad-format.mp4"
+    source.write_bytes(b"fixture")
+    monkeypatch.setattr(media_module, "_probe", lambda _path: {
+        "streams": [{"codec_type": "video", "width": 64, "height": 36}],
+        "format": format_metadata,
+    })
+
+    result = ingest_media(project, [source])[0]
+
+    assert not result.ok
+    assert "invalid format metadata" in result.error
+    assert "bad-format" not in project.media
