@@ -89,6 +89,48 @@ int main() {
     bad_particle.px[0]=std::nanf("");
     assert(vfx::inject_particles(bad_particle,volume_a,inject_params)==core::ErrorCode::EmptyBuffer);
 
+
+    vfx::VelocityGrid velocity_a(12U,10U,8U);
+    vfx::VelocityGrid velocity_b(12U,10U,8U);
+    assert(velocity_a.valid()&&velocity_b.valid());
+    constexpr float tau=6.28318530718F;
+    for(std::uint32_t z=0;z<velocity_a.nz;++z) {
+        for(std::uint32_t y=0;y<velocity_a.ny;++y) {
+            for(std::uint32_t x=0;x<velocity_a.nx;++x) {
+                const auto i=velocity_a.index(x,y,z);
+                const float ax=tau*static_cast<float>(x)/static_cast<float>(velocity_a.nx);
+                const float ay=tau*static_cast<float>(y)/static_cast<float>(velocity_a.ny);
+                const float az=tau*static_cast<float>(z)/static_cast<float>(velocity_a.nz);
+                velocity_a.u[i]=0.12F+0.35F*std::sin(ax)+0.08F*std::cos(ay);
+                velocity_a.v[i]=-0.03F+0.27F*std::sin(ay)+0.05F*std::cos(az);
+                velocity_a.w[i]=0.02F+0.22F*std::sin(az)+0.04F*std::cos(ax);
+                velocity_b.u[i]=velocity_a.u[i];
+                velocity_b.v[i]=velocity_a.v[i];
+                velocity_b.w[i]=velocity_a.w[i];
+            }
+        }
+    }
+    const vfx::ProjectionParams projection{1.0F,1.0F,1.0F,120U};
+    const double divergence_before=vfx::divergence_l2(velocity_a,projection);
+    assert(divergence_before>0.01);
+    assert(vfx::project_velocity(velocity_a,projection)==core::ErrorCode::Ok);
+    assert(vfx::project_velocity(velocity_b,projection)==core::ErrorCode::Ok);
+    const double divergence_after=vfx::divergence_l2(velocity_a,projection);
+    assert(divergence_after<divergence_before*0.25);
+    assert(core::Sha256::hash_floats(velocity_a.u)==core::Sha256::hash_floats(velocity_b.u));
+    assert(core::Sha256::hash_floats(velocity_a.v)==core::Sha256::hash_floats(velocity_b.v));
+    assert(core::Sha256::hash_floats(velocity_a.w)==core::Sha256::hash_floats(velocity_b.w));
+    assert(velocity_a.valid());
+    auto invalid_projection=projection;
+    invalid_projection.cell_x=0.0F;
+    assert(vfx::project_velocity(velocity_a,invalid_projection)==core::ErrorCode::InvalidParameter);
+    invalid_projection=projection;
+    invalid_projection.iterations=201U;
+    assert(vfx::project_velocity(velocity_a,invalid_projection)==core::ErrorCode::InvalidParameter);
+    auto invalid_velocity=velocity_a;
+    invalid_velocity.u[0]=std::nanf("");
+    assert(vfx::project_velocity(invalid_velocity,projection)==core::ErrorCode::EmptyBuffer);
+
     std::cout<<"deterministic vfx preview tests passed: "<<h1<<'\n';
     return 0;
 }
