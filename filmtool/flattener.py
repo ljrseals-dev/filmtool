@@ -626,7 +626,13 @@ def flatten_timeline(
         audio_mix = f"{''.join(mixer_audios)}amix=inputs={len(mixer_audios)}:duration=longest:normalize=0,"
     else:
         audio_mix = mixer_audios[0]
-    filter_parts.append(audio_mix + master_filters(tl) + "[aout]")
+    master_chain = master_filters(tl)
+    # A single audio label must be consumed by a filter before it can be
+    # relabelled. Without a master chain, use an explicit pass-through node;
+    # otherwise FFmpeg parses adjacent labels as an empty filter.
+    if not master_chain:
+        master_chain = "anull"
+    filter_parts.append(audio_mix + master_chain + "[aout]")
 
     graph.filter_complex = ";".join(filter_parts)
     return graph
