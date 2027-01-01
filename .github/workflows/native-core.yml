@@ -1,0 +1,48 @@
+name: Native C++ Core
+
+on:
+  push:
+    paths:
+      - "CMakeLists.txt"
+      - "native/**"
+      - ".github/workflows/native-core.yml"
+  pull_request:
+    paths:
+      - "CMakeLists.txt"
+      - "native/**"
+      - ".github/workflows/native-core.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install compiler and CMake
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build clang
+      - name: Configure strict C++20 build
+        env:
+          CXX: ${{ matrix.compiler }}
+        run: cmake -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Debug -DFILMTOOL_ENABLE_SANITIZERS=ON
+      - name: Build
+        run: cmake --build build-native --parallel 2
+      - name: Run deterministic tests
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: ctest --test-dir build-native --output-on-failure
+      - name: Run native CLI smoke test
+        run: |
+          ./build-native/filmtool_native_cli native-audit.jsonl
+          test -s native-audit.jsonl
+          grep -q '"output_sha256"' native-audit.jsonl
