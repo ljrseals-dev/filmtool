@@ -1,5 +1,7 @@
 """Render manager, proxies and CLI against real FFmpeg."""
+import json
 import shutil
+import subprocess
 
 import pytest
 
@@ -29,6 +31,25 @@ def test_chunked_render_and_cache(tmp_path):
     assert len(list((tmp_path / "cache").glob("part_*.mp4"))) == 3
     assert pixel(out, 0.5)[0] > 200
     assert pixel(out, 3.5)[2] > 200
+
+    # Validate the actual assembled deliverable, not only the intermediate
+    # render result: both streams must survive chunk concatenation and timing
+    # must remain within one encoded frame of the four-second OTIO timeline.
+    probe = subprocess.run(
+        [
+            "ffprobe", "-v", "error", "-count_frames",
+            "-show_entries", "stream=codec_type,nb_read_frames",
+            "-show_entries", "format=duration",
+            "-of", "json", str(out),
+        ],
+        check=True, capture_output=True, text=True,
+    )
+    metadata = json.loads(probe.stdout)
+    streams = metadata["streams"]
+    video = next(stream for stream in streams if stream["codec_type"] == "video")
+    assert int(video["nb_read_frames"]) == 40
+    assert any(stream["codec_type"] == "audio" for stream in streams)
+    assert abs(float(metadata["format"]["duration"]) - 4.0) <= 1 / FPS
 
 
 def test_proxies_include_timeline_media(tmp_path):
