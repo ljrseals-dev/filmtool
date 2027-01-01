@@ -13,8 +13,10 @@ renderer is pluggable; every stage reports honest capability status.
 - **Basic dissolve transitions** — `SMPTE_Dissolve` → `xfade` + `acrossfade`.
 - **Resumable, content-addressed rendering** — parts keyed on
   `timeline_hash + fps + resolution + frame range + backend fingerprint`.
-- **GPU-aware FFmpeg backend** — NVENC and `scale_cuda` are used only after a
-  one-frame test run succeeds on this machine.
+- **GPU-aware FFmpeg backend** — NVENC, QSV, AMF, VideoToolbox and Linux VAAPI
+  encoders are selected only after a one-frame test succeeds; CUDA scaling is
+  probed independently. Hardware render failures retry with the CPU/libx264 path.
+  See [hardware backend policy](docs/FFMPEG_HARDWARE_BACKENDS.md).
 - **Cubic-bezier keyframe evaluation** (Newton–Raphson + bisection), with
   deterministic per-frame FFmpeg evaluation for animated effects.
 - **Non-destructive audio filter chain** with correct filtergraph escaping.
