@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 namespace filmtool::native::vfx {
@@ -28,21 +29,40 @@ struct ParticleSoA {
         }
         return consistent();
     }
+    [[nodiscard]] bool finite_state() const noexcept {
+        if(!consistent()) return false;
+        for(std::size_t i=0;i<size();++i) {
+            if(!std::isfinite(px[i])||!std::isfinite(py[i])||!std::isfinite(pz[i])||
+               !std::isfinite(vx[i])||!std::isfinite(vy[i])||!std::isfinite(vz[i])||
+               !std::isfinite(age[i])||!std::isfinite(lifetime[i])||age[i]<0.0F||lifetime[i]<=0.0F) return false;
+        }
+        return true;
+    }
 };
 struct SmokeGrid {
     std::uint32_t nx{0U},ny{0U},nz{0U};
     std::vector<float> density, scratch;
     SmokeGrid()=default;
     SmokeGrid(std::uint32_t x,std::uint32_t y,std::uint32_t z,float fill) : nx(x),ny(y),nz(z) {
-        const auto n=static_cast<std::uint64_t>(x)*y*z;
-        if(x==0U||y==0U||z==0U||n>16000000ULL) { nx=ny=nz=0U; return; }
-        density.assign(static_cast<std::size_t>(n),fill); scratch.resize(static_cast<std::size_t>(n));
+        if(x==0U||y==0U||z==0U||!std::isfinite(fill)||fill<0.0F||fill>1.0F) { nx=ny=nz=0U; return; }
+        const auto xy=static_cast<std::uint64_t>(x)*y;
+        if(xy>16000000ULL||static_cast<std::uint64_t>(z)>16000000ULL/xy) { nx=ny=nz=0U; return; }
+        const auto n=static_cast<std::size_t>(xy*z);
+        density.assign(n,fill); scratch.resize(n);
     }
     [[nodiscard]] std::size_t index(std::uint32_t x,std::uint32_t y,std::uint32_t z) const noexcept {
         return (static_cast<std::size_t>(z)*ny+y)*nx+x;
     }
+    [[nodiscard]] bool valid() const noexcept {
+        if(nx==0U||ny==0U||nz==0U||density.empty()||scratch.size()!=density.size()) return false;
+        const auto xy=static_cast<std::uint64_t>(nx)*ny;
+        if(xy>16000000ULL||static_cast<std::uint64_t>(nz)>16000000ULL/xy||
+           density.size()!=static_cast<std::size_t>(xy*nz)) return false;
+        for(float value:density) if(!std::isfinite(value)||value<0.0F||value>1.0F) return false;
+        return true;
+    }
     [[nodiscard]] float sample(int x,int y,int z) const noexcept {
-        if(density.empty()) return 0.0F;
+        if(density.empty()||nx==0U||ny==0U||nz==0U) return 0.0F;
         const auto cx=static_cast<std::uint32_t>(std::clamp(x,0,static_cast<int>(nx)-1));
         const auto cy=static_cast<std::uint32_t>(std::clamp(y,0,static_cast<int>(ny)-1));
         const auto cz=static_cast<std::uint32_t>(std::clamp(z,0,static_cast<int>(nz)-1));
@@ -50,7 +70,7 @@ struct SmokeGrid {
     }
 };
 [[nodiscard]] inline core::ErrorCode step(ParticleSoA& p,SmokeGrid& g,float dt,float gravity=-9.81F) noexcept {
-    if(!p.consistent()||g.density.empty()||g.scratch.size()!=g.density.size()) return core::ErrorCode::EmptyBuffer;
+    if(!p.finite_state()||!g.valid()) return core::ErrorCode::EmptyBuffer;
     if(!std::isfinite(dt)||dt<=0.0F||dt>0.1F||!std::isfinite(gravity)) return core::ErrorCode::InvalidParameter;
     for(std::size_t i=0;i<p.size();++i) {
         p.age[i]+=dt;

@@ -28,6 +28,12 @@ int main() {
     assert(h1==h2);
     auto bad_scene=scene;bad_scene.camera.focal_length_mm=0.0F;
     assert(!vfx::render(bad_scene,g1).ok());
+    auto parallel_camera=scene;parallel_camera.camera.up=parallel_camera.camera.forward;
+    assert(!vfx::render(parallel_camera,g1).ok());
+    auto nan_camera=scene;nan_camera.camera.position.x=std::nanf("");
+    assert(!vfx::render(nan_camera,g1).ok());
+    auto invalid_grid=g1;invalid_grid.density.pop_back();
+    assert(!vfx::render(scene,invalid_grid).ok());
     auto bad_comp=vfx::composite(a.value,{-1.0F,0.2F,0.01F,99U});
     assert(!bad_comp.ok());
     std::cout<<"deterministic vfx preview tests passed: "<<h1<<'\n';
