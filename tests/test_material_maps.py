@@ -144,7 +144,7 @@ def test_file_processing_preserves_rgba_alpha_and_source_file(tmp_path):
     assert source.read_bytes() != before
     with Image.open(source) as converted:
         assert converted.mode == "RGBA"
-        assert [pixel[3] for pixel in converted.getdata()] == [73] * 4
+        assert [converted.getpixel((x, y))[3] for y in range(2) for x in range(2)] == [73] * 4
 
 
 def test_file_processing_preserves_palette_transparency(tmp_path):
