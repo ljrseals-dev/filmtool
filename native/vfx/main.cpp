@@ -5,6 +5,7 @@
 #include "native/vfx/volumetrics.hpp"
 #include "native/vfx/particle_volume.hpp"
 #include "native/vfx/velocity_field.hpp"
+#include "native/vfx/combustion.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -25,6 +26,14 @@ int main(int argc,char** argv) {
     for(std::uint32_t z=0;z<smoke.nz;++z) for(std::uint32_t y=0;y<smoke.ny;++y) for(std::uint32_t x=0;x<smoke.nx;++x) {
         const float dx=(static_cast<float>(x)-15.5F)/12.0F, dy=(static_cast<float>(y)-11.5F)/9.0F;
         smoke.density[smoke.index(x,y,z)]=std::max(0.0F,1.0F-(dx*dx+dy*dy))*0.55F;
+    }
+    vfx::CombustionGrid combustion(smoke.nx,smoke.ny,smoke.nz);
+    if(!combustion.valid()) { std::cerr<<"combustion grid allocation failed\n"; return 1; }
+    for(std::uint32_t z=0;z<combustion.nz;++z) for(std::uint32_t y=0;y<combustion.ny;++y) for(std::uint32_t x=0;x<combustion.nx;++x) {
+        const auto index=combustion.index(x,y,z);
+        const float dx=(static_cast<float>(x)-15.5F)/8.0F, dz=(static_cast<float>(z)-11.5F)/8.0F;
+        combustion.fuel[index]=(y<7U && dx*dx+dz*dz<1.0F)?0.72F:0.0F;
+        combustion.temperature[index]=(y<3U && dx*dx+dz*dz<0.12F)?0.92F:0.06F;
     }
     vfx::VelocityGrid flow(smoke.nx,smoke.ny,smoke.nz);
     if(!flow.valid()) { std::cerr<<"velocity grid allocation failed\n"; return 1; }
@@ -50,8 +59,12 @@ int main(int argc,char** argv) {
         if(vfx::project_velocity(flow,projection)!=core::ErrorCode::Ok) {
             std::cerr<<"velocity pressure projection failed at tick "<<i<<'\n'; return 1;
         }
+        const vfx::CombustionParams combustion_params{0.55F,0.8F,0.7F,0.5F,0.18F,0.015F,0.35F};
+        if(vfx::advance_combustion(combustion,smoke,flow,1.0F/24.0F,combustion_params)!=core::ErrorCode::Ok) {
+            std::cerr<<"combustion transport failed at tick "<<i<<'\n'; return 1;
+        }
         const vfx::SmokeTransportParams transport{
-            {0.0F,0.0F,0.0F},0.42F,0.08F,0.10F};
+            {0.0F,0.0F,0.0F},0.0F,0.08F,0.10F};
         if(vfx::advance_smoke(smoke,flow,1.0F/24.0F,transport)!=core::ErrorCode::Ok) {
             std::cerr<<"volumetric transport failed at tick "<<i<<'\n'; return 1;
         }
