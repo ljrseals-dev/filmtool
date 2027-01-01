@@ -2,6 +2,7 @@
 #include "native/core/sha256.hpp"
 #include "native/vfx/composite.hpp"
 #include "native/vfx/render.hpp"
+#include "native/vfx/volumetrics.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <fstream>
@@ -22,7 +23,16 @@ int main(int argc,char** argv) {
         smoke.density[smoke.index(x,y,z)]=std::max(0.0F,1.0F-(dx*dx+dy*dy))*0.55F;
     }
     constexpr int ticks=12;
-    for(int i=0;i<ticks;++i) if(vfx::step(particles,smoke,1.0F/24.0F)!=core::ErrorCode::Ok) { std::cerr<<"simulation failed at tick "<<i<<'\n'; return 1; }
+    for(int i=0;i<ticks;++i) {
+        if(vfx::step(particles,smoke,1.0F/24.0F)!=core::ErrorCode::Ok) {
+            std::cerr<<"simulation failed at tick "<<i<<'\n'; return 1;
+        }
+        const vfx::SmokeTransportParams transport{
+            {0.12F,0.0F,0.03F},0.42F,0.08F,0.10F};
+        if(vfx::advance_smoke(smoke,1.0F/24.0F,transport)!=core::ErrorCode::Ok) {
+            std::cerr<<"volumetric transport failed at tick "<<i<<'\n'; return 1;
+        }
+    }
     auto aov=vfx::render(scene,smoke);
     if(!aov.ok()) { std::cerr<<aov.message<<'\n'; return 1; }
     auto frame=vfx::composite(aov.value,{1.0F,0.18F,0.008F,scene.seed});
@@ -42,7 +52,7 @@ int main(int argc,char** argv) {
     image.flush();
     if(!image.good()) { std::cerr<<"failed writing image output\n"; return 1; }
     const std::string digest=core::Sha256::hash_floats(frame.value.data);
-    core::ProvenanceManifest manifest{"deterministic_vfx_preview",core::Sha256::hash_string("builtin_scene_v1"),core::Sha256::hash_string("procedural_vfx_preview_v1"),"{\"seed\":20270101,\"ticks\":12,\"dt\":0.0416666666667}",digest};
+    core::ProvenanceManifest manifest{"deterministic_vfx_preview",core::Sha256::hash_string("builtin_scene_v1"),core::Sha256::hash_string("procedural_vfx_preview_v1"),"{\"seed\":20270101,\"ticks\":12,\"dt\":0.0416666666667,\"smoke_transport\":true}",digest};
     if(!core::append_audit_log("filmtool-vfx-audit.jsonl",manifest)) { std::cerr<<"failed to append provenance ledger\n"; return 1; }
     std::cout<<"image="<<path<<"\noutput_sha256="<<digest<<"\n";
     return 0;

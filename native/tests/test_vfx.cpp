@@ -1,6 +1,7 @@
 #include "native/core/sha256.hpp"
 #include "native/vfx/composite.hpp"
 #include "native/vfx/render.hpp"
+#include "native/vfx/volumetrics.hpp"
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -36,6 +37,36 @@ int main() {
     assert(!vfx::render(scene,invalid_grid).ok());
     auto bad_comp=vfx::composite(a.value,{-1.0F,0.2F,0.01F,99U});
     assert(!bad_comp.ok());
+
+    vfx::SmokeGrid smoke_a(12U,10U,8U,0.0F);
+    vfx::SmokeGrid smoke_b(12U,10U,8U,0.0F);
+    const auto source=smoke_a.index(5U,3U,4U);
+    smoke_a.density[source]=0.9F;
+    smoke_b.density[source]=0.9F;
+    const auto initial_smoke_hash=core::Sha256::hash_floats(smoke_a.density);
+    const vfx::SmokeTransportParams transport{{0.2F,0.0F,0.0F},0.5F,0.06F,0.08F};
+    for(int i=0;i<6;++i) {
+        assert(vfx::advance_smoke(smoke_a,1.0F/30.0F,transport)==core::ErrorCode::Ok);
+        assert(vfx::advance_smoke(smoke_b,1.0F/30.0F,transport)==core::ErrorCode::Ok);
+    }
+    assert(core::Sha256::hash_floats(smoke_a.density)==core::Sha256::hash_floats(smoke_b.density));
+    assert(core::Sha256::hash_floats(smoke_a.density)!=initial_smoke_hash);
+    assert(smoke_a.valid());
+    bool changed=false;
+    for(std::size_t i=0;i<smoke_a.density.size();++i) {
+        assert(std::isfinite(smoke_a.density[i]));
+        assert(smoke_a.density[i]>=0.0F&&smoke_a.density[i]<=1.0F);
+        changed=changed||smoke_a.density[i]!=smoke_b.density[i];
+    }
+    (void)changed;
+    assert(vfx::advance_smoke(smoke_a,0.0F,transport)==core::ErrorCode::InvalidParameter);
+    auto bad_transport=transport;bad_transport.velocity.x=std::nanf("");
+    assert(vfx::advance_smoke(smoke_a,1.0F/30.0F,bad_transport)==core::ErrorCode::InvalidParameter);
+    auto unstable_transport=transport;unstable_transport.diffusion=10.0F;
+    assert(vfx::advance_smoke(smoke_a,0.1F,unstable_transport)==core::ErrorCode::InvalidParameter);
+    auto corrupt_smoke=smoke_a;corrupt_smoke.scratch.clear();
+    assert(vfx::advance_smoke(corrupt_smoke,1.0F/30.0F,transport)==core::ErrorCode::EmptyBuffer);
+
     std::cout<<"deterministic vfx preview tests passed: "<<h1<<'\n';
     return 0;
 }
