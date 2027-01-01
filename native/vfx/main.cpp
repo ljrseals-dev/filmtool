@@ -1,0 +1,49 @@
+#include "native/core/provenance.hpp"
+#include "native/core/sha256.hpp"
+#include "native/vfx/composite.hpp"
+#include "native/vfx/render.hpp"
+#include <algorithm>
+#include <cstdint>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <vector>
+
+int main(int argc,char** argv) {
+    using namespace filmtool::native;
+    if(argc>2) { std::cerr<<"usage: filmtool_vfx_cli [output.ppm]\n"; return 2; }
+    vfx::Scene scene{};
+    vfx::ParticleSoA particles;
+    if(!particles.initialize(12000U,scene.seed)) { std::cerr<<"particle initialization failed\n"; return 1; }
+    vfx::SmokeGrid smoke(32U,24U,24U,0.0F);
+    if(smoke.density.empty()) { std::cerr<<"smoke grid allocation failed\n"; return 1; }
+    for(std::uint32_t z=0;z<smoke.nz;++z) for(std::uint32_t y=0;y<smoke.ny;++y) for(std::uint32_t x=0;x<smoke.nx;++x) {
+        const float dx=(static_cast<float>(x)-15.5F)/12.0F, dy=(static_cast<float>(y)-11.5F)/9.0F;
+        smoke.density[smoke.index(x,y,z)]=std::max(0.0F,1.0F-(dx*dx+dy*dy))*0.55F;
+    }
+    constexpr int ticks=12;
+    for(int i=0;i<ticks;++i) if(vfx::step(particles,smoke,1.0F/24.0F)!=core::ErrorCode::Ok) { std::cerr<<"simulation failed at tick "<<i<<'\n'; return 1; }
+    auto aov=vfx::render(scene,smoke);
+    if(!aov.ok()) { std::cerr<<aov.message<<'\n'; return 1; }
+    auto frame=vfx::composite(aov.value,{1.0F,0.18F,0.008F,scene.seed});
+    if(!frame.ok()) { std::cerr<<frame.message<<'\n'; return 1; }
+    const std::string path=argc==2?argv[1]:"filmtool-vfx-preview.ppm";
+    std::ofstream image(path,std::ios::binary);
+    if(!image) { std::cerr<<"cannot open output image: "<<path<<'\n'; return 1; }
+    image<<"P6\n"<<frame.value.width<<' '<<frame.value.height<<"\n255\n";
+    std::vector<unsigned char> row(static_cast<std::size_t>(frame.value.width)*3U);
+    for(std::uint32_t y=0;y<frame.value.height;++y) {
+        for(std::uint32_t x=0;x<frame.value.width;++x) for(std::uint32_t c=0;c<3U;++c) {
+            const float v=frame.value.at(x,y,c);
+            row[static_cast<std::size_t>(x)*3U+c]=static_cast<unsigned char>(std::clamp(v,0.0F,1.0F)*255.0F+0.5F);
+        }
+        image.write(reinterpret_cast<const char*>(row.data()),static_cast<std::streamsize>(row.size()));
+    }
+    image.flush();
+    if(!image.good()) { std::cerr<<"failed writing image output\n"; return 1; }
+    const std::string digest=core::Sha256::hash_floats(frame.value.data);
+    core::ProvenanceManifest manifest{"deterministic_vfx_preview",core::Sha256::hash_string("builtin_scene_v1"),core::Sha256::hash_string("procedural_vfx_preview_v1"),"{\"seed\":20270101,\"ticks\":12,\"dt\":0.0416666666667}",digest};
+    if(!core::append_audit_log("filmtool-vfx-audit.jsonl",manifest)) { std::cerr<<"failed to append provenance ledger\n"; return 1; }
+    std::cout<<"image="<<path<<"\noutput_sha256="<<digest<<"\n";
+    return 0;
+}
