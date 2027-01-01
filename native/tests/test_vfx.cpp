@@ -2,6 +2,7 @@
 #include "native/vfx/composite.hpp"
 #include "native/vfx/render.hpp"
 #include "native/vfx/volumetrics.hpp"
+#include "native/vfx/particle_volume.hpp"
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -66,6 +67,27 @@ int main() {
     assert(vfx::advance_smoke(smoke_a,0.1F,unstable_transport)==core::ErrorCode::InvalidParameter);
     auto corrupt_smoke=smoke_a;corrupt_smoke.scratch.clear();
     assert(vfx::advance_smoke(corrupt_smoke,1.0F/30.0F,transport)==core::ErrorCode::EmptyBuffer);
+
+    vfx::SmokeGrid volume_a(16U,12U,16U,0.0F);
+    vfx::SmokeGrid volume_b(16U,12U,16U,0.0F);
+    const vfx::ParticleVolumeParams inject_params{
+        {-8.0F,0.0F,-8.0F},{8.0F,12.0F,8.0F},0.002F,0.0F};
+    assert(vfx::inject_particles(p1,volume_a,inject_params)==core::ErrorCode::Ok);
+    assert(vfx::inject_particles(p2,volume_b,inject_params)==core::ErrorCode::Ok);
+    const auto volume_hash=core::Sha256::hash_floats(volume_a.density);
+    assert(volume_hash==core::Sha256::hash_floats(volume_b.density));
+    bool has_density=false;
+    for(float density:volume_a.density) {
+        assert(std::isfinite(density)&&density>=0.0F&&density<=1.0F);
+        has_density=has_density||density>0.0F;
+    }
+    assert(has_density);
+    auto invalid_injection=inject_params;
+    invalid_injection.maximum.x=invalid_injection.minimum.x;
+    assert(vfx::inject_particles(p1,volume_a,invalid_injection)==core::ErrorCode::InvalidParameter);
+    auto bad_particle=p1;
+    bad_particle.px[0]=std::nanf("");
+    assert(vfx::inject_particles(bad_particle,volume_a,inject_params)==core::ErrorCode::EmptyBuffer);
 
     std::cout<<"deterministic vfx preview tests passed: "<<h1<<'\n';
     return 0;
