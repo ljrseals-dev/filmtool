@@ -61,7 +61,7 @@ int main(int argc,char** argv) {
         }
         const vfx::CombustionParams combustion_params{0.55F,0.8F,0.7F,0.5F,0.18F,0.015F,0.35F};
         if(vfx::advance_combustion(combustion,smoke,flow,1.0F/24.0F,combustion_params)!=core::ErrorCode::Ok) {
-            std::cerr<<"combustion transport failed at tick "<<i<<'\\n'; return 1;
+            std::cerr<<"combustion transport failed at tick "<<i<<'\n'; return 1;
         }
         const vfx::SmokeTransportParams transport{
             {0.0F,0.0F,0.0F},0.0F,0.08F,0.10F};
