@@ -3,6 +3,7 @@
 #include "native/vfx/render.hpp"
 #include "native/vfx/volumetrics.hpp"
 #include "native/vfx/particle_volume.hpp"
+#include "native/vfx/velocity_field.hpp"
 #include <cassert>
 #include <cmath>
 #include <iostream>
