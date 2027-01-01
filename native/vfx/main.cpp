@@ -50,18 +50,9 @@ int main(int argc,char** argv) {
         if(vfx::project_velocity(flow,projection)!=core::ErrorCode::Ok) {
             std::cerr<<"velocity pressure projection failed at tick "<<i<<'\n'; return 1;
         }
-        const float inv_count=1.0F/static_cast<float>(flow.u.size());
-        float mean_u=0.0F,mean_v=0.0F,mean_w=0.0F;
-        for(std::size_t j=0;j<flow.u.size();++j) {
-            mean_u+=flow.u[j]*inv_count;
-            mean_v+=flow.v[j]*inv_count;
-            mean_w+=flow.w[j]*inv_count;
-        }
-        // The scalar transport stage currently consumes the projected field's
-        // mean flow; per-voxel velocity advection is a later integration step.
         const vfx::SmokeTransportParams transport{
-            {mean_u,mean_v,mean_w},0.42F,0.08F,0.10F};
-        if(vfx::advance_smoke(smoke,1.0F/24.0F,transport)!=core::ErrorCode::Ok) {
+            {0.0F,0.0F,0.0F},0.42F,0.08F,0.10F};
+        if(vfx::advance_smoke(smoke,flow,1.0F/24.0F,transport)!=core::ErrorCode::Ok) {
             std::cerr<<"volumetric transport failed at tick "<<i<<'\n'; return 1;
         }
     }
