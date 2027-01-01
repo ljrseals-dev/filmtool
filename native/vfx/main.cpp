@@ -6,6 +6,8 @@
 #include "native/vfx/particle_volume.hpp"
 #include "native/vfx/velocity_field.hpp"
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <iostream>
