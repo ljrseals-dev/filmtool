@@ -137,9 +137,12 @@ int main() {
     vfx::VelocityGrid advect_velocity_b(12U,10U,8U);
     vfx::SmokeGrid advect_smoke_a(12U,10U,8U,0.0F);
     vfx::SmokeGrid advect_smoke_b(12U,10U,8U,0.0F);
+    vfx::SmokeGrid zero_flow_smoke(12U,10U,8U,0.0F);
+    vfx::VelocityGrid zero_velocity(12U,10U,8U);
     const auto smoke_source=advect_smoke_a.index(5U,5U,4U);
     advect_smoke_a.density[smoke_source]=0.95F;
     advect_smoke_b.density[smoke_source]=0.95F;
+    zero_flow_smoke.density[smoke_source]=0.95F;
     for(std::uint32_t z=0;z<advect_velocity_a.nz;++z) {
         for(std::uint32_t y=0;y<advect_velocity_a.ny;++y) {
             for(std::uint32_t x=0;x<advect_velocity_a.nx;++x) {
@@ -164,6 +167,9 @@ int main() {
     }
     assert(core::Sha256::hash_floats(advect_smoke_a.density)==core::Sha256::hash_floats(advect_smoke_b.density));
     assert(core::Sha256::hash_floats(advect_smoke_a.density)!=advect_initial);
+    for(int i=0;i<5;++i)
+        assert(vfx::advance_smoke(zero_flow_smoke,zero_velocity,1.0F/30.0F,field_transport)==core::ErrorCode::Ok);
+    assert(core::Sha256::hash_floats(advect_smoke_a.density)!=core::Sha256::hash_floats(zero_flow_smoke.density));
     for(float density:advect_smoke_a.density)
         assert(std::isfinite(density)&&density>=0.0F&&density<=1.0F);
     vfx::SmokeGrid wrong_dimensions(8U,8U,8U,0.0F);
