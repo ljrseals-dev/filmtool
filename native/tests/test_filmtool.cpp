@@ -3,6 +3,7 @@
 #include "native/fx/intellitrack.hpp"
 #include "native/fx/depth_relight.hpp"
 #include "native/fx/magic_mask.hpp"
+#include "native/fx/transcript_edit.hpp"
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -128,6 +129,21 @@ int main() {
     flat_depth.at(0U, 0U) = NAN;
     auto bad_depth = fx::run_depth_relight(flat_color, flat_depth, relight);
     assert(!bad_depth.ok() && bad_depth.error == core::ErrorCode::InvalidParameter);
+
+    const std::vector<fx::WordToken> words{
+        {"hello", 0.0, 0.4}, {"world", 0.5, 0.9},
+        {"again", 2.0, 2.4}, {"friend", 2.5, 2.9}};
+    auto edl = fx::build_edl_strip_silence(words, 0.35);
+    assert(edl.ok() && edl.value.size() == 2U);
+    assert(edl.value[0].in_sec == 0.0 && edl.value[0].out_sec == 0.9);
+    assert(edl.value[0].first_word == 0U && edl.value[0].last_word_exclusive == 2U);
+    auto selection = fx::build_edl_for_word_range(words, 1U, 3U);
+    assert(selection.ok() && selection.value.in_sec == 0.5 && selection.value.out_sec == 2.4);
+    auto transcript_json = fx::serialize_word_tokens_json({{"quoted", 0.0, 0.8}});
+    assert(transcript_json.ok());
+    assert(transcript_json.value.find("\"quoted\"") != std::string::npos);
+    auto invalid_words = fx::build_edl_strip_silence({{"bad", 1.0, 0.5}});
+    assert(!invalid_words.ok() && invalid_words.error == core::ErrorCode::InvalidParameter);
 
     std::cout << "native deterministic tests passed\n";
     return 0;
