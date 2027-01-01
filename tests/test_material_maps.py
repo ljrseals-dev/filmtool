@@ -67,7 +67,7 @@ def test_rgba_alpha_is_preserved_exactly():
     )[0][3] == 77
 
 
-@pytest.mark.parametrize("strength", [-0.1, 2.1, math.inf, -math.inf, math.nan, True, "1"])
+@pytest.mark.parametrize("strength", [-0.1, 2.1, math.inf, -math.inf, math.nan, True, "1", 10**400])
 def test_invalid_strength_is_rejected(strength):
     with pytest.raises(ValueError):
         NormalMapSettings(strength=strength)
