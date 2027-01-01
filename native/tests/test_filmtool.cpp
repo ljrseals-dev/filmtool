@@ -1,6 +1,7 @@
 #include "native/core/frame_buffer.hpp"
 #include "native/core/sha256.hpp"
 #include "native/fx/intellitrack.hpp"
+#include "native/fx/depth_relight.hpp"
 #include "native/fx/magic_mask.hpp"
 #include <cassert>
 #include <cmath>
