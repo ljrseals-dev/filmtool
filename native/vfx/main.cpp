@@ -88,7 +88,7 @@ int main(int argc,char** argv) {
     image.flush();
     if(!image.good()) { std::cerr<<"failed writing image output\n"; return 1; }
     const std::string digest=core::Sha256::hash_floats(frame.value.data);
-    core::ProvenanceManifest manifest{"deterministic_vfx_preview",core::Sha256::hash_string("builtin_scene_v1"),core::Sha256::hash_string("procedural_vfx_preview_v1"),"{\"seed\":20270101,\"ticks\":12,\"dt\":0.0416666666667,\"smoke_transport\":true}",digest};
+    core::ProvenanceManifest manifest{"deterministic_vfx_preview",core::Sha256::hash_string("builtin_scene_v1"),core::Sha256::hash_string("procedural_vfx_preview_v1"),"{\"seed\":20270101,\"ticks\":12,\"dt\":0.0416666666667,\"smoke_transport\":true,\"combustion\":true,\"fire_emission_aov\":true,\"heat_distortion\":true}",digest};
     if(!core::append_audit_log("filmtool-vfx-audit.jsonl",manifest)) { std::cerr<<"failed to append provenance ledger\n"; return 1; }
     std::cout<<"image="<<path<<"\noutput_sha256="<<digest<<"\n";
     return 0;
