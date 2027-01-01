@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import mimetypes
 import os
 import subprocess
@@ -38,7 +39,23 @@ def _probe(path: Path) -> dict:
         ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)],
         capture_output=True, text=True, check=True, timeout=30,
     )
-    return json.loads(result.stdout)
+    payload = json.loads(result.stdout)
+    if not isinstance(payload, dict) or not isinstance(payload.get("streams", []), list):
+        raise ValueError("ffprobe returned an invalid media metadata structure")
+    return payload
+
+
+def _duration_seconds(raw_duration: object) -> float | None:
+    """Normalize ffprobe duration and reject values unsafe for timeline metadata."""
+    if raw_duration in (None, "", "N/A"):
+        return None
+    try:
+        duration = float(raw_duration)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"ffprobe returned an invalid duration: {raw_duration!r}") from exc
+    if not math.isfinite(duration) or duration < 0:
+        raise ValueError(f"ffprobe returned an invalid duration: {raw_duration!r}")
+    return duration
 
 
 def _kind_for(path: Path, probe: dict | None) -> str:
@@ -46,7 +63,7 @@ def _kind_for(path: Path, probe: dict | None) -> str:
         return "document"
     if probe is None:
         raise ValueError("media probe is required")
-    kinds = {stream.get("codec_type") for stream in probe.get("streams", [])}
+    kinds = {stream.get("codec_type") for stream in probe.get("streams", []) if isinstance(stream, dict)}
     if path.suffix.lower() in IMAGE_EXTENSIONS and "video" in kinds:
         return "image"
     if "video" in kinds:
@@ -89,11 +106,12 @@ def ingest_media(project: Project, paths: Iterable[str | Path]) -> list[StageRes
                 ))
                 continue
             streams = probe.get("streams", []) if probe else []
-            video = next((s for s in streams if s.get("codec_type") == "video"), {})
-            audio = next((s for s in streams if s.get("codec_type") == "audio"), {})
+            video = next((s for s in streams if isinstance(s, dict) and s.get("codec_type") == "video"), {})
+            audio = next((s for s in streams if isinstance(s, dict) and s.get("codec_type") == "audio"), {})
             fmt = probe.get("format", {}) if probe else {}
-            raw_duration = fmt.get("duration")
-            duration = float(raw_duration) if raw_duration not in (None, "N/A") else None
+            if not isinstance(fmt, dict):
+                raise ValueError("ffprobe returned invalid format metadata")
+            duration = _duration_seconds(fmt.get("duration"))
             metadata = {
                 "sha256": checksum,
                 "size_bytes": stat.st_size,
