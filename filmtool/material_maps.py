@@ -37,7 +37,10 @@ class NormalMapSettings:
     def __post_init__(self) -> None:
         if isinstance(self.strength, bool) or not isinstance(self.strength, Real):
             raise ValueError("strength must be a finite number between 0.0 and 2.0")
-        strength = float(self.strength)
+        try:
+            strength = float(self.strength)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("strength must be finite and between 0.0 and 2.0") from exc
         if not math.isfinite(strength) or not 0.0 <= strength <= 2.0:
             raise ValueError("strength must be finite and between 0.0 and 2.0")
         object.__setattr__(self, "strength", strength)
