@@ -4,6 +4,7 @@
 #include "native/vfx/volumetrics.hpp"
 #include "native/vfx/particle_volume.hpp"
 #include "native/vfx/velocity_field.hpp"
+#include "native/vfx/combustion.hpp"
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -177,6 +178,43 @@ int main() {
     auto invalid_field_params=field_transport;
     invalid_field_params.diffusion=20.0F;
     assert(vfx::advance_smoke(advect_smoke_a,advect_velocity_a,0.1F,invalid_field_params)==core::ErrorCode::InvalidParameter);
+
+
+    vfx::CombustionGrid fire_a(8U,8U,8U),fire_b(8U,8U,8U);
+    vfx::SmokeGrid fire_smoke_a(8U,8U,8U,0.0F),fire_smoke_b(8U,8U,8U,0.0F);
+    vfx::VelocityGrid fire_flow_a(8U,8U,8U),fire_flow_b(8U,8U,8U);
+    const auto fire_cell=fire_a.index(4U,3U,4U);
+    fire_a.fuel[fire_cell]=0.9F; fire_b.fuel[fire_cell]=0.9F;
+    fire_a.temperature[fire_cell]=0.9F; fire_b.temperature[fire_cell]=0.9F;
+    const vfx::CombustionParams fire_params{0.55F,0.8F,0.7F,0.5F,0.0F,0.0F,0.35F};
+    for(int i=0;i<4;++i) {
+        assert(vfx::advance_combustion(fire_a,fire_smoke_a,fire_flow_a,1.0F/30.0F,fire_params)==core::ErrorCode::Ok);
+        assert(vfx::advance_combustion(fire_b,fire_smoke_b,fire_flow_b,1.0F/30.0F,fire_params)==core::ErrorCode::Ok);
+    }
+    assert(core::Sha256::hash_floats(fire_a.fuel)==core::Sha256::hash_floats(fire_b.fuel));
+    assert(core::Sha256::hash_floats(fire_a.temperature)==core::Sha256::hash_floats(fire_b.temperature));
+    assert(core::Sha256::hash_floats(fire_smoke_a.density)==core::Sha256::hash_floats(fire_smoke_b.density));
+    assert(fire_a.fuel[fire_cell]<0.9F);
+    assert(fire_a.temperature[fire_cell]>0.9F);
+    assert(fire_smoke_a.density[fire_cell]>0.0F);
+    assert(fire_flow_a.v[fire_cell]>0.0F);
+
+    vfx::CombustionGrid cold_fire(8U,8U,8U);
+    vfx::SmokeGrid cold_smoke(8U,8U,8U,0.0F);
+    vfx::VelocityGrid cold_flow(8U,8U,8U);
+    cold_fire.fuel[fire_cell]=0.8F; cold_fire.temperature[fire_cell]=0.2F;
+    const auto cold_fuel_hash=core::Sha256::hash_floats(cold_fire.fuel);
+    const vfx::CombustionParams no_cooling{0.55F,0.8F,0.7F,0.5F,0.0F,0.0F,0.0F};
+    assert(vfx::advance_combustion(cold_fire,cold_smoke,cold_flow,1.0F/30.0F,no_cooling)==core::ErrorCode::Ok);
+    assert(core::Sha256::hash_floats(cold_fire.fuel)==cold_fuel_hash);
+    assert(cold_smoke.density[fire_cell]==0.0F);
+    auto invalid_fire_params=fire_params; invalid_fire_params.ignition_temperature=1.0F;
+    assert(vfx::advance_combustion(cold_fire,cold_smoke,cold_flow,1.0F/30.0F,invalid_fire_params)==core::ErrorCode::InvalidParameter);
+    vfx::CombustionGrid mismatched_fire(4U,4U,4U);
+    assert(vfx::advance_combustion(mismatched_fire,cold_smoke,cold_flow,1.0F/30.0F,no_cooling)==core::ErrorCode::DimensionMismatch);
+    for(float value:fire_a.temperature) assert(std::isfinite(value)&&value>=0.0F&&value<=1.0F);
+    for(float value:fire_a.fuel) assert(std::isfinite(value)&&value>=0.0F&&value<=1.0F);
+    for(float value:fire_smoke_a.density) assert(std::isfinite(value)&&value>=0.0F&&value<=1.0F);
 
     std::cout<<"deterministic vfx preview tests passed: "<<h1<<'\n';
     return 0;
