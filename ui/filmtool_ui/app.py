@@ -15,6 +15,136 @@ from .workspaces import ProductionWorkspace
 from filmtool.localization import ui_text
 
 
+FILMTOOL_COLORS = {
+    "background": "#0b1220",
+    "surface": "#111c2e",
+    "panel": "#162338",
+    "panel_active": "#20344f",
+    "accent": "#3b82f6",
+    "accent_bright": "#60a5fa",
+    "text": "#f1f5f9",
+    "muted": "#a7b7cc",
+    "border": "#33465f",
+    "selection": "#1d4ed8",
+}
+
+
+def apply_filmtool_theme(root: tk.Tk) -> ttk.Style:
+    """Apply the shared dark editing palette to the existing Tk desktop shell."""
+    colors = FILMTOOL_COLORS
+    style = ttk.Style(root)
+    if "clam" in style.theme_names():
+        style.theme_use("clam")
+
+    root.configure(background=colors["background"])
+    root.option_add("*Text.background", colors["background"])
+    root.option_add("*Text.foreground", colors["text"])
+    root.option_add("*Text.insertBackground", colors["text"])
+    root.option_add("*Text.selectBackground", colors["selection"])
+    root.option_add("*Text.selectForeground", "#ffffff")
+    root.option_add("*Canvas.background", colors["background"])
+
+    style.configure(".", background=colors["surface"], foreground=colors["text"])
+    style.configure("TFrame", background=colors["surface"])
+    style.configure("Filmtool.Header.TFrame", background=colors["background"])
+    style.configure("Filmtool.Toolbar.TFrame", background=colors["surface"])
+    style.configure("TLabel", background=colors["surface"], foreground=colors["text"])
+    style.configure(
+        "Filmtool.Wordmark.TLabel", background=colors["background"],
+        foreground="#ffffff", font=("TkDefaultFont", 17, "bold"),
+    )
+    style.configure(
+        "Filmtool.Tagline.TLabel", background=colors["background"],
+        foreground=colors["accent_bright"], font=("TkDefaultFont", 8, "bold"),
+    )
+    style.configure(
+        "TButton", background=colors["panel"], foreground=colors["text"],
+        bordercolor=colors["border"], lightcolor=colors["panel"],
+        darkcolor=colors["background"], focuscolor=colors["accent"],
+        padding=(10, 6), relief="flat",
+    )
+    style.map(
+        "TButton",
+        background=[
+            ("disabled", colors["surface"]),
+            ("pressed", colors["selection"]),
+            ("active", colors["panel_active"]),
+        ],
+        foreground=[("disabled", colors["muted"]), ("active", "#ffffff")],
+    )
+    style.configure("TNotebook", background=colors["background"], borderwidth=0)
+    style.configure(
+        "TNotebook.Tab", background=colors["panel"], foreground=colors["muted"],
+        padding=(12, 8), bordercolor=colors["border"],
+    )
+    style.map(
+        "TNotebook.Tab",
+        background=[("selected", colors["selection"]), ("active", colors["panel_active"])],
+        foreground=[("selected", "#ffffff"), ("active", "#ffffff")],
+    )
+    style.configure(
+        "Treeview", background=colors["background"], fieldbackground=colors["background"],
+        foreground=colors["text"], rowheight=26, bordercolor=colors["border"],
+    )
+    style.configure(
+        "Treeview.Heading", background=colors["panel"], foreground=colors["text"],
+        relief="flat", padding=(8, 6),
+    )
+    style.map(
+        "Treeview",
+        background=[("selected", colors["selection"])],
+        foreground=[("selected", "#ffffff")],
+    )
+    style.configure(
+        "TEntry", fieldbackground=colors["background"], foreground=colors["text"],
+        bordercolor=colors["border"], insertcolor=colors["text"],
+    )
+    style.configure(
+        "TCombobox", fieldbackground=colors["background"], foreground=colors["text"],
+        bordercolor=colors["border"], arrowcolor=colors["accent_bright"],
+    )
+    style.map(
+        "TCombobox",
+        fieldbackground=[("readonly", colors["background"])],
+        foreground=[("readonly", colors["text"])],
+    )
+    style.configure("TScale", background=colors["surface"], troughcolor=colors["background"])
+    style.configure("TScrollbar", background=colors["panel"], troughcolor=colors["background"])
+    style.configure("TLabelframe", background=colors["surface"], bordercolor=colors["border"])
+    style.configure("TLabelframe.Label", background=colors["surface"], foreground=colors["accent_bright"])
+    return style
+
+
+class FilmtoolBrandHeader(ttk.Frame):
+    """Compact in-app wordmark and film-reel mark; no external asset required."""
+
+    def __init__(self, master):
+        super().__init__(master, style="Filmtool.Header.TFrame", padding=(18, 12))
+        colors = FILMTOOL_COLORS
+        self.logo = tk.Canvas(
+            self, width=46, height=46, background=colors["background"],
+            highlightthickness=0, borderwidth=0,
+        )
+        self.logo.pack(side="left", padx=(0, 12))
+        self.logo.create_oval(3, 3, 43, 43, outline=colors["accent_bright"], width=2)
+        self.logo.create_oval(10, 10, 36, 36, outline=colors["accent"], width=2)
+        for x, y in ((16, 16), (30, 16), (16, 30), (30, 30)):
+            self.logo.create_oval(
+                x - 2, y - 2, x + 2, y + 2,
+                fill=colors["accent_bright"], outline="",
+            )
+        self.logo.create_oval(20, 20, 26, 26, fill="#ffffff", outline="")
+        copy = ttk.Frame(self, style="Filmtool.Header.TFrame")
+        copy.pack(side="left", fill="y")
+        self.wordmark = ttk.Label(copy, text="FILMTOOL", style="Filmtool.Wordmark.TLabel")
+        self.wordmark.pack(anchor="w")
+        self.tagline = ttk.Label(
+            copy, text="LOCAL-FIRST FILMMAKING STUDIO",
+            style="Filmtool.Tagline.TLabel",
+        )
+        self.tagline.pack(anchor="w", pady=(1, 0))
+
+
 def describe(result) -> str:
     detail = result.error or result.reason or str(result.data or "")
     return f"{result.stage}: {result.status.value} {detail}"
@@ -38,10 +168,15 @@ class App:
         self.undo_token = None
         self.root = root
         self.interface_language = tk.StringVar(value="en")
+        self.style = apply_filmtool_theme(root)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.title(ui_text("app_title", self.interface_language.get()))
         root.geometry("1280x860")
-        bar = ttk.Frame(root, padding=8)
+
+        self.brand_header = FilmtoolBrandHeader(root)
+        self.brand_header.pack(fill="x")
+        self.brand_wordmark = self.brand_header.wordmark
+        bar = ttk.Frame(root, padding=8, style="Filmtool.Toolbar.TFrame")
         bar.pack(fill="x")
         self.buttons = []
         self.button_keys = []
@@ -63,7 +198,15 @@ class App:
         self.language_picker.bind("<<ComboboxSelected>>", self.apply_interface_language)
         self.workspace = ProductionWorkspace(root, on_log=self.say)
         self.workspace.pack(fill="both", expand=True, padx=8, pady=(2, 4))
-        self.log = tk.Text(root, width=80, height=5, state="disabled")
+        self.log = tk.Text(
+            root, width=80, height=5, state="disabled",
+            background=FILMTOOL_COLORS["background"],
+            foreground=FILMTOOL_COLORS["text"],
+            insertbackground=FILMTOOL_COLORS["text"],
+            selectbackground=FILMTOOL_COLORS["selection"],
+            relief="flat", highlightthickness=1,
+            highlightbackground=FILMTOOL_COLORS["border"],
+        )
         self.log.pack(fill="x", padx=8, pady=(0, 8))
 
     def apply_interface_language(self, _event=None) -> None:
