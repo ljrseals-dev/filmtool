@@ -19,7 +19,9 @@ struct CompositeParams { float exposure{1.0F}; float streak{0.18F}; float grain{
         return core::Result<core::FrameRGBA>::failure(core::ErrorCode::EmptyBuffer,"AOV dimensions or buffers are invalid");
     if(!std::isfinite(p.exposure)||p.exposure<0.0F||!std::isfinite(p.streak)||p.streak<0.0F||!std::isfinite(p.grain)||p.grain<0.0F||!std::isfinite(p.heat_distortion_strength)||p.heat_distortion_strength<0.0F||p.heat_distortion_strength>10.0F)
         return core::Result<core::FrameRGBA>::failure(core::ErrorCode::InvalidParameter,"Invalid composite parameters");
-    if ((!a.heat_distortion.empty() && a.heat_distortion.size()!=n) || (!a.fire_emission.empty() && a.fire_emission.size()!=n))\n        return core::Result<core::FrameRGBA>::failure(core::ErrorCode::DimensionMismatch,"Optional fire AOV dimensions are invalid");\n    core::FrameRGBA out(a.width,a.height,0.0F);
+    if ((!a.heat_distortion.empty() && a.heat_distortion.size()!=n) || (!a.fire_emission.empty() && a.fire_emission.size()!=n))
+        return core::Result<core::FrameRGBA>::failure(core::ErrorCode::DimensionMismatch,"Optional fire AOV dimensions are invalid");
+    core::FrameRGBA out(a.width,a.height,0.0F);
     if(out.empty()) return core::Result<core::FrameRGBA>::failure(core::ErrorCode::InvalidDimensions,"Output frame allocation failed");
     for(std::uint32_t y=0;y<a.height;++y) for(std::uint32_t x=0;x<a.width;++x) {
         const auto i=static_cast<std::size_t>(y)*a.width+x;
