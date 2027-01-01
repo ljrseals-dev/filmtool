@@ -216,6 +216,31 @@ int main() {
     for(float value:fire_a.fuel) assert(std::isfinite(value)&&value>=0.0F&&value<=1.0F);
     for(float value:fire_smoke_a.density) assert(std::isfinite(value)&&value>=0.0F&&value<=1.0F);
 
+
+    auto fire_aov=vfx::render(scene,fire_smoke_a,fire_a);
+    auto fire_aov_repeat=vfx::render(scene,fire_smoke_b,fire_b);
+    assert(fire_aov.ok()&&fire_aov_repeat.ok());
+    assert(fire_aov.value.fire_emission.size()==static_cast<std::size_t>(scene.width)*scene.height);
+    assert(fire_aov.value.heat_distortion.size()==static_cast<std::size_t>(scene.width)*scene.height);
+    assert(core::Sha256::hash_floats(fire_aov.value.beauty.empty()?std::vector<float>{}:std::vector<float>{fire_aov.value.beauty[0].x,fire_aov.value.beauty[0].y,fire_aov.value.beauty[0].z})==
+           core::Sha256::hash_floats(fire_aov_repeat.value.beauty.empty()?std::vector<float>{}:std::vector<float>{fire_aov_repeat.value.beauty[0].x,fire_aov_repeat.value.beauty[0].y,fire_aov_repeat.value.beauty[0].z}));
+    bool fire_visible=false, heat_visible=false;
+    for(std::size_t i=0;i<fire_aov.value.fire_emission.size();++i) {
+        const auto& emission=fire_aov.value.fire_emission[i];
+        assert(std::isfinite(emission.x)&&std::isfinite(emission.y)&&std::isfinite(emission.z));
+        assert(std::isfinite(fire_aov.value.heat_distortion[i]));
+        fire_visible=fire_visible||emission.x>0.0F;
+        heat_visible=heat_visible||fire_aov.value.heat_distortion[i]>0.0F;
+    }
+    assert(fire_visible&&heat_visible);
+    auto fire_frame=vfx::composite(fire_aov.value,{1.0F,0.18F,0.0F,99U,2.0F});
+    auto fire_frame_repeat=vfx::composite(fire_aov_repeat.value,{1.0F,0.18F,0.0F,99U,2.0F});
+    assert(fire_frame.ok()&&fire_frame_repeat.ok());
+    assert(core::Sha256::hash_floats(fire_frame.value.data)==core::Sha256::hash_floats(fire_frame_repeat.value.data));
+    assert(!vfx::composite(fire_aov.value,{1.0F,0.18F,0.0F,99U,11.0F}).ok());
+    vfx::CombustionGrid wrong_fire_grid(4U,4U,4U);
+    assert(vfx::render(scene,fire_smoke_a,wrong_fire_grid).error==core::ErrorCode::DimensionMismatch);
+
     std::cout<<"deterministic vfx preview tests passed: "<<h1<<'\n';
     return 0;
 }

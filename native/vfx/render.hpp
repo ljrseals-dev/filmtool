@@ -2,6 +2,7 @@
 #include "native/core/frame_buffer.hpp"
 #include "native/vfx/scene.hpp"
 #include "native/vfx/simulation.hpp"
+#include "native/vfx/combustion.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -11,15 +12,15 @@
 namespace filmtool::native::vfx {
 struct AovSet {
     std::uint32_t width{0U},height{0U};
-    std::vector<Vec3> beauty,diffuse,specular,emission,volumetric,normal;
-    std::vector<float> depth;
+    std::vector<Vec3> beauty,diffuse,specular,emission,volumetric,normal,fire_emission;
+    std::vector<float> depth,heat_distortion;
 };
 [[nodiscard]] inline core::Result<AovSet> render(const Scene& s,const SmokeGrid& smoke) {
     if(!valid_scene(s)) return core::Result<AovSet>::failure(core::ErrorCode::InvalidParameter,"Invalid scene or camera parameters");
     if(!smoke.valid()) return core::Result<AovSet>::failure(core::ErrorCode::EmptyBuffer,"Smoke grid is invalid");
     AovSet a; a.width=s.width;a.height=s.height;
     const auto count=static_cast<std::size_t>(s.width)*s.height;
-    a.beauty.resize(count);a.diffuse.resize(count);a.specular.resize(count);a.emission.resize(count);a.volumetric.resize(count);a.normal.resize(count);a.depth.assign(count,1.0e6F);
+    a.beauty.resize(count);a.diffuse.resize(count);a.specular.resize(count);a.emission.resize(count);a.volumetric.resize(count);a.normal.resize(count);a.fire_emission.assign(count,Vec3{});a.heat_distortion.assign(count,0.0F);a.depth.assign(count,1.0e6F);
     const Vec3 f=s.camera.forward.normalized();
     const Vec3 right=f.cross(s.camera.up).normalized();
     const Vec3 up=right.cross(f).normalized();
@@ -62,5 +63,32 @@ struct AovSet {
         a.beauty[i]=d+sp+em+vol;
     }
     return core::Result<AovSet>::success(std::move(a));
+}
+
+[[nodiscard]] inline core::Result<AovSet> render(const Scene& s,const SmokeGrid& smoke,const CombustionGrid& combustion) {
+    if (!smoke.valid() || !combustion.valid())
+        return core::Result<AovSet>::failure(core::ErrorCode::EmptyBuffer,"Smoke or combustion grid is invalid");
+    if (smoke.nx != combustion.nx || smoke.ny != combustion.ny || smoke.nz != combustion.nz)
+        return core::Result<AovSet>::failure(core::ErrorCode::DimensionMismatch,"Smoke and combustion grid dimensions differ");
+    auto result = render(s,smoke);
+    if (!result.ok()) return result;
+    auto& a = result.value;
+    for (std::uint32_t y=0U; y<a.height; ++y) {
+        for (std::uint32_t x=0U; x<a.width; ++x) {
+            const auto i=static_cast<std::size_t>(y)*a.width+x;
+            const float gx=(static_cast<float>(x)+0.5F)*static_cast<float>(combustion.nx)/static_cast<float>(a.width)-0.5F;
+            const float gy=(static_cast<float>(y)+0.5F)*static_cast<float>(combustion.ny)/static_cast<float>(a.height)-0.5F;
+            const float gz=0.5F*static_cast<float>(combustion.nz-1U);
+            const float temperature=std::clamp(sample_scalar_trilinear(combustion.temperature,combustion,gx,gy,gz),0.0F,1.0F);
+            const float fuel=std::clamp(sample_scalar_trilinear(combustion.fuel,combustion,gx,gy,gz),0.0F,1.0F);
+            const float heat=temperature*temperature*(0.25F+0.75F*fuel);
+            const Vec3 fire{heat,heat*0.28F,heat*0.055F};
+            a.fire_emission[i]=fire;
+            a.emission[i]=a.emission[i]+fire;
+            a.beauty[i]=a.beauty[i]+fire;
+            a.heat_distortion[i]=std::clamp(temperature*(0.35F+0.65F*fuel),0.0F,1.0F);
+        }
+    }
+    return result;
 }
 } // namespace filmtool::native::vfx
