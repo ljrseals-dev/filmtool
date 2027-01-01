@@ -16,14 +16,13 @@ struct AovSet {
 };
 [[nodiscard]] inline core::Result<AovSet> render(const Scene& s,const SmokeGrid& smoke) {
     if(!valid_scene(s)) return core::Result<AovSet>::failure(core::ErrorCode::InvalidParameter,"Invalid scene or camera parameters");
-    if(smoke.density.empty()||smoke.nx==0U||smoke.ny==0U||smoke.nz==0U)
-        return core::Result<AovSet>::failure(core::ErrorCode::EmptyBuffer,"Smoke grid is empty");
+    if(!smoke.valid()) return core::Result<AovSet>::failure(core::ErrorCode::EmptyBuffer,"Smoke grid is invalid");
     AovSet a; a.width=s.width;a.height=s.height;
     const auto count=static_cast<std::size_t>(s.width)*s.height;
     a.beauty.resize(count);a.diffuse.resize(count);a.specular.resize(count);a.emission.resize(count);a.volumetric.resize(count);a.normal.resize(count);a.depth.assign(count,1.0e6F);
     const Vec3 f=s.camera.forward.normalized();
-    const Vec3 right=Vec3{f.z,0.0F,-f.x}.normalized();
-    const Vec3 up=right.dot(right)>1.0e-8F?Vec3{right.y*f.z-right.z*f.y,right.z*f.x-right.x*f.z,right.x*f.y-right.y*f.x}.normalized():Vec3{0.0F,1.0F,0.0F};
+    const Vec3 right=f.cross(s.camera.up).normalized();
+    const Vec3 up=right.cross(f).normalized();
     const Vec3 light=(s.key.direction*-1.0F).normalized();
     const float scale=s.camera.sensor_width_mm/(2.0F*s.camera.focal_length_mm);
     const float aspect=static_cast<float>(s.width)/static_cast<float>(s.height);
