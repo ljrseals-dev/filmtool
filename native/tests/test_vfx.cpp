@@ -132,6 +132,46 @@ int main() {
     invalid_velocity.u[0]=std::nanf("");
     assert(vfx::project_velocity(invalid_velocity,projection)==core::ErrorCode::EmptyBuffer);
 
+
+    vfx::VelocityGrid advect_velocity_a(12U,10U,8U);
+    vfx::VelocityGrid advect_velocity_b(12U,10U,8U);
+    vfx::SmokeGrid advect_smoke_a(12U,10U,8U,0.0F);
+    vfx::SmokeGrid advect_smoke_b(12U,10U,8U,0.0F);
+    const auto smoke_source=advect_smoke_a.index(5U,5U,4U);
+    advect_smoke_a.density[smoke_source]=0.95F;
+    advect_smoke_b.density[smoke_source]=0.95F;
+    for(std::uint32_t z=0;z<advect_velocity_a.nz;++z) {
+        for(std::uint32_t y=0;y<advect_velocity_a.ny;++y) {
+            for(std::uint32_t x=0;x<advect_velocity_a.nx;++x) {
+                const auto i=advect_velocity_a.index(x,y,z);
+                const float ax=tau*static_cast<float>(x)/static_cast<float>(advect_velocity_a.nx);
+                const float ay=tau*static_cast<float>(y)/static_cast<float>(advect_velocity_a.ny);
+                const float az=tau*static_cast<float>(z)/static_cast<float>(advect_velocity_a.nz);
+                advect_velocity_a.u[i]=0.16F+0.06F*std::sin(ay);
+                advect_velocity_a.v[i]=0.04F*std::sin(az);
+                advect_velocity_a.w[i]=0.03F*std::cos(ax);
+                advect_velocity_b.u[i]=advect_velocity_a.u[i];
+                advect_velocity_b.v[i]=advect_velocity_a.v[i];
+                advect_velocity_b.w[i]=advect_velocity_a.w[i];
+            }
+        }
+    }
+    const vfx::SmokeTransportParams field_transport{{0.0F,0.0F,0.0F},0.0F,0.025F,0.01F};
+    const auto advect_initial=core::Sha256::hash_floats(advect_smoke_a.density);
+    for(int i=0;i<5;++i) {
+        assert(vfx::advance_smoke(advect_smoke_a,advect_velocity_a,1.0F/30.0F,field_transport)==core::ErrorCode::Ok);
+        assert(vfx::advance_smoke(advect_smoke_b,advect_velocity_b,1.0F/30.0F,field_transport)==core::ErrorCode::Ok);
+    }
+    assert(core::Sha256::hash_floats(advect_smoke_a.density)==core::Sha256::hash_floats(advect_smoke_b.density));
+    assert(core::Sha256::hash_floats(advect_smoke_a.density)!=advect_initial);
+    for(float density:advect_smoke_a.density)
+        assert(std::isfinite(density)&&density>=0.0F&&density<=1.0F);
+    vfx::SmokeGrid wrong_dimensions(8U,8U,8U,0.0F);
+    assert(vfx::advance_smoke(wrong_dimensions,advect_velocity_a,1.0F/30.0F,field_transport)==core::ErrorCode::DimensionMismatch);
+    auto invalid_field_params=field_transport;
+    invalid_field_params.diffusion=20.0F;
+    assert(vfx::advance_smoke(advect_smoke_a,advect_velocity_a,0.1F,invalid_field_params)==core::ErrorCode::InvalidParameter);
+
     std::cout<<"deterministic vfx preview tests passed: "<<h1<<'\n';
     return 0;
 }
