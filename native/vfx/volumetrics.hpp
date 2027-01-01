@@ -54,9 +54,8 @@ struct SmokeTransportParams {
     return c0 * (1.0F - tz) + c1 * tz;
 }
 
-// Deterministic semi-Lagrangian scalar transport. The velocity field is
-// intentionally uniform in this first CPU implementation; callers can
-// supply wind and buoyancy without introducing nondeterministic scheduling.
+// Compatibility overload for deterministic uniform-wind scalar transport.
+// The field-driven overload below handles spatially varying projected flow.
 [[nodiscard]] inline core::ErrorCode advance_smoke(
     SmokeGrid& grid, float dt, const SmokeTransportParams& params = {}) {
     if (!grid.valid()) return core::ErrorCode::EmptyBuffer;
