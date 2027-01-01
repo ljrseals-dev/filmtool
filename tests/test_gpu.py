@@ -47,9 +47,16 @@ def test_qsv_selected_when_nvenc_is_unavailable(monkeypatch):
     assert caps.available_encoders == ("h264_qsv",)
 
 
-def test_encoder_args_are_explicit_and_cpu_fallback_is_portable():
+def test_encoder_args_and_hardware_upload_filters_are_explicit():
     assert renderer._encoder_args("h264_nvenc") == [
         "-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq"
+    ]
+    assert renderer._encoder_args("h264_qsv") == ["-c:v", "h264_qsv"]
+    assert renderer._encoder_filter("h264_qsv") == (
+        "format=nv12,hwupload=extra_hw_frames=64"
+    )
+    assert renderer._encoder_device_args("h264_vaapi") == [
+        "-vaapi_device", renderer.VAAPI_DEVICE
     ]
     assert renderer._encoder_args("h264_amf") == ["-c:v", "h264_amf"]
     assert renderer._encoder_args("h264_videotoolbox") == [
