@@ -74,14 +74,14 @@ def _convert_pixel(pixel: Sequence[int], settings: NormalMapSettings, flip_green
     # handled consistently. A degenerate vector is treated as flat +Z.
     x, y, z = ((float(pixel[index]) / 127.5) - 1.0 for index in range(3))
     source_length = math.sqrt(x * x + y * y + z * z)
-    if source_length <= 1e-12:
+    if source_length <= 1e-2:
         x, y, z = 0.0, 0.0, 1.0
     else:
         x, y, z = x / source_length, y / source_length, z / source_length
 
     x *= settings.strength
     y *= settings.strength
-    if settings.strength == 1.0 and source_length > 1e-12:
+    if settings.strength == 1.0 and source_length > 1e-2:
         # With unit strength, convention conversion is exactly a green-channel
         # inversion. Avoid a decode/re-encode pass so round trips are lossless.
         # A degenerate zero vector still falls through to the flat +Z fallback.
