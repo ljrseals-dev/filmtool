@@ -4,6 +4,7 @@
 #include "native/vfx/scene.hpp"
 
 #include <cerrno>
+#include <cstddef>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -13,8 +14,11 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace filmtool::native::compiler {
+
+[[nodiscard]] std::string serialize(const vfx::Scene& scene);
 
 struct Diagnostic {
     std::size_t line{1U};
