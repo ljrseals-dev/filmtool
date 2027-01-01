@@ -2,6 +2,7 @@
 #include "native/core/frame_buffer.hpp"
 #include "native/vfx/scene.hpp"
 #include "native/vfx/simulation.hpp"
+#include "native/vfx/combustion.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -11,15 +12,15 @@
 namespace filmtool::native::vfx {
 struct AovSet {
     std::uint32_t width{0U},height{0U};
-    std::vector<Vec3> beauty,diffuse,specular,emission,volumetric,normal;
-    std::vector<float> depth;
+    std::vector<Vec3> beauty,diffuse,specular,emission,volumetric,normal,fire_emission;
+    std::vector<float> depth,heat_distortion;
 };
 [[nodiscard]] inline core::Result<AovSet> render(const Scene& s,const SmokeGrid& smoke) {
     if(!valid_scene(s)) return core::Result<AovSet>::failure(core::ErrorCode::InvalidParameter,"Invalid scene or camera parameters");
     if(!smoke.valid()) return core::Result<AovSet>::failure(core::ErrorCode::EmptyBuffer,"Smoke grid is invalid");
     AovSet a; a.width=s.width;a.height=s.height;
     const auto count=static_cast<std::size_t>(s.width)*s.height;
-    a.beauty.resize(count);a.diffuse.resize(count);a.specular.resize(count);a.emission.resize(count);a.volumetric.resize(count);a.normal.resize(count);a.depth.assign(count,1.0e6F);
+    a.beauty.resize(count);a.diffuse.resize(count);a.specular.resize(count);a.emission.resize(count);a.volumetric.resize(count);a.normal.resize(count);a.fire_emission.assign(count,Vec3{});a.heat_distortion.assign(count,0.0F);a.depth.assign(count,1.0e6F);
     const Vec3 f=s.camera.forward.normalized();
     const Vec3 right=f.cross(s.camera.up).normalized();
     const Vec3 up=right.cross(f).normalized();
