@@ -27,3 +27,12 @@ if(FILMTOOL_BUILD_TESTS)
   target_link_libraries(filmtool_native_tests PRIVATE filmtool_native)
   add_test(NAME filmtool_native_determinism COMMAND filmtool_native_tests)
 endif()
+
+add_executable(filmtool_vfx_cli native/vfx/main.cpp)
+target_link_libraries(filmtool_vfx_cli PRIVATE filmtool_native)
+
+if(FILMTOOL_BUILD_TESTS)
+  add_executable(filmtool_vfx_tests native/tests/test_vfx.cpp)
+  target_link_libraries(filmtool_vfx_tests PRIVATE filmtool_native)
+  add_test(NAME filmtool_vfx_determinism COMMAND filmtool_vfx_tests)
+endif()
