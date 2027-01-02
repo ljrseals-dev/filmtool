@@ -259,12 +259,16 @@ class ReferencePhotoWorkspace:
         transform = data["references"][reference_id]["transform"]
         for key, value in changes.items():
             if key == "crop":
-                if value is not None and (not isinstance(value, (list, tuple)) or len(value) != 4 or any(type(v) not in (int, float) for v in value)):
-                    raise ValueError("crop must be null or four numeric values")
+                if value is not None:
+                    if not isinstance(value, (list, tuple)) or len(value) != 4 or any(type(v) not in (int, float) or not math.isfinite(v) for v in value):
+                        raise ValueError("crop must be null or four finite numeric values")
+                    x, y, width, height = value
+                    if x < 0 or y < 0 or width <= 0 or height <= 0 or x + width > 1 or y + height > 1:
+                        raise ValueError("crop must be normalized [x, y, width, height] within the image")
                 transform[key] = list(value) if value is not None else None
                 continue
-            if type(value) not in (int, float):
-                raise ValueError(f"{key} must be numeric")
+            if type(value) not in (int, float) or not math.isfinite(value):
+                raise ValueError(f"{key} must be a finite number")
             if key == "scale" and not 0.001 <= value <= 1000:
                 raise ValueError("scale is outside the supported range")
             if key == "opacity" and not 0 <= value <= 1:
