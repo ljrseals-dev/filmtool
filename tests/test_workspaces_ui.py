@@ -38,8 +38,9 @@ def test_production_workspace_tabs_and_project_workflows(tmp_path):
         workspace = app.workspace
         workspace.set_project(project)
         root.update_idletasks()
-        assert len(workspace.tabs()) == 7
+        assert len(workspace.tabs()) == 8
         assert any(workspace.tab(tab_id, "text") == "Audio Mixer" for tab_id in workspace.tabs())
+        assert any(workspace.tab(tab_id, "text") == "Reference Photos" for tab_id in workspace.tabs())
         assert workspace.preview_panel is not None
 
         script = workspace.script_panel
@@ -95,7 +96,6 @@ def test_production_workspace_tabs_and_project_workflows(tmp_path):
         root.destroy()
 
 
-
 def test_template_discovery_gallery_is_available_and_read_only(tmp_path):
     from filmtool.template_discovery import TemplateRecord
 
@@ -122,7 +122,6 @@ def test_template_discovery_gallery_is_available_and_read_only(tmp_path):
         root.destroy()
 
 
-
 def test_filmtool_branding_and_dark_theme_are_applied(tmp_path):
     from filmtool_ui.app import FILMTOOL_COLORS
     from tkinter import ttk
@@ -138,6 +137,6 @@ def test_filmtool_branding_and_dark_theme_are_applied(tmp_path):
         assert root.cget("background") == FILMTOOL_COLORS["background"]
         assert app.style.theme_use() == "clam" if "clam" in app.style.theme_names() else True
         assert isinstance(app.workspace, ttk.Notebook)
-        assert len(app.workspace.tabs()) == 7
+        assert len(app.workspace.tabs()) == 8
     finally:
         root.destroy()
