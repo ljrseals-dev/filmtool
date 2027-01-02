@@ -35,8 +35,10 @@ from .colorization_adapter import ColorizationAdapter, CallableColorizerAdapter,
 from .neural_lut_predictor import FrameAnalysis, Prediction, PredictorAdapter, NeuralLutPredictor, CubeLUT, analyze_frame, generate_lut
 from .neural_lut_adapter import NeuralLutAdapter, NeuralLutTrainingResult, TrainingPair
 from .neural_bokeh_adapter import NeuralBokehAdapter, BokehSettings, BokehSequenceResult
+from .cinematography import (CameraCatalog, CameraPose, CameraPath, field_of_view, camera_fov, depth_of_field, hyperfocal_distance, nd_exposure_factor, build_rig, plan_shot, get_look_preset, set_project_camera_setup)
 
 __all__ = [
+    "CameraCatalog", "CameraPose", "CameraPath", "field_of_view", "camera_fov", "depth_of_field", "hyperfocal_distance", "nd_exposure_factor", "build_rig", "plan_shot", "get_look_preset", "set_project_camera_setup",
     "CuSolverRGBFitter",
     "FrameAnalysis", "Prediction", "PredictorAdapter",
     "GradeSettings", "grading_preset", "set_timeline_grade", "clear_timeline_grade", "timeline_grade", "suggest_scene_grade",

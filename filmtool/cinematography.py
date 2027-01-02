@@ -1,0 +1,289 @@
+"""Deterministic camera, optics and shot-planning primitives.
+
+This module plans and validates camera setups; it does not render 3D scenes or
+simulate sensor/film response. Unknown physical specifications remain unknown.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+import json
+import math
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+_DATA = Path(__file__).resolve().parent / "data" / "camera_heritage_catalog.json"
+_LOOKS: dict[str, dict[str, Any]] = {
+    "cinema_verite": {"camera_motion": "handheld", "framing": "observational", "stabilization": "low", "texture": "restrained"},
+    "handheld_documentary": {"camera_motion": "handheld", "framing": "responsive", "stabilization": "low", "texture": "natural"},
+    "classic_35mm_film": {"camera_motion": "motivated", "framing": "classical", "texture": "35mm_film_emulation"},
+    "16mm_documentary": {"camera_motion": "handheld", "framing": "observational", "texture": "16mm_film_emulation"},
+    "large_format_cinema": {"camera_motion": "controlled", "framing": "spacious", "depth_of_field": "shallow_when_optically_valid"},
+    "anamorphic_cinema": {"lens_family": "anamorphic_prime", "framing": "wide", "texture": "anamorphic_emulation"},
+    "broadcast_eng": {"camera_motion": "operator_follow", "framing": "readable", "focus": "deep"},
+    "high_speed_photography": {"camera_motion": "locked_or_controlled", "capture_rate": "model_dependent"},
+    "natural_light_documentary": {"lighting": "available_light", "framing": "observational"},
+    "shallow_depth_portrait": {"framing": "portrait", "depth_of_field": "shallow_when_optically_valid"},
+    "coastal_verite_bloom": {
+        "camera_motion": "natural_handheld", "framing": "off_center_rule_of_thirds",
+        "negative_space": "environmental", "bloom": "restrained_highlight_bloom",
+        "depth_of_field": "shallow_when_optically_valid", "color": "naturalistic",
+        "texture": "restrained_film_grain",
+        "description": "Cinema-verite coastal documentary treatment with candid framing."
+    },
+}
+
+
+def _positive(name: str, value: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be a finite positive number")
+    return float(value)
+
+
+class CameraCatalog:
+    """Validated, offline camera heritage and accessory catalog."""
+
+    def __init__(self, data: Mapping[str, Any] | None = None, path: str | Path | None = None):
+        source = Path(path) if path is not None else _DATA
+        self.data = dict(data) if data is not None else json.loads(source.read_text(encoding="utf-8"))
+        self.validate()
+
+    def validate(self) -> None:
+        d = self.data
+        if d.get("schema_version") != 1 or not isinstance(d.get("cameras"), list):
+            raise ValueError("unsupported camera catalog schema")
+        ids = [c.get("id") for c in d["cameras"] if isinstance(c, dict)]
+        if len(ids) != len(d["cameras"]) or any(not x for x in ids) or len(ids) != len(set(ids)):
+            raise ValueError("camera IDs must be present and unique")
+        for camera in d["cameras"]:
+            if not camera.get("name") or not camera.get("manufacturer") or not camera.get("spec_status"):
+                raise ValueError("camera identity and specification status are required")
+            if camera.get("sensor_width_mm") is not None:
+                _positive("sensor_width_mm", camera["sensor_width_mm"])
+                _positive("sensor_height_mm", camera.get("sensor_height_mm"))
+        formats = d.get("sensor_formats", {})
+        for camera in d["cameras"]:
+            fmt = camera.get("sensor_format")
+            if camera.get("sensor_width_mm") is None and fmt not in formats:
+                # Model-dependent and historical formats may intentionally have no gate.
+                if fmt not in ("model_dependent",):
+                    raise ValueError(f"unknown sensor format for {camera['id']}: {fmt}")
+        for collection in ("sources", "lens_profiles", "filters", "accessories", "periods", "look_profiles"):
+            if not isinstance(d.get(collection, []), list):
+                raise ValueError(f"{collection} must be a list")
+
+    def cameras(self, *, medium: str | None = None, use: str | None = None, year: int | None = None) -> list[dict[str, Any]]:
+        out = []
+        for camera in self.data["cameras"]:
+            if medium and camera.get("medium", "").lower() != medium.lower():
+                continue
+            if use and use.lower() not in [x.lower() for x in camera.get("use", [])]:
+                continue
+            if year is not None and not camera["era_start"] <= year <= camera["era_end"]:
+                continue
+            out.append(dict(camera))
+        return out
+
+    def get(self, camera_id: str) -> dict[str, Any]:
+        for camera in self.data["cameras"]:
+            if camera["id"] == camera_id:
+                return dict(camera)
+        raise KeyError(f"unknown camera: {camera_id}")
+
+    def period(self, year: int) -> dict[str, Any]:
+        if isinstance(year, bool) or not isinstance(year, int) or not 1890 <= year <= 2100:
+            raise ValueError("year must be an integer between 1890 and 2100")
+        periods = [p for p in self.data["periods"] if p["start"] <= year <= p["end"]]
+        ids = list(dict.fromkeys(cid for p in periods for cid in p["camera_ids"]))
+        return {"year": year, "periods": periods, "cameras": [self.get(cid) for cid in ids],
+                "warning": "Curated shortlist, not exhaustive; verify exact model release and availability."}
+
+
+def field_of_view(focal_length_mm: float, sensor_width_mm: float, sensor_height_mm: float,
+                  squeeze: float = 1.0) -> dict[str, float]:
+    f = _positive("focal_length_mm", focal_length_mm)
+    w = _positive("sensor_width_mm", sensor_width_mm)
+    h = _positive("sensor_height_mm", sensor_height_mm)
+    s = _positive("squeeze", squeeze)
+    return {
+        "horizontal_degrees": math.degrees(2 * math.atan((w * s) / (2 * f))),
+        "vertical_degrees": math.degrees(2 * math.atan(h / (2 * f))),
+        "diagonal_degrees": math.degrees(2 * math.atan(math.hypot(w * s, h) / (2 * f))),
+    }
+
+
+def camera_fov(camera_id: str, focal_length_mm: float, catalog: CameraCatalog | None = None,
+               squeeze: float = 1.0) -> dict[str, Any]:
+    cat = catalog or CameraCatalog()
+    camera = cat.get(camera_id)
+    width, height = camera.get("sensor_width_mm"), camera.get("sensor_height_mm")
+    fmt = cat.data.get("sensor_formats", {}).get(camera.get("sensor_format"), {})
+    if width is None or height is None:
+        if not fmt:
+            raise ValueError(f"sensor dimensions are unknown for {camera_id}; FOV cannot be calculated")
+        width, height = fmt["width_mm"], fmt["height_mm"]
+    result = field_of_view(focal_length_mm, width, height, squeeze)
+    result["assumption"] = fmt.get("kind", "camera-specific dimensions")
+    result["camera_id"] = camera_id
+    return result
+
+
+def hyperfocal_distance(focal_length_mm: float, f_number: float, coc_mm: float) -> float:
+    f = _positive("focal_length_mm", focal_length_mm)
+    n = _positive("f_number", f_number)
+    c = _positive("coc_mm", coc_mm)
+    return (f * f) / (n * c) + f
+
+
+def depth_of_field(focal_length_mm: float, f_number: float, focus_distance_mm: float,
+                   coc_mm: float) -> dict[str, float | None]:
+    f = _positive("focal_length_mm", focal_length_mm)
+    n = _positive("f_number", f_number)
+    s = _positive("focus_distance_mm", focus_distance_mm)
+    c = _positive("coc_mm", coc_mm)
+    if s <= f:
+        raise ValueError("focus distance must exceed focal length")
+    h = hyperfocal_distance(f, n, c)
+    near = (h * s) / (h + (s - f))
+    denom = h - (s - f)
+    far = None if denom <= 0 else (h * s) / denom
+    return {"near_mm": near, "far_mm": far, "total_mm": None if far is None else far - near,
+            "hyperfocal_mm": h}
+
+
+def nd_exposure_factor(stops: float) -> float:
+    if isinstance(stops, bool) or not isinstance(stops, (int, float)) or not math.isfinite(stops) or stops < 0:
+        raise ValueError("ND stops must be finite and non-negative")
+    return 2.0 ** float(stops)
+
+
+def build_rig(camera_id: str, lens_mount: str, *, lens_profile: str | None = None,
+              accessories: Sequence[str] = (), filters: Sequence[str] = (),
+              catalog: CameraCatalog | None = None) -> dict[str, Any]:
+    cat = catalog or CameraCatalog()
+    camera = cat.get(camera_id)
+    if lens_mount not in camera.get("mounts", []):
+        raise ValueError(f"catalog mount mismatch: {lens_mount!r} is not listed for {camera_id}")
+    lenses = [x for x in cat.data["lens_profiles"] if lens_mount in x.get("mounts", [])
+              and (lens_profile is None or x["id"] == lens_profile)]
+    if not lenses:
+        raise ValueError(f"no catalog lens profile for mount {lens_mount!r}")
+    amap = {x["id"]: x for x in cat.data["accessories"]}
+    fmap = {x["id"]: x for x in cat.data["filters"]}
+    unknown_a, unknown_f = sorted(set(accessories) - amap.keys()), sorted(set(filters) - fmap.keys())
+    if unknown_a or unknown_f:
+        raise ValueError(f"unknown rig components: accessories={unknown_a}, filters={unknown_f}")
+    return {"camera": camera, "mount": lens_mount, "compatible_lens_profiles": lenses,
+            "accessories": [amap[x] for x in accessories], "filters": [fmap[x] for x in filters],
+            "physical_fit": "NOT_VERIFIED: catalog compatibility only; check exact SKU, flange depth, image circle, clearance, power and payload."}
+
+
+def _normalize_quaternion(q: Sequence[float]) -> tuple[float, float, float, float]:
+    if len(q) != 4 or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in q):
+        raise ValueError("quaternion must contain four finite numbers")
+    norm = math.sqrt(sum(float(v) ** 2 for v in q))
+    if norm <= 1e-12:
+        raise ValueError("quaternion must be non-zero")
+    return tuple(float(v) / norm for v in q)
+
+
+@dataclass(frozen=True)
+class CameraPose:
+    position: tuple[float, float, float]
+    orientation: tuple[float, float, float, float] = (1.0, 0.0, 0.0, 0.0)
+
+    def __post_init__(self):
+        if len(self.position) != 3 or any(not math.isfinite(float(v)) for v in self.position):
+            raise ValueError("position must contain three finite values")
+        object.__setattr__(self, "orientation", _normalize_quaternion(self.orientation))
+
+
+def _slerp(a: Sequence[float], b: Sequence[float], t: float) -> tuple[float, float, float, float]:
+    dot = sum(x * y for x, y in zip(a, b))
+    if dot < 0:
+        b = tuple(-x for x in b)
+        dot = -dot
+    dot = max(-1.0, min(1.0, dot))
+    if dot > 0.9995:
+        return _normalize_quaternion(tuple(x + t * (y - x) for x, y in zip(a, b)))
+    theta = math.acos(dot)
+    scale = math.sin(theta)
+    wa, wb = math.sin((1 - t) * theta) / scale, math.sin(t * theta) / scale
+    return _normalize_quaternion(tuple(wa * x + wb * y for x, y in zip(a, b)))
+
+
+@dataclass(frozen=True)
+class CameraPath:
+    """Deterministic piecewise pose path with linear position and shortest-arc SLERP."""
+
+    keyframes: tuple[tuple[float, CameraPose], ...]
+
+    def __post_init__(self):
+        if len(self.keyframes) < 2:
+            raise ValueError("camera path requires at least two keyframes")
+        times = [float(k[0]) for k in self.keyframes]
+        if any(not math.isfinite(t) or t < 0 for t in times) or times != sorted(set(times)):
+            raise ValueError("keyframe times must be finite, non-negative and strictly increasing")
+        if any(not isinstance(p, CameraPose) for _, p in self.keyframes):
+            raise ValueError("every keyframe must contain a CameraPose")
+
+    def sample(self, time_seconds: float) -> CameraPose:
+        t = float(time_seconds)
+        if not math.isfinite(t):
+            raise ValueError("sample time must be finite")
+        if t <= self.keyframes[0][0]:
+            return self.keyframes[0][1]
+        if t >= self.keyframes[-1][0]:
+            return self.keyframes[-1][1]
+        for (ta, a), (tb, b) in zip(self.keyframes, self.keyframes[1:]):
+            if ta <= t <= tb:
+                u = (t - ta) / (tb - ta)
+                pos = tuple(x + (y - x) * u for x, y in zip(a.position, b.position))
+                return CameraPose(pos, _slerp(a.orientation, b.orientation, u))
+        raise RuntimeError("unreachable camera path interval")
+
+
+def plan_shot(shot_type: str, *, subject: str, framing: str | None = None,
+              movement: str = "locked", composition: Mapping[str, Any] | None = None,
+              duration_seconds: float = 4.0) -> dict[str, Any]:
+    if not isinstance(shot_type, str) or not shot_type.strip() or not isinstance(subject, str) or not subject.strip():
+        raise ValueError("shot_type and subject are required")
+    duration = _positive("duration_seconds", duration_seconds)
+    supported = {"establishing", "wide", "medium", "close_up", "extreme_close_up",
+                 "over_the_shoulder", "pov", "tracking", "crane", "aerial",
+                 "documentary", "action", "environmental"}
+    if shot_type not in supported:
+        raise ValueError(f"unsupported shot type: {shot_type}")
+    allowed_moves = {"locked", "dolly", "track", "pan", "tilt", "crane", "jib",
+                     "orbit", "arc", "handheld", "stabilized", "follow"}
+    if movement not in allowed_moves:
+        raise ValueError(f"unsupported camera movement: {movement}")
+    comp = dict(composition or {})
+    unknown = set(comp) - {"rule_of_thirds", "negative_space", "headroom", "lead_room",
+                           "eyeline", "screen_direction", "action_axis"}
+    if unknown:
+        raise ValueError(f"unknown composition constraints: {sorted(unknown)}")
+    return {"shot_type": shot_type, "subject": subject, "framing": framing or shot_type,
+            "movement": movement, "duration_seconds": duration, "composition": comp,
+            "capability": "SHOT_PLAN_ONLY: no scene geometry, visibility query or renderer was executed."}
+
+
+def get_look_preset(name: str, overrides: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    key = name.lower()
+    aliases = {"coastal_verite_bloom": "coastal_verite_bloom"}
+    if key not in _LOOKS:
+        raise KeyError(f"unknown look preset: {name}")
+    preset = dict(_LOOKS[key])
+    for k, v in dict(overrides or {}).items():
+        if k not in preset:
+            raise ValueError(f"cannot override undeclared preset field: {k}")
+        preset[k] = v
+    return {"id": key, "version": "1.0.0", "parameters": preset,
+            "execution": "DESCRIPTIVE_PRESET_ONLY: no physical camera emulation or render is implied."}
+
+
+def set_project_camera_setup(project: Any, setup: Mapping[str, Any]) -> None:
+    """Persist camera setup in existing project metadata; caller invokes project.save()."""
+    if not isinstance(setup, Mapping):
+        raise ValueError("camera setup must be a mapping")
+    encoded = json.dumps(dict(setup), sort_keys=True, allow_nan=False)
+    project.metadata["camera_setup"] = json.loads(encoded)
