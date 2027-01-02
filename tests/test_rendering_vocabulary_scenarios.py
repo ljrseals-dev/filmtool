@@ -16,14 +16,18 @@ SCENARIOS = json.loads(
 CATEGORIES = {"materials", "lighting", "geometry", "camera_post"}
 
 
-def test_four_rendering_asset_types_have_distinct_semantic_oracles():
-    assert len(SCENARIOS) == 4
+def test_eight_rendering_asset_types_have_distinct_semantic_oracles():
+    assert len(SCENARIOS) == 8
     assert len({case["id"] for case in SCENARIOS}) == 4
     assert {case["asset_type"] for case in SCENARIOS} == {
         "weathered industrial control panel",
         "cinematic character close-up",
         "science-fiction environment",
         "product visualization",
+        "documentary photography",
+        "coastal vérité scene",
+        "architectural environment",
+        "natural landscape photography",
     }
     assert all(case["intent_dimensions"] for case in SCENARIOS)
     assert len({tuple(case["intent_dimensions"]) for case in SCENARIOS}) == 4
