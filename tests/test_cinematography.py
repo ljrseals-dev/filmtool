@@ -178,6 +178,7 @@ def test_dolly_and_orbit_pose_are_deterministic():
     assert dolly_pose(base, 2).position == pytest.approx((0, 0, -2))
     orbit = orbit_pose((0, 0, 0), 10, 0, 0)
     assert orbit.position == pytest.approx((0, 0, 10))
+    from filmtool.cinematography import camera_space_point
     assert camera_space_point(orbit, (0, 0, 0))[2] < 0
 
 
