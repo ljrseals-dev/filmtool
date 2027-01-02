@@ -20,7 +20,7 @@ def test_catalog_has_all_filmmaking_workflows_and_required_metadata():
 
 def test_catalog_contains_exactly_26_independently_buildable_playbooks():
     assert len(TEMPLATES) == 26
-    assert len({template.id for template in TEMPLATES}) == 25
+    assert len({template.id for template in TEMPLATES}) == 26
     for template in TEMPLATES:
         values = {key: "fixture input" for key in template.required_inputs}
         prompt = template.build(values)
