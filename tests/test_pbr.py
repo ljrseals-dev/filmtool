@@ -4,7 +4,7 @@ import pytest
 
 from filmtool.pbr import (
     PBRMaterial, RendererCapabilities, allocate_texture_resolution,
-    build_pbr_prompt, quality_profile, resolve_render_features,
+    build_pbr_prompt, quality_profile, resolve_render_features, select_material_lod, PBR_PRESET_ID,
 )
 
 
@@ -86,3 +86,16 @@ def test_prompt_uses_explicit_capabilities_when_supplied():
     )
     assert "Backend-supported requested features: pom, texture_streaming" in prompt
     assert "Unsupported requested features:" in prompt
+
+
+
+def test_distance_lod_is_monotonic_and_validated():
+    assert select_material_lod(2, 5, 20) == "high_detail"
+    assert select_material_lod(10, 5, 20) == "medium_detail"
+    assert select_material_lod(50, 5, 20) == "low_detail"
+    with pytest.raises(ValueError):
+        select_material_lod(10, 20, 5)
+
+
+def test_registered_pbr_preset_identifier():
+    assert PBR_PRESET_ID == "photorealistic_pbr_master"
