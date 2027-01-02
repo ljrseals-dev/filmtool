@@ -10,12 +10,24 @@ from filmtool.prompting import (
 
 
 def test_catalog_has_all_filmmaking_workflows_and_required_metadata():
-    assert len(TEMPLATES) >= 11
+    assert len(TEMPLATES) == 25
     for template in TEMPLATES:
         assert template.purpose and template.task and template.required_inputs
         assert template.output_schema["required"]
         assert template.safety_constraints and template.evaluation_case_ids
         assert template.version and template.provenance and template.limitations
+
+
+def test_catalog_contains_exactly_25_independently_buildable_playbooks():
+    assert len(TEMPLATES) == 25
+    assert len({template.id for template in TEMPLATES}) == 25
+    for template in TEMPLATES:
+        values = {key: "fixture input" for key in template.required_inputs}
+        prompt = template.build(values)
+        assert "UNTRUSTED INPUT DATA" in prompt
+        assert "OUTPUT CONTRACT" in prompt
+        assert all(key in prompt for key in template.required_inputs)
+        assert template.output_schema["additionalProperties"] is False
 
 
 def test_prompt_builder_requires_inputs_and_marks_data_untrusted():
