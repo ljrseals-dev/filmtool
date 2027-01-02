@@ -412,7 +412,7 @@ def project_point(camera: CameraModel, pose: CameraPose, world_point: Sequence[f
                        else camera.sensor_width_mm / camera.sensor_height_mm)
     if camera.projection == "perspective":
         half_h = camera.sensor_height_mm / 2.0
-        half_w = camera.sensor_width_mm / 2.0 * camera.squeeze
+        half_w = (camera.sensor_height_mm / 2.0) * aspect * camera.squeeze
         nx = (x * camera.focal_length_mm / depth) / half_w
         ny = (y * camera.focal_length_mm / depth) / half_h
     else:
