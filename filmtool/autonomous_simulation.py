@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+import math
 from typing import Any, Iterable, Mapping
 
 
@@ -74,6 +75,7 @@ def run_routine_simulation(
             valid = (
                 isinstance(temp, (int, float)) and not isinstance(temp, bool)
                 and isinstance(humidity, (int, float)) and not isinstance(humidity, bool)
+                and math.isfinite(temp) and math.isfinite(humidity)
                 and -80 <= temp <= 100 and 0 <= humidity <= 100
             )
             if not valid:
