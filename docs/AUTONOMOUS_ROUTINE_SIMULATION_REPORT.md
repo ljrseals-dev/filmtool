@@ -49,3 +49,8 @@ This is offline software simulation only. It does not control physical
 devices, sensors, medication, clocks, networks, motors, or actuators. A PASS
 is fixture-level software evidence only; it is not HIL, clinical, regulatory,
 or real-world hardware validation.
+
+The fault ledger includes the guard event status, before/after state snapshots,
+changed top-level state fields, only newly emitted alert codes, and the
+recovery timestamp/state. This avoids treating accumulated historical alerts
+as if every fault emitted them again.
