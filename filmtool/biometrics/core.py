@@ -221,7 +221,7 @@ class VerificationService:
         common = dict(
             verification_id=str(uuid4()), enrollment_id=enrollment_id, subject_id=subject_id,
             actor_id=actor_id, consent_id=consent_id, result_state=ResultState.COMPLETE,
-            confidence_label="NOT_CALIBRATED", uncertainty="Similarity is not a probability or proof of identity.",
+            confidence_label="NOT_CALIBRATED",
             quality=quality, capture_source=capture_source, captured_at=captured_at,
             sample_sha256=sample_hash, provider_id=self.provider.provider_id,
             provider_version=self.provider.version,
