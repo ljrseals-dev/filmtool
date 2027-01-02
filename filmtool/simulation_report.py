@@ -208,7 +208,7 @@ def build_execution_report(
             "seed": fixture.get("seed", 0),
             "mode": fixture.get("mode", "SIMULATION_ONLY"),
             "runner_version": RUNNER_VERSION,
-            "build_version": "source-commit-recorded-by-ci",
+            "build_version": os.environ.get("GITHUB_SHA", "local-unpinned"),
             "fixture_sha256": hashlib.sha256(fixture_bytes).hexdigest(),
             "executed_at_utc": stamp,
         },
