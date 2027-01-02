@@ -161,3 +161,29 @@ def test_camera_model_rejects_invalid_projection():
     from filmtool.cinematography import CameraModel
     with pytest.raises(ValueError):
         CameraModel(36, 24, 50, projection="fisheye")
+
+
+def test_project_camera_setup_survives_real_project_save_load(tmp_path):
+    from filmtool.project import Project
+    project = Project.create(tmp_path / "camera-project", name="Camera test")
+    set_project_camera_setup(project, {"camera_id": "arri_alexa35", "focal_length_mm": 40})
+    project.save()
+    loaded = Project.load(project.root)
+    assert loaded.metadata["camera_setup"]["focal_length_mm"] == 40
+
+
+def test_dolly_and_orbit_pose_are_deterministic():
+    from filmtool.cinematography import dolly_pose, orbit_pose
+    base = CameraPose((0, 0, 0))
+    assert dolly_pose(base, 2).position == pytest.approx((0, 0, -2))
+    orbit = orbit_pose((0, 0, 0), 10, 0, 0)
+    assert orbit.position == pytest.approx((0, 0, 10))
+    assert camera_space_point(orbit, (0, 0, 0))[2] < 0
+
+
+def test_stage_result_marks_camera_plan_as_not_rendered():
+    from filmtool.cinematography import camera_plan_stage_result
+    result = camera_plan_stage_result(plan_shot("wide", subject="coast"))
+    assert result.ok
+    assert result.metadata["renderer_executed"] is False
+    assert result.metadata["capability"] == "PLANNING_ONLY"
