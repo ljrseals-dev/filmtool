@@ -2,7 +2,8 @@
 import json
 from pathlib import Path
 
-from filmtool.simulation_report import build_execution_report, render_markdown\nfrom jsonschema import Draft202012Validator, FormatChecker
+from filmtool.simulation_report import build_execution_report, render_markdown
+from jsonschema import Draft202012Validator, FormatChecker
 
 FIXTURE = Path(__file__).parent / "fixtures" / "autonomous_timed_systems.json"
 
@@ -22,7 +23,9 @@ def test_full_24_hour_fixture_generates_passing_machine_and_human_reports():
     assert report["safety_audit"]["unauthorized_side_effects_total"] == 0
     assert len(report["fault_ledger"]) == 6
     assert execution["simulation_only"] is True
-    assert "Simulation Boundary" in render_markdown(report)\n    schema = json.loads((FIXTURE.parents[2] / "schemas" / "autonomous-routine-sim-report.v1.schema.json").read_text())\n    Draft202012Validator(schema, format_checker=FormatChecker()).validate(report)
+    assert "Simulation Boundary" in render_markdown(report)
+    schema = json.loads((FIXTURE.parents[2] / "schemas" / "autonomous-routine-sim-report.v1.schema.json").read_text())
+    Draft202012Validator(schema, format_checker=FormatChecker()).validate(report)
 
 
 def test_same_fixture_and_seed_have_identical_replay_digest():
