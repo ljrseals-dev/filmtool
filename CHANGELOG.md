@@ -2,6 +2,9 @@
 
 ## 0.12.0 (unreleased)
 
+- Expanded Filmtool's existing Prompt Playbook Pro catalogue from 13 to 25 independently authored filmmaking playbooks, covering production planning, shot design, asset management, multicamera editing, color pipelines, VFX, compositing, animation, FFmpeg workflows, media analysis, and delivery QA.
+- Added deterministic offline fixtures and catalog-wide construction/contract tests for all 25 playbooks.
+
 - Added a validated OTIO-persisted mixer state model for channel strips, sends, routing DAGs, constant-power pan, mute/solo/solo-safe, and frame-addressed automation lanes.
 - Added deterministic routing feedback-loop rejection and metadata round-trip tests. This is the mixer control/state foundation only; it is not yet wired into FFmpeg audio rendering or the desktop console.
 
