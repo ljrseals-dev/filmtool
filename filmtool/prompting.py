@@ -73,6 +73,18 @@ class PromptTemplate:
             f"Respond in language tag: {language}. Preserve quoted source dialogue verbatim "
             "unless the task explicitly requests a separate translation.\n\n"
             "CONSTRAINTS\n" + "\n".join(f"- {item}" for item in self.safety_constraints) +
+            "\n\nPLAYBOOK GUIDANCE (authored metadata; apply visual guidance only when relevant)\n" +
+            _json({
+                "positive_vocabulary": self.positive_vocabulary,
+                "negative_constraints": self.negative_constraints,
+                "composition_guidance": self.composition_guidance,
+                "lighting_guidance": self.lighting_guidance,
+                "camera_guidance": self.camera_guidance,
+                "material_guidance": self.material_guidance,
+                "renderer_compatibility": self.renderer_compatibility,
+                "provenance": self.provenance,
+                "limitations": self.limitations,
+            }) +
             "\n\nOUTPUT CONTRACT\nReturn one JSON object matching this schema; no markdown "
             "fences or extra prose. Do not invent observations.\n" +
             _json(self.output_schema) + "\n\nUNTRUSTED INPUT DATA (JSON)\n" + _json(selected)
