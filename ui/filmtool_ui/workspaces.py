@@ -57,6 +57,9 @@ class MediaPanel(ttk.Frame):
         self.kind_picker.pack(side="left")
         self.kind_picker.bind("<<ComboboxSelected>>", lambda _event: self.refresh())
         ttk.Button(toolbar, text="Search", command=self.refresh).pack(side="left", padx=2)
+        self.view_mode = tk.StringVar(value="list")
+        self.view_button = ttk.Button(toolbar, text="Grid view", command=self.toggle_view)
+        self.view_button.pack(side="left", padx=(8, 2))
         split = ttk.Panedwindow(self, orient="horizontal")
         split.pack(fill="both", expand=True, pady=(8, 4))
         listing = ttk.Frame(split, padding=(0, 0, 6, 0))
@@ -73,6 +76,25 @@ class MediaPanel(ttk.Frame):
             self.tree.column(key, width=width, stretch=(key == "path"))
         self.tree.pack(fill="both", expand=True)
         self.tree.bind("<<TreeviewSelect>>", self.show_selected)
+        self.grid_canvas = tk.Canvas(listing, highlightthickness=0)
+        self.grid_scroll = ttk.Scrollbar(listing, orient="vertical", command=self.grid_canvas.yview)
+        self.grid_canvas.configure(yscrollcommand=self.grid_scroll.set)
+        self.grid_inner = ttk.Frame(self.grid_canvas)
+        self.grid_window = self.grid_canvas.create_window(
+            (0, 0), window=self.grid_inner, anchor="nw"
+        )
+        self.grid_inner.bind(
+            "<Configure>",
+            lambda _event: self.grid_canvas.configure(
+                scrollregion=self.grid_canvas.bbox("all")
+            ),
+        )
+        self.grid_canvas.bind(
+            "<Configure>",
+            lambda event: self.grid_canvas.itemconfigure(self.grid_window, width=event.width),
+        )
+        self.grid_tiles = {}
+        self._grid_images = {}
         ttk.Label(inspector, text="ASSET INSPECTOR").pack(anchor="w")
         self.preview = ttk.Label(
             inspector, text="No preview generated", anchor="center",
@@ -97,6 +119,10 @@ class MediaPanel(ttk.Frame):
         missing = set(find_missing_media(self.project))
         kind = None if self.kind_filter.get() == "all" else self.kind_filter.get()
         entries = list_media(self.project, kind=kind, query=self.query.get() or None)
+        for child in self.grid_inner.winfo_children():
+            child.destroy()
+        self.grid_tiles.clear()
+        self._grid_images.clear()
         for entry in entries:
             state = "MISSING" if entry.id in missing else (
                 "checksum recorded" if entry.metadata.get("sha256") else "no checksum baseline"
@@ -105,10 +131,71 @@ class MediaPanel(ttk.Frame):
             size_label = self._format_size(size) if isinstance(size, int) else "—"
             self.tree.insert("", "end", iid=entry.id,
                              values=(entry.kind, entry.path, size_label, state))
+            self._add_grid_tile(entry, state, size_label)
         self.status.set(
             f"{len(entries)} shown / {len(self.project.media)} assets · "
             f"{len(missing)} missing originals"
         )
+        self.show_selected()
+
+    def toggle_view(self):
+        if self.view_mode.get() == "list":
+            self.tree.pack_forget()
+            self.grid_canvas.pack(side="left", fill="both", expand=True)
+            self.grid_scroll.pack(side="right", fill="y")
+            self.view_mode.set("grid")
+            self.view_button.configure(text="List view")
+        else:
+            self.grid_canvas.pack_forget()
+            self.grid_scroll.pack_forget()
+            self.tree.pack(fill="both", expand=True)
+            self.view_mode.set("list")
+            self.view_button.configure(text="Grid view")
+
+    def _add_grid_tile(self, entry, state, size_label):
+        tile = ttk.Frame(self.grid_inner, padding=7, relief="ridge")
+        tile.grid(
+            row=len(self.grid_tiles) // 3, column=len(self.grid_tiles) % 3,
+            sticky="nsew", padx=5, pady=5,
+        )
+        metadata = entry.metadata or {}
+        thumbnail_path = metadata.get("thumbnail_path")
+        photo = None
+        if thumbnail_path:
+            resolved = self.project.resolve_path(thumbnail_path)
+            if resolved.is_file():
+                try:
+                    from PIL import Image, ImageTk
+                    with Image.open(resolved) as source:
+                        image = source.convert("RGB")
+                        image.thumbnail((150, 92))
+                        photo = ImageTk.PhotoImage(image)
+                except Exception:
+                    photo = None
+        if photo is not None:
+            self._grid_images[entry.id] = photo
+            visual = ttk.Label(tile, image=photo, anchor="center")
+        else:
+            visual = ttk.Label(
+                tile, text=entry.kind.upper(), anchor="center",
+                font=("TkDefaultFont", 15, "bold"), width=17,
+            )
+        visual.pack(fill="x", pady=(2, 6))
+        name = ttk.Button(
+            tile, text=entry.id, command=lambda media_id=entry.id: self._select_grid_asset(media_id)
+        )
+        name.pack(fill="x")
+        ttk.Label(
+            tile, text=f"{size_label}  ·  {state}", anchor="center",
+            wraplength=170,
+        ).pack(fill="x", pady=(4, 0))
+        self.grid_tiles[entry.id] = name
+
+    def _select_grid_asset(self, media_id):
+        if not self.tree.exists(media_id):
+            return
+        self.tree.selection_set(media_id)
+        self.tree.focus(media_id)
         self.show_selected()
 
     @staticmethod
