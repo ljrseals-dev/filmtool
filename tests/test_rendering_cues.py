@@ -13,6 +13,11 @@ def test_visual_intent_classification_distinguishes_asset_types():
     assert classify_visual_intent("Cinematic character close-up with skin detail")["label"] == "portrait"
     assert classify_visual_intent("Clean studio product visualization")["label"] == "product"
     assert classify_visual_intent("Science-fiction spaceship environment")["label"] == "science_fiction"
+    assert classify_visual_intent("Architectural visualization of a library")["label"] == "architecture"
+    assert classify_visual_intent("Natural landscape in a forested valley")["label"] == "landscape"
+    assert classify_visual_intent("Observational documentary photography")["label"] == "documentary"
+    assert classify_visual_intent("Stylized 3D game asset")["label"] == "stylized_3d"
+    assert classify_visual_intent("Coastal vérité street photography")["label"] == "documentary"
 
 
 def test_industrial_plan_selects_material_and_construction_cues():
@@ -53,7 +58,9 @@ def test_explicit_avoid_and_contradictions_are_visible():
         avoid_cues=["subtle bloom"],
     )
     assert plan["contradictions"]
-    assert any(item["cue"] == "subtle bloom" for item in plan["rejected_cues"])
+    rejected = {item["cue"] for item in plan["rejected_cues"]}
+    assert {"depth of field", "subtle bloom"} <= rejected
+    assert plan["compatibility_warnings"]
     assert plan["compatibility_warnings"]
 
 
