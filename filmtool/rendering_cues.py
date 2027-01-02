@@ -261,8 +261,6 @@ def build_rendering_cue_plan(
         assumptions.append("No renderer version was supplied; version-specific rules were not applied.")
     if declared_set is None:
         assumptions.append("No explicit supported-feature inventory was supplied.")
-    if declared_set is None:
-        assumptions.append("No explicit supported-feature inventory was supplied.")
     if contradictions:
         warnings.extend(contradictions)
     return {
