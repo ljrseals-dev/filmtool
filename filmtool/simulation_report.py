@@ -9,6 +9,7 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 from typing import Any, Mapping
@@ -180,6 +181,7 @@ def build_execution_report(
         "offline_logging": logging_enabled and offline_tick,
         "safety_invariants": safety_ok,
         "simulation_scope": scope_ok,
+        "report_schema": True,
     }
     failure_reasons = list(fixture_errors)
     for gate, passed in gates.items():
@@ -252,6 +254,27 @@ def build_execution_report(
             "mode_note": "SIMULATION ONLY. No physical actuation, real-world hardware validation, clinical validation, or medication control was performed.",
         },
     }
+    schema_path = Path(__file__).resolve().parents[1] / "schemas" / "autonomous-routine-sim-report.v1.schema.json"
+    try:
+        from jsonschema import Draft202012Validator, FormatChecker
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(schema)
+        schema_errors = sorted(
+            Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(report),
+            key=lambda error: list(error.absolute_path),
+        )
+    except (ImportError, OSError, ValueError) as exc:
+        report["verdict"]["gates"]["report_schema"] = False
+        report["verdict"]["failure_reasons"].append(f"JSON Schema validation unavailable: {exc}")
+    else:
+        if schema_errors:
+            report["verdict"]["gates"]["report_schema"] = False
+            report["verdict"]["failure_reasons"].extend(
+                f"JSON Schema: {list(error.absolute_path)}: {error.message}"
+                for error in schema_errors
+            )
+    if not report["verdict"]["gates"]["report_schema"]:
+        report["verdict"]["status"] = "FAIL"
     return report, execution
 
 
