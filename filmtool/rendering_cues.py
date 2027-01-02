@@ -53,7 +53,6 @@ _LAYERED_PBR_SCORES = {
 }
 for _profile_name, _score in _LAYERED_PBR_SCORES.items():
     _PROFILES[_profile_name]["scores"]["Layered PBR materials"] = _score
-_GENERIC["Layered PBR materials"] = 15
 
 _CUE_CATEGORY = {
     "PBR materials": "materials", "Layered PBR materials": "materials", "surface imperfections": "materials", "normal maps": "materials",
@@ -71,6 +70,7 @@ _GENERIC = {"PBR materials": 65, "surface imperfections": 35, "normal maps": 35,
             "subsurface scattering": 0, "volumetric light": 0, "micro-bevels": 25,
             "panel seams": 0, "silhouette detail": 20, "procedural clutter": 0,
             "ACES tone mapping": 35, "depth fog": 0, "subtle bloom": 0, "depth of field": 30}
+_GENERIC["Layered PBR materials"] = 15
 
 
 def _text(value: Any, name: str) -> str:
