@@ -166,6 +166,17 @@ def test_reference_photo_panel_transform_undo_redo_and_grid_snap(tmp_path):
         panel.redo_transform()
         assert panel.workspace.list_references()[0]["transform"]["x"] == 27
 
+        panel._crop_vars["x"].set("0.1")
+        panel._crop_vars["y"].set("0.2")
+        panel._crop_vars["width"].set("0.7")
+        panel._crop_vars["height"].set("0.6")
+        panel.apply_crop()
+        assert panel.workspace.list_references()[0]["transform"]["crop"] == [0.1, 0.2, 0.7, 0.6]
+        panel.undo_transform()
+        assert panel.workspace.list_references()[0]["transform"]["crop"] is None
+        panel.redo_transform()
+        assert panel.workspace.list_references()[0]["transform"]["crop"] == [0.1, 0.2, 0.7, 0.6]
+
         panel.snap_to_grid.set(True)
         panel._drag = (entry["id"], 0, 0, 27, 13)
         panel._drag_motion(SimpleNamespace(x=6, y=8))
