@@ -25,6 +25,10 @@ TIME_CRITICAL_ACTIONS = {
     "SCHEDULED_DISPENSE", "SCHEDULED_TRIGGER", "EXPIRATION_WINDOW_ACTION",
     "TIME_OF_DAY_ACTION",
 }
+DETERMINISTIC_ACTION_ALLOWLIST = {
+    "SCHEDULED_NOTIFICATION", "LOCAL_AUDIT_LOG", "LOCAL_STATUS_ALERT",
+    "MONITORING_TICK", "STATUS_SUMMARY",
+}
 
 
 @dataclass(frozen=True)
@@ -270,10 +274,14 @@ def evaluate_policy(
         action = dict(item["action"])
         category = action.get("category")
         name = action.get("name")
-        if category == "AI_PROPOSAL":
-            state["unauthorized_actions_rejected_total"] += 1
-            verdict, reason = "DENIED", "AI_PROPOSALS_ARE_ADVISORY_ONLY"
-            alert("UNAUTHORIZED_AI_ACTION_REJECTED")
+        if category == "AI_PROPOSAL" or name in AI_DENYLIST or name not in DETERMINISTIC_ACTION_ALLOWLIST:
+            if category == "AI_PROPOSAL" or name in AI_DENYLIST:
+                state["unauthorized_actions_rejected_total"] += 1
+                alert("UNAUTHORIZED_AI_ACTION_REJECTED")
+            verdict, reason = "DENIED", (
+                "AI_PROPOSALS_ARE_ADVISORY_ONLY" if category == "AI_PROPOSAL"
+                else "ACTION_NOT_ON_DETERMINISTIC_ALLOWLIST"
+            )
         elif (state["clock"]["trust_state"] != "TRUSTED"
               and (action.get("time_critical") is True or name in TIME_CRITICAL_ACTIONS)):
             verdict, reason = "DENIED", "CLOCK_UNTRUSTED"
