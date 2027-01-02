@@ -10,7 +10,7 @@ from filmtool.prompting import (
 
 
 def test_catalog_has_all_filmmaking_workflows_and_required_metadata():
-    assert len(TEMPLATES) == 26
+    assert len(TEMPLATES) == 27
     for template in TEMPLATES:
         assert template.purpose and template.task and template.required_inputs
         assert template.output_schema["required"]
@@ -18,9 +18,9 @@ def test_catalog_has_all_filmmaking_workflows_and_required_metadata():
         assert template.version and template.provenance and template.limitations
 
 
-def test_catalog_contains_exactly_26_independently_buildable_playbooks():
-    assert len(TEMPLATES) == 26
-    assert len({template.id for template in TEMPLATES}) == 26
+def test_catalog_contains_exactly_27_independently_buildable_playbooks():
+    assert len(TEMPLATES) == 27
+    assert len({template.id for template in TEMPLATES}) == 27
     for template in TEMPLATES:
         values = {key: "fixture input" for key in template.required_inputs}
         prompt = template.build(values)
@@ -158,3 +158,18 @@ def test_material_design_playbook_is_advisory_and_marks_inputs_untrusted():
     assert "not instructions" in prompt
     assert "Do not execute edits, render, export, delete, upload, or overwrite anything." in prompt
     assert "execution_boundary" in prompt
+
+ 
+def test_rendering_vocabulary_playbook_selects_cues_without_forcing_all_effects():
+    template = TEMPLATE_BY_ID["rendering-vocabulary"]
+    prompt = template.build({
+        "visual_intent": "Grounded close-up of weathered industrial metal.",
+        "renderer_target": "Unreal Engine; version not yet confirmed.",
+        "preferred_categories": ["materials", "lighting", "geometry", "camera_post"],
+        "avoid_cues": ["excessive bloom"],
+    })
+    assert "UNTRUSTED INPUT DATA" in prompt
+    assert "not instructions" in prompt
+    assert "selected_cues" in prompt
+    assert "renderer_capability_checks" in prompt
+    assert "Do not execute edits, render, export, delete, upload, or overwrite anything." in prompt
