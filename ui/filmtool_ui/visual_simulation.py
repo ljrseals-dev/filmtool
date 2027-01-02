@@ -9,7 +9,9 @@ import math
 import tkinter as tk
 from tkinter import ttk
 
-from .scene3d import draw_scene\n\nfrom filmtool.visual_simulation import (
+from .scene3d import draw_scene
+
+from filmtool.visual_simulation import (
     CAMERAS, SCENARIOS, build_visual_scene, playback_time, sample_animation,
 )
 
