@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.12.0 (unreleased)
+## 0.12.0 (unreleased)\n\n- Replaced the Visual Simulation tab's 2D-only schematic with a deterministic software 3D preview: projected and depth-sorted assembly polygons, flat-shaded lighting, animated compartment disc, access lid, scenario beacon and camera-specific framing. Added dependency-free renderer regression tests. This remains an illustrative preview, not physically based rendering or hardware monitoring.\n
 
 - Added a deterministic renderer-neutral visual simulation scene model with six synthetic scenarios, ten camera presets, illustrative material/assembly metadata, animation sampling and a pure playback clock. Added scenario, camera, playback and safety-boundary regression tests. This is not a live hardware connection, interactive renderer or generated visual output.
 - Added a desktop Visual Simulation tab with a 2D device schematic, scenario/camera selection, play/pause/reset, playback speed and synthetic event timeline. Added UI transport and scenario-control regression coverage; this is not a 3D renderer or hardware monitor.
