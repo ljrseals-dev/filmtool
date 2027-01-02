@@ -184,6 +184,18 @@ def test_reference_photo_panel_transform_undo_redo_and_grid_snap(tmp_path):
         assert panel._vars["y"].get() == "20.00"
         panel._drag_end(SimpleNamespace(x=6, y=8))
         assert panel.workspace.list_references()[0]["transform"]["x"] == 30
+
+        panel.snap_to_grid.set(False)
+        panel._selection_bounds = lambda: (10, 10, 110, 60, {"width": 100, "height": 50})
+        panel._vars["x"].set("0")
+        panel._vars["y"].set("0")
+        panel._vars["scale"].set("1")
+        panel._drag_start(SimpleNamespace(x=110, y=60))
+        assert panel._resize_drag is not None
+        panel._drag_motion(SimpleNamespace(x=160, y=85))
+        assert float(panel._vars["scale"].get()) == pytest.approx(1.5)
+        panel._drag_end(SimpleNamespace(x=160, y=85))
+        assert panel.workspace.list_references()[0]["transform"]["scale"] == pytest.approx(1.5)
     finally:
         root.destroy()
 
