@@ -152,3 +152,16 @@ def test_canvas_rejects_invalid_dimensions_and_background(tmp_path):
         workspace.render_canvas("board.png", width=0, height=20)
     with pytest.raises(ValueError):
         workspace.render_canvas("board.png", width=20, height=20, background=(0, 0, 0, 999))
+
+
+def test_canvas_clips_layers_at_negative_canvas_coordinates(tmp_path):
+    image_module = pytest.importorskip("PIL.Image")
+    source = tmp_path / "corner.png"
+    image_module.new("RGBA", (4, 4), (0, 200, 0, 255)).save(source)
+    workspace = ReferencePhotoWorkspace(tmp_path / "project")
+    entry = workspace.import_photo(source)
+    workspace.update_transform(entry["id"], x=-2, y=-1)
+    output = workspace.render_canvas("corner.png", width=4, height=4)
+    with image_module.open(output) as rendered:
+        assert rendered.getpixel((0, 0)) == (0, 200, 0, 255)
+        assert rendered.getpixel((3, 3))[3] == 0
