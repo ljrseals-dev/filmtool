@@ -61,7 +61,6 @@ def test_explicit_avoid_and_contradictions_are_visible():
     rejected = {item["cue"] for item in plan["rejected_cues"]}
     assert {"depth of field", "subtle bloom"} <= rejected
     assert plan["compatibility_warnings"]
-    assert plan["compatibility_warnings"]
 
 
 def test_category_preference_and_invalid_inputs_fail_closed():
