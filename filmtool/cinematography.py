@@ -500,3 +500,38 @@ def read_clip_camera_setup(clip: Any) -> dict[str, Any] | None:
     """Return a detached camera setup from an OTIO clip, if present."""
     value = clip.metadata.get("filmtool", {}).get("camera_setup")
     return None if value is None else json.loads(json.dumps(value))
+
+
+def dolly_pose(pose: CameraPose, distance: float) -> CameraPose:
+    """Translate along camera-local forward; positive distance moves forward."""
+    amount = _finite_vector("distance", (distance,), 1)[0]
+    forward = _rotate_vector(pose.orientation, (0.0, 0.0, -1.0))
+    position = tuple(pose.position[i] + forward[i] * amount for i in range(3))
+    return CameraPose(position, pose.orientation)
+
+
+def orbit_pose(target: Sequence[float], radius: float, azimuth_degrees: float,
+               elevation_degrees: float = 0.0) -> CameraPose:
+    """Place a camera on a deterministic spherical orbit and aim it at target."""
+    target_v = _finite_vector("target", target, 3)
+    r = _positive("radius", radius)
+    az = math.radians(_finite_vector("azimuth_degrees", (azimuth_degrees,), 1)[0])
+    el = math.radians(_finite_vector("elevation_degrees", (elevation_degrees,), 1)[0])
+    if not -89.9 <= math.degrees(el) <= 89.9:
+        raise ValueError("elevation must be between -89.9 and 89.9 degrees")
+    offset = (r * math.cos(el) * math.sin(az),
+              r * math.sin(el),
+              r * math.cos(el) * math.cos(az))
+    position = tuple(target_v[i] + offset[i] for i in range(3))
+    return look_at_pose(position, target_v)
+
+
+def camera_plan_stage_result(shot_plan: Mapping[str, Any]):
+    """Wrap a declarative camera plan in Filmtool's structured StageResult."""
+    from .stage import StageResult
+    payload = json.loads(json.dumps(dict(shot_plan), sort_keys=True, allow_nan=False))
+    return StageResult.procedural(
+        "camera-plan", data=payload,
+        capability="PLANNING_ONLY",
+        renderer_executed=False,
+    )
