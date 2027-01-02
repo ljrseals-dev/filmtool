@@ -258,6 +258,7 @@ def test_reference_photo_panel_transform_undo_redo_and_grid_snap(tmp_path):
         # Interactive P1 drag maps canvas coordinates to normalized destination
         # coordinates and persists a reversible metadata edit.
         panel.reset_crop()
+        panel.edit_crop.set(False)
         panel._selection_bounds = lambda: (10, 10, 160, 85, {
             "width": 100, "height": 50
         })
