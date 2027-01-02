@@ -65,3 +65,33 @@ def test_annotation_is_editable_and_project_relative(tmp_path):
     assert output.read_text(encoding="utf-8").startswith("<svg")
     with pytest.raises(ValueError):
         workspace.create_svg_annotation(entry["id"], "<svg/>", "../escape.svg")
+
+
+def test_photo_inspection_palette_and_silhouette_trace(tmp_path):
+    image_module = pytest.importorskip("PIL.Image")
+    image = image_module.new("RGB", (32, 24), "white")
+    for y in range(6, 18):
+        for x in range(8, 24):
+            image.putpixel((x, y), (0, 0, 0))
+    source = tmp_path / "shape.png"
+    image.save(source)
+    workspace = ReferencePhotoWorkspace(tmp_path / "project")
+    entry = workspace.import_photo(source)
+    info = workspace.inspect_photo(entry["id"])
+    assert (info["width"], info["height"], info["format"]) == (32, 24, "PNG")
+    palette = workspace.sample_palette(entry["id"], colors=2)
+    assert palette and all(item["hex"].startswith("#") for item in palette)
+    svg_path = workspace.trace_silhouette(entry["id"], "vectors/silhouette.svg", threshold=128)
+    svg = svg_path.read_text(encoding="utf-8")
+    assert "<path" in svg and "viewBox=" in svg
+    assert source.read_bytes() == (workspace.root / entry["stored_path"]).read_bytes()
+
+
+def test_trace_rejects_invalid_settings(tmp_path):
+    source = tmp_path / "shape.png"
+    image_module = pytest.importorskip("PIL.Image")
+    image_module.new("RGB", (8, 8), "white").save(source)
+    workspace = ReferencePhotoWorkspace(tmp_path / "project")
+    entry = workspace.import_photo(source)
+    with pytest.raises(ValueError):
+        workspace.trace_silhouette(entry["id"], "vectors/no.svg", threshold=300)
