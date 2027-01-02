@@ -18,7 +18,7 @@ CATEGORIES = {"materials", "lighting", "geometry", "camera_post"}
 
 def test_eight_rendering_asset_types_have_distinct_semantic_oracles():
     assert len(SCENARIOS) == 8
-    assert len({case["id"] for case in SCENARIOS}) == 4
+    assert len({case["id"] for case in SCENARIOS}) == 8
     assert {case["asset_type"] for case in SCENARIOS} == {
         "weathered industrial control panel",
         "cinematic character close-up",
@@ -30,7 +30,7 @@ def test_eight_rendering_asset_types_have_distinct_semantic_oracles():
         "natural landscape photography",
     }
     assert all(case["intent_dimensions"] for case in SCENARIOS)
-    assert len({tuple(case["intent_dimensions"]) for case in SCENARIOS}) == 4
+    assert len({tuple(case["intent_dimensions"]) for case in SCENARIOS}) == 8
 
 
 def test_rendering_scenario_cues_are_rationalized_by_visual_function():
@@ -76,4 +76,4 @@ def test_rendering_scenario_fixture_ids_are_not_misrepresented_as_playbook_eval_
     # separate semantic acceptance set for the rendering-vocabulary playbook.
     template = TEMPLATE_BY_ID["rendering-vocabulary"]
     assert "film-render-vocabulary-001" in template.evaluation_case_ids
-    assert len(SCENARIOS) == 4
+    assert len(SCENARIOS) == 8
