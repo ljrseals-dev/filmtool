@@ -193,20 +193,8 @@ class ReferencePhotoWorkspace:
         """Return a deterministic dominant-color palette using optional Pillow."""
         if not 1 <= colors <= 32:
             raise ValueError("colors must be between 1 and 32")
-        entry = self._load()["references"].get(reference_id)
-        if entry is None:
-            raise KeyError(reference_id)
-        path = (self.root / entry["stored_path"]).resolve()
-        if not path.is_relative_to(self.photos.resolve()) or path.is_symlink() or not path.is_file():
-            raise ValueError("stored reference path is missing or unsafe")
-        try:
-            from PIL import Image
-        except ImportError as exc:
-            raise RuntimeError("palette extraction requires the optional 'materials' extra (Pillow)") from exc
-        with Image.open(path) as source:
-            source.load()
-            if source.width * source.height > 40_000_000:
-                raise ValueError("image exceeds the 40-megapixel safety limit")
+        path = self._stored_photo_path(reference_id)
+        with _open_validated_image(path) as source:
             image = source.convert("RGB")
             image.thumbnail((256, 256))
             quantized = image.quantize(colors=colors)
@@ -227,24 +215,18 @@ class ReferencePhotoWorkspace:
             raise ValueError("threshold or max_width outside supported range")
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", foreground):
             raise ValueError("foreground must be a six-digit hex color")
-        entry = self._load()["references"].get(reference_id)
-        if entry is None:
-            raise KeyError(reference_id)
-        path = (self.root / entry["stored_path"]).resolve()
-        if not path.is_relative_to(self.photos.resolve()) or path.is_symlink() or not path.is_file():
-            raise ValueError("stored reference path is missing or unsafe")
+        path = self._stored_photo_path(reference_id)
         try:
             from PIL import Image
         except ImportError as exc:
             raise RuntimeError("silhouette tracing requires the optional 'materials' extra (Pillow)") from exc
-        with Image.open(path) as source:
-            source.load()
-            if source.width * source.height > 40_000_000:
-                raise ValueError("image exceeds the 40-megapixel safety limit")
+        with _open_validated_image(path) as source:
             scale = min(1.0, max_width / source.width)
             width = max(1, round(source.width * scale))
             height = max(1, round(source.height * scale))
-            gray = source.convert("L").resize((width, height))
+            rgba = source.convert("RGBA")
+            background = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+            gray = Image.alpha_composite(background, rgba).convert("L").resize((width, height))
             pixels = gray.load()
             commands = []
             for y in range(height):
