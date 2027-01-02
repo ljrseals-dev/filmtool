@@ -221,11 +221,46 @@ def build_rendering_cue_plan(
                 item["compatibility"] = "not_declared_supported"
                 warnings.append(f"{cue}: target capability was not declared; do not assume support.")
         bucket.append(item)
+    selected_names = {item["cue"] for item in selected}
+    conditional_names = {item["cue"] for item in conditional}
+    cue_relationships = {"compatible_pairs": [], "warnings": []}
+    if {"PBR materials", "HDRI lighting"} <= selected_names:
+        cue_relationships["compatible_pairs"].append({
+            "cues": ["PBR materials", "HDRI lighting"],
+            "rationale": "Environment reflections help reveal declared PBR surface response.",
+        })
+    if {"subsurface scattering", "bounce light"} <= selected_names:
+        cue_relationships["compatible_pairs"].append({
+            "cues": ["subsurface scattering", "bounce light"],
+            "rationale": "Fill illumination can support readable translucent skin response; keep intensity controlled.",
+        })
+    if {"ambient occlusion", "contact shadows"} <= (selected_names | conditional_names):
+        cue_relationships["warnings"].append(
+            "Ambient occlusion and contact shadows can double-darken contact regions; compare their combined strength."
+        )
+    if {"volumetric light", "depth fog"} <= (selected_names | conditional_names):
+        cue_relationships["warnings"].append(
+            "Volumetric light and depth fog overlap in atmospheric depth; use only when both have distinct scene roles and cost is acceptable."
+        )
+    if {"subtle bloom", "depth of field"} <= (selected_names | conditional_names):
+        cue_relationships["warnings"].append(
+            "Check that bloom does not obscure the focus plane or small subject details."
+        )
+    if "ACES tone mapping" in selected_names and (not renderer_target or not version):
+        cue_relationships["warnings"].append(
+            "ACES tone mapping requires a declared color pipeline and target-version check."
+        )
     assumptions = []
     if classification["label"] == "general_visual":
         assumptions.append("Intent did not match a specialist profile; general relevance priors were used.")
-    if not renderer_target:
-        assumptions.append("No renderer identity or version was supplied.")
+    if renderer_target is None and renderer_identity is None:
+        assumptions.append("No renderer identity was supplied.")
+    elif renderer_target is None:
+        assumptions.append("Renderer capability identity was supplied without a renderer_target binding.")
+    if version is None:
+        assumptions.append("No renderer version was supplied; version-specific rules were not applied.")
+    if declared_set is None:
+        assumptions.append("No explicit supported-feature inventory was supplied.")
     if declared_set is None:
         assumptions.append("No explicit supported-feature inventory was supplied.")
     if contradictions:
@@ -239,7 +274,9 @@ def build_rendering_cue_plan(
             "version": version,
             "capabilities_declared": declared_set is not None,
             "supported_features": sorted(declared_set) if declared_set is not None else [],
+            "version_specific_rules_applied": False,
         },
+        "cue_relationships": cue_relationships,
         "selected_cues": selected,
         "rejected_cues": rejected,
         "conditional_cues": conditional,
