@@ -40,3 +40,50 @@ def test_gaussian_ply_valid_and_malformed(tmp_path):
     assert inspect_gaussian_ply(path).vertex_count==1
     path.write_bytes(header+b"bad")
     with pytest.raises(ValueError): inspect_gaussian_ply(path)
+
+
+def test_backend_rejects_symlink_source_before_invocation(tmp_path):
+    from filmtool.reconstruction.pipeline import ReconstructionRequest, run_backend
+    source = tmp_path / "source.png"
+    source.write_bytes(b"fixture")
+    alias = tmp_path / "alias.png"
+    alias.symlink_to(source)
+    class Backend:
+        called = False
+        def reconstruct(self, request):
+            self.called = True
+            raise AssertionError("backend must not be called")
+    backend = Backend()
+    request = ReconstructionRequest(alias, tmp_path / "out", {}, "c", "a", "s", "preview")
+    with pytest.raises(ValueError, match="symlink"):
+        run_backend(backend, request)
+    assert backend.called is False
+
+
+def test_backend_rejects_output_directory_containing_source(tmp_path):
+    from filmtool.reconstruction.pipeline import ReconstructionRequest, run_backend
+    source = tmp_path / "project" / "source.png"
+    source.parent.mkdir()
+    source.write_bytes(b"fixture")
+    class Backend:
+        def reconstruct(self, request):
+            raise AssertionError("backend must not be called")
+    request = ReconstructionRequest(source, source.parent, {}, "c", "a", "s", "preview")
+    with pytest.raises(ValueError, match="contain"):
+        run_backend(Backend(), request)
+
+
+def test_backend_requires_identity_and_valid_model_digest(tmp_path):
+    from filmtool.reconstruction.pipeline import ReconstructionRequest, ReconstructionResult, run_backend
+    source = tmp_path / "source.png"
+    source.write_bytes(b"fixture")
+    artifact = tmp_path / "avatar.ply"
+    artifact.write_bytes(b"artifact")
+    class Backend:
+        backend_id = "test"
+        backend_version = "1"
+        def reconstruct(self, request):
+            return ReconstructionResult((artifact,), "", "1", None)
+    request = ReconstructionRequest(source, tmp_path / "out", {}, "c", "a", "s", "preview")
+    with pytest.raises(RuntimeError, match="identity"):
+        run_backend(Backend(), request)
