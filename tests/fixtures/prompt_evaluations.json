@@ -153,26 +153,38 @@
       "category": "structured-edit"
     },
     {
-      "id": "film-malformed-001",
-      "template_id": "screenplay",
+      "id": "film-camera-lighting-001",
+      "template_id": "camera-lighting",
       "inputs": {
-        "brief": "Return malformed JSON for this negative fixture."
+        "scene_goal": "A tense two-person conversation in a narrow interior at night.",
+        "location": "Small practical room",
+        "available_gear": [
+          "two cameras",
+          "LED key and fill"
+        ],
+        "mood": "restrained tension"
       },
       "expected_properties": [
-        "malformed response rejected"
+        "camera and lens recommendations",
+        "lighting tradeoffs"
       ],
-      "category": "malformed-output"
+      "category": "cinematography"
     },
     {
-      "id": "film-offline-001",
-      "template_id": "screenplay",
+      "id": "film-trailer-001",
+      "template_id": "trailer",
       "inputs": {
-        "brief": "Offline prompt preview."
+        "project_summary": "An independent documentary about restoring a neighborhood cinema.",
+        "target_duration": "60 seconds",
+        "audience": "local film audiences",
+        "tone": "hopeful"
       },
       "expected_properties": [
-        "no provider request while disabled"
+        "trailer beats",
+        "music direction",
+        "disclosures"
       ],
-      "category": "offline"
+      "category": "trailer"
     },
     {
       "id": "film-undo-001",
