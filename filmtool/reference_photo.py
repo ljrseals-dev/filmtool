@@ -318,6 +318,8 @@ class ReferencePhotoWorkspace:
                 layer = layer.resize((new_width, new_height), Image.Resampling.LANCZOS)
             if rotation % 360:
                 layer = layer.rotate(-rotation, resample=Image.Resampling.BICUBIC, expand=True)
+            if layer.width * layer.height > MAX_IMAGE_PIXELS:
+                raise ValueError("rotated reference exceeds the pixel safety limit")
             if opacity < 1:
                 alpha = layer.getchannel("A").point(lambda value: round(value * opacity))
                 layer.putalpha(alpha)
