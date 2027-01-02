@@ -126,20 +126,30 @@ def build_rendering_cue_plan(
     else:
         preferred = set(CATEGORIES)
     avoid = _normalise_cues(avoid_cues, "avoid_cues")
-    constraint_text = " ".join([constraints] if isinstance(constraints, str) else (constraints or []))
-    if not isinstance(constraint_text, str):
+    if constraints is None:
+        constraint_values = []
+    elif isinstance(constraints, str):
+        constraint_values = [constraints]
+    elif isinstance(constraints, Sequence) and not isinstance(constraints, (bytes, bytearray)):
+        constraint_values = list(constraints)
+    else:
         raise ValueError("constraints must be text or a sequence of text")
+    if any(not isinstance(item, str) for item in constraint_values):
+        raise ValueError("constraints must contain only strings")
+    constraint_text = " ".join(constraint_values)
     folded = (intent + " " + constraint_text).casefold()
     contradictions = []
+    conflicted_cues = set()
     conflict_pairs = (
-        (("shallow depth of field", "deep focus"), "shallow depth of field conflicts with deep focus"),
-        (("volumetric light", "no fog"), "volumetric light may conflict with the no-fog constraint"),
-        (("heavy bloom", "preserve fine detail"), "heavy bloom may obscure the requested fine detail"),
-        (("procedural clutter", "clean minimal"), "procedural clutter conflicts with a clean, minimal presentation"),
+        (("shallow depth of field", "deep focus"), "shallow depth of field conflicts with deep focus", "depth of field"),
+        (("volumetric light", "no fog"), "volumetric light may conflict with the no-fog constraint", "volumetric light"),
+        (("heavy bloom", "preserve fine detail"), "heavy bloom may obscure the requested fine detail", "subtle bloom"),
+        (("procedural clutter", "clean minimal"), "procedural clutter conflicts with a clean, minimal presentation", "procedural clutter"),
     )
-    for terms, message in conflict_pairs:
+    for terms, message, cue in conflict_pairs:
         if all(term in folded for term in terms):
             contradictions.append(message)
+            conflicted_cues.add(cue.casefold())
     capabilities = renderer_capabilities or {}
     if not isinstance(capabilities, Mapping):
         raise ValueError("renderer_capabilities must be an object")
@@ -164,6 +174,10 @@ def build_rendering_cue_plan(
         if cue.casefold() in avoid:
             rejected.append({"cue": cue, "category": category, "score": score,
                              "reason": "Explicitly excluded by the supplied constraints."})
+            continue
+        if cue.casefold() in conflicted_cues:
+            rejected.append({"cue": cue, "category": category, "score": score,
+                             "reason": "Suppressed because the supplied prompt contains a contradictory constraint."})
             continue
         if score >= 70:
             bucket = selected
