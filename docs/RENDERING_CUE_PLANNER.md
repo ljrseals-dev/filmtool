@@ -9,8 +9,8 @@ renderer name.
 
 `build_rendering_cue_plan(visual_intent, ...)` returns intent classification,
 selected/rejected/conditional cues, per-cue rationale and relevance score,
-capability warnings, detected contradictions, unresolved assumptions, and
-explicit non-execution fields. Relevance values are authored priors for
+capability warnings, material/lighting and camera/post cue relationships,
+detected contradictions, unresolved assumptions, and explicit non-execution fields. Relevance values are authored priors for
 repeatable planning—not model confidence, measured image quality, or proof
 that a cue is supported by a renderer.
 
@@ -18,7 +18,10 @@ Renderer compatibility is unknown unless the caller supplies a capability
 inventory. A cue is marked declared-supported only when its name appears in
 the supplied `supported_features`; absent declarations produce warnings,
 not inferred support. Renderer version is recorded as caller-supplied data
-and is never guessed. Unsupported and unlisted effects are not silently added.
+and is never guessed. No built-in version capability matrix is claimed; the plan
+records the supplied version and sets `version_specific_rules_applied` to false.
+Explicit feature declarations remain authoritative. Unsupported and unlisted
+effects are not silently added.
 
 Profiles currently distinguish industrial objects, portraits, products,
 science-fiction environments, architecture, landscapes, documentary work,
