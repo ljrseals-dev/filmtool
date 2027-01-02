@@ -76,3 +76,20 @@ loop and is cancelled when the workspace closes.
 Tests cover all scenarios and camera presets, interpolation, clamping, playback,
 input rejection, and fixture isolation. Test execution must be reported from
 CI for the exact PR head; authored tests are not execution evidence.
+
+
+## Desktop software 3D preview
+
+The Visual Simulation tab now uses `ui/filmtool_ui/scene3d.py` to project a
+procedural illustrative assembly into shaded Canvas polygons. It includes a
+rotating compartment disc, enclosure, display, access lid, scenario status
+beacon, depth ordering, flat lighting, and camera-specific projection/framing
+for establishing, product, orthographic, macro, top-down, cutaway, exploded,
+orbit, tracking and interface presets. The preview is deterministic for a
+given scene and playback time and uses only the existing Tkinter runtime.
+
+This is a lightweight software 3D preview, not a physically based path tracer,
+mesh authoring system, measured product model, real-time sensor display or
+hardware interface. Material colours and lighting are illustrative flat-shaded
+approximations; no HDRI, ray tracing, physically correct reflections, shadows,
+texture maps or external DCC integration are claimed.
