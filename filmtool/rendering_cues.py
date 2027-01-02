@@ -96,6 +96,15 @@ def classify_visual_intent(visual_intent: str) -> dict[str, Any]:
         ((name, _matches(folded, profile["terms"])) for name, profile in _PROFILES.items()),
         key=lambda item: (-item[1], item[0]),
     )
+    # A broad coastal adjective alone must not reclassify an ordinary
+    # documentary photograph. The specialist profile requires multiple
+    # independently descriptive coastal/composition cues.
+    if ranked and ranked[0][0] == "coastal_verite" and ranked[0][1] < 2:
+        ranked = sorted(
+            ((name, _matches(folded, profile["terms"]))
+             for name, profile in _PROFILES.items() if name != "coastal_verite"),
+            key=lambda item: (-item[1], item[0]),
+        )
     if not ranked or ranked[0][1] == 0:
         return {"label": "general_visual", "score": 0, "alternatives": []}
     top, points = ranked[0]
