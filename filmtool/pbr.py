@@ -59,7 +59,7 @@ class PBRMaterial:
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("material name must be non-empty")
-        if self.family not in MATERIAL_FAMILIES:
+        if not isinstance(self.family, str) or self.family not in MATERIAL_FAMILIES:
             raise ValueError(f"unsupported material family: {self.family}")
         if not isinstance(self.maps, tuple) or len(set(self.maps)) != len(self.maps):
             raise ValueError("maps must be a tuple of unique supported map names")
@@ -172,6 +172,10 @@ class RendererCapabilities:
     subsurface_scattering: bool = False
     aces_tonemapping: bool = False
 
+    def __post_init__(self) -> None:
+        if any(not isinstance(value, bool) for value in asdict(self).values()):
+            raise ValueError("renderer capability flags must be booleans")
+
 
 def resolve_render_features(
     requested: Iterable[str], capabilities: RendererCapabilities
@@ -180,7 +184,10 @@ def resolve_render_features(
     if not isinstance(capabilities, RendererCapabilities):
         raise ValueError("capabilities must be a RendererCapabilities instance")
     supported = {name for name, enabled in asdict(capabilities).items() if enabled}
-    requested_set = set(requested)
+    requested_items = tuple(requested)
+    if any(not isinstance(name, str) for name in requested_items):
+        raise ValueError("requested renderer feature names must be strings")
+    requested_set = set(requested_items)
     known = set(asdict(capabilities))
     unknown = requested_set - known
     if unknown:
