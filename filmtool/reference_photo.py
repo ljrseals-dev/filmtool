@@ -148,6 +148,100 @@ class ReferencePhotoWorkspace:
             self._save(data)
         return dict(entry)
 
+    def inspect_photo(self, reference_id: str) -> dict[str, Any]:
+        """Decode and report image dimensions/format using optional Pillow."""
+        entry = self._load()["references"].get(reference_id)
+        if entry is None:
+            raise KeyError(reference_id)
+        path = (self.root / entry["stored_path"]).resolve()
+        if not path.is_relative_to(self.photos.resolve()) or path.is_symlink() or not path.is_file():
+            raise ValueError("stored reference path is missing or unsafe")
+        try:
+            from PIL import Image
+        except ImportError as exc:
+            raise RuntimeError("photo inspection requires the optional 'materials' extra (Pillow)") from exc
+        with Image.open(path) as image:
+            image.load()
+            if image.width * image.height > 40_000_000:
+                raise ValueError("image exceeds the 40-megapixel safety limit")
+            return {"id": reference_id, "format": image.format, "mode": image.mode,
+                    "width": image.width, "height": image.height}
+
+    def sample_palette(self, reference_id: str, *, colors: int = 8) -> list[dict[str, Any]]:
+        """Return a deterministic dominant-color palette using optional Pillow."""
+        if not 1 <= colors <= 32:
+            raise ValueError("colors must be between 1 and 32")
+        entry = self._load()["references"].get(reference_id)
+        if entry is None:
+            raise KeyError(reference_id)
+        path = (self.root / entry["stored_path"]).resolve()
+        if not path.is_relative_to(self.photos.resolve()) or path.is_symlink() or not path.is_file():
+            raise ValueError("stored reference path is missing or unsafe")
+        try:
+            from PIL import Image
+        except ImportError as exc:
+            raise RuntimeError("palette extraction requires the optional 'materials' extra (Pillow)") from exc
+        with Image.open(path) as source:
+            source.load()
+            if source.width * source.height > 40_000_000:
+                raise ValueError("image exceeds the 40-megapixel safety limit")
+            image = source.convert("RGB")
+            image.thumbnail((256, 256))
+            quantized = image.quantize(colors=colors)
+            palette = quantized.getpalette()
+            counts = sorted(quantized.getcolors(maxcolors=256 * 256) or [], reverse=True)
+            return [
+                {"rgb": palette[index * 3:index * 3 + 3],
+                 "hex": "#{:02x}{:02x}{:02x}".format(*palette[index * 3:index * 3 + 3]),
+                 "pixels": count}
+                for count, index in counts if index * 3 + 2 < len(palette)
+            ]
+
+    def trace_silhouette(self, reference_id: str, destination: str | Path, *,
+                         threshold: int = 128, max_width: int = 512,
+                         foreground: str = "#111111") -> Path:
+        """Create an editable row-run SVG silhouette approximation, not a contour fit."""
+        if not 0 <= threshold <= 255 or not 16 <= max_width <= 2048:
+            raise ValueError("threshold or max_width outside supported range")
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", foreground):
+            raise ValueError("foreground must be a six-digit hex color")
+        entry = self._load()["references"].get(reference_id)
+        if entry is None:
+            raise KeyError(reference_id)
+        path = (self.root / entry["stored_path"]).resolve()
+        if not path.is_relative_to(self.photos.resolve()) or path.is_symlink() or not path.is_file():
+            raise ValueError("stored reference path is missing or unsafe")
+        try:
+            from PIL import Image
+        except ImportError as exc:
+            raise RuntimeError("silhouette tracing requires the optional 'materials' extra (Pillow)") from exc
+        with Image.open(path) as source:
+            source.load()
+            if source.width * source.height > 40_000_000:
+                raise ValueError("image exceeds the 40-megapixel safety limit")
+            scale = min(1.0, max_width / source.width)
+            width = max(1, round(source.width * scale))
+            height = max(1, round(source.height * scale))
+            gray = source.convert("L").resize((width, height))
+            pixels = gray.load()
+            commands = []
+            for y in range(height):
+                x = 0
+                while x < width:
+                    if pixels[x, y] < threshold:
+                        start = x
+                        while x < width and pixels[x, y] < threshold:
+                            x += 1
+                        commands.append(f"M{start} {y}h{x-start}v1h-{x-start}z")
+                    else:
+                        x += 1
+            if len(commands) > 100_000:
+                raise ValueError("trace complexity exceeds 100000 path segments")
+            svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+                   f'width="{width}" height="{height}"><path fill="{foreground}" '
+                   f'd="{"".join(commands)}"/></svg>')
+        return self.create_svg_annotation(reference_id, svg, destination)
+
     def list_references(self) -> list[dict[str, Any]]:
         return [dict(item) for item in self._load()["references"].values()]
 
