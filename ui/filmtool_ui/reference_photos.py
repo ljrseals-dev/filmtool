@@ -660,14 +660,21 @@ class ReferencePhotoPanel(ttk.Frame):
         except Exception:
             return
 
-    def _drag_end(self, _event):
+    def _drag_end(self, event):
         if self._perspective_drag is not None:
-            reference_id, point, _bounds, original = self._perspective_drag
+            reference_id, point, bounds, original = self._perspective_drag
+            x1, y1, x2, y2, _info = bounds
+            width, height = max(1.0, x2 - x1), max(1.0, y2 - y1)
             candidate = [list(pair) for pair in original]
-            if self._perspective_candidate is not None:
-                candidate[point] = list(self._perspective_candidate)
+            candidate[point] = [
+                min(3.0, max(-2.0, (event.x - x1) / width)),
+                min(3.0, max(-2.0, (event.y - y1) / height)),
+            ]
             self._perspective_drag = None
             self._perspective_candidate = None
+            if candidate == original:
+                self._render_preview()
+                return
             try:
                 self._update_transform(reference_id, perspective_quad=candidate)
                 self.status.set(f"Perspective corner P{point + 1} adjusted; undo/redo available.")
