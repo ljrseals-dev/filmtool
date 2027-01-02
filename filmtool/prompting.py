@@ -43,6 +43,13 @@ class PromptTemplate:
         "Model output is advisory and must be reviewed by a person.",
         "No media is inspected unless the user explicitly supplies authorized text context.",
     )
+    positive_vocabulary: tuple[str, ...] = ("Task-specific, source-grounded details.",)
+    negative_constraints: tuple[str, ...] = ("Do not invent facts, capabilities, or unsupported effects.",)
+    composition_guidance: tuple[str, ...] = ("Preserve explicitly supplied structure, order, and hierarchy.",)
+    lighting_guidance: tuple[str, ...] = ("Use only stated or verified lighting conditions when visual lighting is relevant.",)
+    camera_guidance: tuple[str, ...] = ("Label camera recommendations and assumptions; do not invent capture metadata.",)
+    material_guidance: tuple[str, ...] = ("Describe material response only when relevant to the task.",)
+    renderer_compatibility: tuple[str, ...] = ("Do not infer renderer support without a declared target and version.",)
 
     def build(self, values: Mapping[str, Any], language: str = "en") -> str:
         if not isinstance(values, Mapping):
@@ -75,6 +82,13 @@ class PromptTemplate:
 def _template(
     ident: str, title: str, purpose: str, task: str, required: tuple[str, ...],
     optional: tuple[str, ...], fields: Mapping[str, Any], cases: tuple[str, ...],
+    positive_vocabulary: tuple[str, ...] = ("Task-specific, source-grounded details.",),
+    negative_constraints: tuple[str, ...] = ("Do not invent facts, capabilities, or unsupported effects.",),
+    composition_guidance: tuple[str, ...] = ("Preserve explicitly supplied structure, order, and hierarchy.",),
+    lighting_guidance: tuple[str, ...] = ("Use only stated or verified lighting conditions when visual lighting is relevant.",),
+    camera_guidance: tuple[str, ...] = ("Label camera recommendations and assumptions; do not invent capture metadata.",),
+    material_guidance: tuple[str, ...] = ("Describe material response only when relevant to the task.",),
+    renderer_compatibility: tuple[str, ...] = ("Do not infer renderer support without a declared target and version.",),
 ) -> PromptTemplate:
     return PromptTemplate(
         id=ident, version="1.0.0", title=title, purpose=purpose, task=task,
@@ -89,6 +103,13 @@ def _template(
             "Preserve original-language dialogue and source captions; propose translations separately.",
         ),
         evaluation_case_ids=cases,
+        positive_vocabulary=positive_vocabulary,
+        negative_constraints=negative_constraints,
+        composition_guidance=composition_guidance,
+        lighting_guidance=lighting_guidance,
+        camera_guidance=camera_guidance,
+        material_guidance=material_guidance,
+        renderer_compatibility=renderer_compatibility,
     )
 
 
@@ -119,8 +140,36 @@ TEMPLATES: tuple[PromptTemplate, ...] = (
     _template("media-analysis", "Media analysis and editorial intelligence", "Summarize supplied media metadata or human observations into an evidence-labeled analysis plan.", "media-analysis", ("media_metadata_or_observations",), ("analysis_goal", "sampling_notes", "privacy_constraints"), {"observations": {"type": "array"}, "inferences": {"type": "array"}, "unknowns": {"type": "array"}, "next_checks": {"type": "array"}}, ("film-media-analysis-001",)),
     _template("render-delivery-qa", "Render, export and delivery acceptance", "Evaluate a supplied render report against explicit delivery requirements and identify measurable acceptance gaps.", "render-delivery-qa", ("render_report", "delivery_requirements"), ("platform", "known_defects", "review_notes"), {"acceptance_results": {"type": "array"}, "blocking_issues": {"type": "array"}, "recommended_tests": {"type": "array"}, "release_decision": {"type": "string"}}, ("film-render-delivery-001",)),
     _template("material-design", "Procedural material design and validation plan", "Translate an approved surface brief into a bounded, inspectable procedural PBR material plan.", "procedural-material-plan", ("material_brief",), ("material_family", "seed", "resolution", "tileable", "pbr_parameters", "delivery_target", "graph_description", "available_maps"), {"material_plan": {"type": "object"}, "parameter_rationale": {"type": "array"}, "validation_checks": {"type": "array"}, "compatibility_notes": {"type": "array"}, "execution_boundary": {"type": "object"}}, ("film-material-plan-001",)),
-    _template("rendering-vocabulary", "3D rendering vocabulary and shot cues", "Translate a visual intent into a selective, renderer-aware set of concrete 3D rendering cues across materials, lighting, geometry, and camera/post.", "rendering-vocabulary-plan", ("visual_intent",), ("asset_or_shot", "style_reference", "renderer_target", "constraints", "available_features", "preferred_categories", "avoid_cues"), {"intent_classification": {"type": "object"}, "selected_cues": {"type": "array"}, "rejected_cues": {"type": "array"}, "conditional_cues": {"type": "array"}, "material_notes": {"type": "array"}, "lighting_notes": {"type": "array"}, "geometry_notes": {"type": "array"}, "camera_post_notes": {"type": "array"}, "relevance_rationale": {"type": "array"}, "renderer_capability_checks": {"type": "array"}, "compatibility_warnings": {"type": "array"}, "contradictions": {"type": "array"}, "assumptions": {"type": "array"}, "unresolved_assumptions": {"type": "array"}, "execution_boundary": {"type": "object"}}, ("film-render-vocabulary-001",)),
-    _template("coastal-verite-bloom", "Coastal vérité bloom photo style", "Translate an approved coastal documentary photo reference into a restrained, reproducible camera, composition, lighting, color and prompt preset.", "photo-style-preset", ("visual_intent",), ("style_reference", "subject_placement", "environment", "camera_optics", "look_controls", "negative_prompt", "renderer_target"), {"positive_prompt": {"type": "string"}, "negative_prompt": {"type": "string"}, "camera_optics": {"type": "object"}, "look_controls": {"type": "object"}, "composition_guidance": {"type": "array"}, "capability_checks": {"type": "array"}, "execution_boundary": {"type": "object"}}, ("film-coastal-verite-bloom-001",)),
+    _template(
+        "rendering-vocabulary", "3D rendering vocabulary and shot cues",
+        "Translate a visual intent into a selective, renderer-aware set of concrete 3D rendering cues across materials, lighting, geometry, and camera/post.",
+        "rendering-vocabulary-plan", ("visual_intent",),
+        ("asset_or_shot", "style_reference", "renderer_target", "constraints", "available_features", "preferred_categories", "avoid_cues"),
+        {"intent_classification": {"type": "object"}, "selected_cues": {"type": "array"}, "rejected_cues": {"type": "array"}, "conditional_cues": {"type": "array"}, "material_notes": {"type": "array"}, "lighting_notes": {"type": "array"}, "geometry_notes": {"type": "array"}, "camera_post_notes": {"type": "array"}, "relevance_rationale": {"type": "array"}, "renderer_capability_checks": {"type": "array"}, "compatibility_warnings": {"type": "array"}, "contradictions": {"type": "array"}, "assumptions": {"type": "array"}, "unresolved_assumptions": {"type": "array"}, "execution_boundary": {"type": "object"}},
+        ("film-render-vocabulary-001",),
+        positive_vocabulary=("PBR materials", "surface imperfections", "normal maps", "weathering", "edge wear", "decals", "HDRI lighting", "contact shadows", "ambient occlusion", "bounce light", "rim lighting", "subsurface scattering", "volumetric light", "micro-bevels", "panel seams", "silhouette detail", "procedural clutter", "ACES tone mapping", "depth fog", "subtle bloom", "depth of field"),
+        negative_constraints=("Do not add every cue by default.", "Suppress explicitly avoided, contradictory, irrelevant, or undeclared effects.", "Do not claim renderer support without an explicit capability declaration."),
+        composition_guidance=("Match camera framing and geometry detail to the identified subject and visual hierarchy.", "Preserve negative space and silhouette readability."),
+        lighting_guidance=("Choose lighting by surface, scene scale, mood, and intended realism.", "Treat volumetrics, subsurface scattering, and ambient occlusion as conditional rather than universal."),
+        camera_guidance=("Select focal length, depth of field, and post effects only when they serve the shot intent.", "Do not invent camera metadata."),
+        material_guidance=("Use PBR response, surface imperfections, maps, weathering, edge wear, and decals only when the described material requires them."),
+        renderer_compatibility=("Require renderer identity and version for version-specific claims.", "Mark support unknown unless the exact feature is declared by the target renderer."),
+    ),
+    _template(
+        "coastal-verite-bloom", "Coastal vérité bloom photo style",
+        "Translate an approved coastal documentary photo reference into a restrained, reproducible camera, composition, lighting, color and prompt preset.",
+        "photo-style-preset", ("visual_intent",),
+        ("style_reference", "subject_placement", "environment", "camera_optics", "look_controls", "negative_prompt", "renderer_target"),
+        {"positive_prompt": {"type": "string"}, "negative_prompt": {"type": "string"}, "camera_optics": {"type": "object"}, "look_controls": {"type": "object"}, "composition_guidance": {"type": "array"}, "capability_checks": {"type": "array"}, "execution_boundary": {"type": "object"}},
+        ("film-coastal-verite-bloom-001",),
+        positive_vocabulary=("Cinema vérité documentary photograph", "handheld 35mm", "off-center rule of thirds", "left-third subject and soda cart", "right-side beach/sea/haze negative space", "candid mid-action gesture", "natural coastal daylight", "subtle halation", "shallow depth of field"),
+        negative_constraints=("No centered studio portrait.", "No commercial catalog lighting.", "No heavy bloom, artificial HDR, or glamour retouching."),
+        composition_guidance=("Place subject and soda cart on the left third.", "Reserve the right side for open beach, sea and atmospheric haze.", "Preserve candid mid-action gestures and imperfect snapshot framing."),
+        lighting_guidance=("Prefer natural coastal daylight.", "Keep bloom and halation subtle; do not create artificial volumetric atmosphere."),
+        camera_guidance=("Handheld 35mm character; suggested f/2.8-f/4, 1/125s and ISO 400 are creative starting points, not verified source metadata."),
+        material_guidance=("Describe visible cart paint and surface wear only when supported by the supplied reference or brief."),
+        renderer_compatibility=("Provider slider mappings are advisory and require an explicit capability check.", "Unsupported controls must be reported, not silently remapped."),
+    ),
 )
 
 TEMPLATE_BY_ID = {item.id: item for item in TEMPLATES}
