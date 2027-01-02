@@ -273,3 +273,10 @@ the image is not copied into the repository. The preset remains opt-in and
 non-executing: it does not generate, edit, render, export, upload, delete or
 overwrite media. Explicit user approval and the existing preview/approval/undo
 boundaries remain required for any later media action.
+
+
+### Extended Unreal compatibility research and semantic scenarios
+
+See [Unreal rendering vocabulary compatibility](UNREAL_RENDERING_COMPATIBILITY.md) for the seven-concept reference covering Material Instances, Material Functions, Layered Materials, physically based inputs, Material Expressions, Substrate and Material Analyzer. It records version/project assumptions and concrete validation requirements; it does not imply Filmtool can inspect or execute Unreal assets.
+
+The separate offline semantic acceptance set lives in `tests/fixtures/rendering_vocabulary_scenarios.json` and is checked by `tests/test_rendering_vocabulary_scenarios.py`. It covers four distinct asset/shot intents and records required, conditional and avoided cues with a rationale per cue category. These fixtures validate the authored relevance rubric only; they are not model-output quality scores or renderer acceptance evidence.
