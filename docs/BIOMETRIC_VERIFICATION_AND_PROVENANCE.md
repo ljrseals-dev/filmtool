@@ -20,7 +20,7 @@ The service accepts a provider explicitly. No default production matcher is bund
 
 ## Data and security model
 
-Raw samples are passed transiently to the provider and are not written to SQLite or ordinary logs. The provider-generated template is encrypted before persistence. AES-GCM is optional and requires the `cryptography` package and an externally managed 32-byte key. The test-only cipher is intentionally insecure and must never be used with real data.
+Raw samples are passed transiently to the provider and are not written to SQLite or ordinary logs. The synthetic flag is caller-supplied metadata, not a trusted sensor attestation; deployments must bind it to a trusted fixture/capture source. The service rejects mixing synthetic enrollments with non-synthetic verification and vice versa. The provider-generated template is encrypted before persistence. AES-GCM is optional and requires the `cryptography` package and an externally managed 32-byte key. The test-only cipher is intentionally insecure and must never be used with real data.
 
 Template hashes are integrity checks, not protection against template inversion or proof of authenticity. Backups, replicas, filesystem snapshots and SSD wear-leveling may retain deleted ciphertext; host backup lifecycle and key destruction must be addressed separately. Key rotation and hardware-backed key storage are host responsibilities. Database permissions are set to owner-only where supported.
 
@@ -40,7 +40,7 @@ A hash chain alone is not a signature. Signing checkpoints requires a separately
 
 ## Human review and appeals
 
-The service records reviewer actions as append-only evidence events. Reviewer identity and decision must be supplied by an authenticated host application. Appeals are represented as a distinct `APPEAL` event. This initial module does not implement reviewer account management, separation-of-duties enforcement or an appeal workflow UI; those belong to the host authorization layer.
+Reviewer actions are not exposed as a public service method in this initial implementation because authenticated reviewer authorization is not yet integrated. A host adapter may append a reviewer event only after authenticating the reviewer, checking the verification reference and enforcing separation of duties. Appeals must be represented as a distinct `APPEAL` event. Reviewer account management and an appeal workflow UI remain host responsibilities.
 
 ## Filmtool and external integration
 

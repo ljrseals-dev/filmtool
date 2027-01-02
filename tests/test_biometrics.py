@@ -176,3 +176,18 @@ def test_invalid_provider_score_fails_closed(tmp_path):
                        enrollment_id=enrollment.enrollment_id, consent_id="c1",
                        purpose="personal-verification", sample=b"A",
                        capture_source="fixture", captured_at="2027-01-02T00:01:00Z")
+
+def test_synthetic_and_non_synthetic_evidence_cannot_be_mixed(tmp_path):
+    _, _, ledger, service = setup(tmp_path)
+    enrollment = service.enroll(actor_id="actor-1", subject_id="subject-1", consent_id="c1",
+                                purpose="personal-verification", sample=b"synthetic-A",
+                                capture_source="synthetic-fixture",
+                                captured_at="2027-01-02T00:00:00Z", synthetic=True)
+    before = ledger.verify()["verified_records"]
+    with pytest.raises(PermissionError):
+        service.verify(actor_id="actor-1", subject_id="subject-1",
+                       enrollment_id=enrollment.enrollment_id, consent_id="c1",
+                       purpose="personal-verification", sample=b"synthetic-A",
+                       capture_source="sensor", captured_at="2027-01-02T00:01:00Z",
+                       synthetic=False)
+    assert ledger.verify()["verified_records"] == before

@@ -206,6 +206,8 @@ class VerificationService:
         enrollment, encrypted_template = stored
         if not enrollment.active or enrollment.owner_id != actor_id or enrollment.subject_id != subject_id:
             raise PermissionError("enrollment is not authorized for this actor and subject")
+        if enrollment.synthetic != synthetic:
+            raise PermissionError("synthetic and non-synthetic evidence cannot be mixed")
         if enrollment.consent_id != consent_id:
             raise PermissionError("verification consent must match enrollment consent")
         if not sample or not capture_source:
