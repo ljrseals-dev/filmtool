@@ -4,6 +4,8 @@
 
 - Added a validated OTIO-persisted mixer state model for channel strips, sends, routing DAGs, constant-power pan, mute/solo/solo-safe, and frame-addressed automation lanes.
 - Added deterministic routing feedback-loop rejection and metadata round-trip tests. This is the mixer control/state foundation only; it is not yet wired into FFmpeg audio rendering or the desktop console.
+- Added a consent-gated 1:1 biometric verification subsystem with encrypted SQLite templates, configurable match/review thresholds, synthetic-evidence separation, tamper-evident provenance, optional Ed25519 checkpoints, and a metadata-only Prompt Playbook companion. No 1:N identification or surveillance is implemented; production extractor validation and key-management operations remain deployment responsibilities.
+- Bound each enrollment to its exact provider ID/version and reject provider drift before decryption or comparison; require timezone-aware capture timestamps and cover both controls with regression tests.
 
 ## 0.11.0 (unreleased)
 
