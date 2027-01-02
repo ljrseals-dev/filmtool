@@ -42,6 +42,11 @@ class ReferencePhotoPanel(ttk.Frame):
             "width": tk.StringVar(value="1"),
             "height": tk.StringVar(value="1"),
         }
+        self._perspective_vars = {
+            f"p{point}{axis}": tk.StringVar(value=str(value))
+            for point, pair in enumerate(((0, 0), (1, 0), (1, 1), (0, 1)))
+            for axis, value in zip(("x", "y"), pair)
+        }
         self._vars = {
             "x": tk.StringVar(value="0"),
             "y": tk.StringVar(value="0"),
@@ -101,6 +106,18 @@ class ReferencePhotoPanel(ttk.Frame):
             ttk.Entry(right, textvariable=self._crop_vars[key], width=18).pack(fill="x")
         ttk.Button(right, text="Apply crop", command=self.apply_crop).pack(fill="x", pady=(8, 3))
         ttk.Button(right, text="Reset crop", command=self.reset_crop).pack(fill="x", pady=3)
+        ttk.Separator(right).pack(fill="x", pady=8)
+        ttk.Label(right, text="PERSPECTIVE REGISTRATION").pack(anchor="w")
+        ttk.Label(right, text="Destination corners (normalized 0–1)").pack(anchor="w")
+        for point in range(4):
+            line = ttk.Frame(right)
+            line.pack(fill="x", pady=2)
+            ttk.Label(line, text=f"P{point + 1}").pack(side="left")
+            for axis in ("x", "y"):
+                ttk.Entry(line, textvariable=self._perspective_vars[f"p{point}{axis}"],
+                          width=6).pack(side="left", padx=2)
+        ttk.Button(right, text="Apply perspective", command=self.apply_perspective).pack(fill="x", pady=(6, 3))
+        ttk.Button(right, text="Reset perspective", command=self.reset_perspective).pack(fill="x", pady=3)
         ttk.Label(
             right,
             text="Drag the selected layer on the board to reposition it. Original files are preserved; edits update project metadata only.",
@@ -216,6 +233,10 @@ class ReferencePhotoPanel(ttk.Frame):
             crop = transform.get("crop") or (0.0, 0.0, 1.0, 1.0)
             for key, value in zip(("x", "y", "width", "height"), crop):
                 self._crop_vars[key].set(str(value))
+            quad = transform.get("perspective_quad") or ((0, 0), (1, 0), (1, 1), (0, 1))
+            for point, pair in enumerate(quad):
+                for axis, value in zip(("x", "y"), pair):
+                    self._perspective_vars[f"p{point}{axis}"].set(str(value))
         finally:
             self._updating = False
 
@@ -253,6 +274,29 @@ class ReferencePhotoPanel(ttk.Frame):
             self.status.set("Crop reset to the full image.")
         except Exception as exc:
             messagebox.showerror("Reset crop", str(exc), parent=self)
+
+    def apply_perspective(self):
+        reference_id = self._selected_id()
+        if self.workspace is None or reference_id is None:
+            self.status.set("Select a reference layer first.")
+            return
+        try:
+            quad = [[float(self._perspective_vars[f"p{point}{axis}"].get())
+                     for axis in ("x", "y")] for point in range(4)]
+            self._update_transform(reference_id, perspective_quad=quad)
+            self.status.set("Perspective registration saved; original photo preserved.")
+        except (ValueError, TypeError) as exc:
+            messagebox.showerror("Invalid perspective registration", str(exc), parent=self)
+
+    def reset_perspective(self):
+        reference_id = self._selected_id()
+        if self.workspace is None or reference_id is None:
+            return
+        try:
+            self._update_transform(reference_id, perspective_quad=None)
+            self.status.set("Perspective registration reset.")
+        except Exception as exc:
+            messagebox.showerror("Reset perspective", str(exc), parent=self)
 
     def center_selected(self):
         reference_id = self._selected_id()
