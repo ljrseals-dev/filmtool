@@ -172,6 +172,8 @@ def build_rendering_cue_plan(
         raise ValueError("supported_features must contain only non-empty strings")
     declared_set = {item.strip().casefold() for item in declared} if declared is not None else None
     selected, rejected, conditional, warnings = [], [], [], []
+    if declared_set is None:
+        warnings.append("Renderer capability inventory was not declared; support remains unknown.")
     if renderer_target is not None and (not isinstance(renderer_target, str) or not renderer_target.strip()):
         raise ValueError("renderer_target must be non-empty text when supplied")
     if renderer_target is None:
