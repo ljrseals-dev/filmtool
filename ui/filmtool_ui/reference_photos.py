@@ -28,6 +28,7 @@ class ReferencePhotoPanel(ttk.Frame):
         self._preview_scale = 1.0
         self._canvas_origin = (0, 0)
         self._drag = None
+        self._resize_drag = None
         self._updating = False
         self._undo_stack = []
         self._redo_stack = []
@@ -305,23 +306,34 @@ class ReferencePhotoPanel(ttk.Frame):
         except Exception as exc:
             self.status.set(f"Preview unavailable: {exc}")
 
-    def _draw_selection(self):
+    def _selection_bounds(self):
         reference_id = self._selected_id()
         if self.workspace is None or reference_id is None:
-            return
+            return None
+        item = next(value for value in self.workspace.list_references() if value["id"] == reference_id)
+        info = self.workspace.inspect_photo(reference_id)
+        transform = item["transform"]
+        factor = self._preview_scale
+        x = self._canvas_origin[0] + float(transform.get("x", 0)) * factor
+        y = self._canvas_origin[1] + float(transform.get("y", 0)) * factor
+        width = info["width"] * float(transform.get("scale", 1)) * factor
+        height = info["height"] * float(transform.get("scale", 1)) * factor
+        return x, y, x + width, y + height, info
+
+    def _draw_selection(self):
         try:
-            item = next(value for value in self.workspace.list_references() if value["id"] == reference_id)
-            info = self.workspace.inspect_photo(reference_id)
-            transform = item["transform"]
-            scale = float(transform.get("scale", 1))
-            factor = self._preview_scale
-            x = self._canvas_origin[0] + float(transform.get("x", 0)) * factor
-            y = self._canvas_origin[1] + float(transform.get("y", 0)) * factor
-            width, height = info["width"] * scale * factor, info["height"] * scale * factor
-            self.canvas.create_rectangle(x, y, x + width, y + height, outline="#60a5fa",
+            bounds = self._selection_bounds()
+            if bounds is None:
+                return
+            x1, y1, x2, y2, _info = bounds
+            self.canvas.create_rectangle(x1, y1, x2, y2, outline="#60a5fa",
                                          width=2, dash=(5, 3), tags=("selection",))
-            self.canvas.create_oval(x - 4, y - 4, x + 4, y + 4, fill="#60a5fa",
+            self.canvas.create_oval(x1 - 4, y1 - 4, x1 + 4, y1 + 4, fill="#60a5fa",
                                     outline="", tags=("selection",))
+            # Bottom-right grip preserves the source image's aspect ratio while resizing.
+            self.canvas.create_rectangle(x2 - 6, y2 - 6, x2 + 6, y2 + 6,
+                                         fill="#60a5fa", outline="#dbeafe",
+                                         tags=("selection", "resize-handle"))
         except Exception:
             pass
 
@@ -329,10 +341,34 @@ class ReferencePhotoPanel(ttk.Frame):
         reference_id = self._selected_id()
         if reference_id is None:
             return
+        try:
+            bounds = self._selection_bounds()
+            if bounds is not None:
+                x1, y1, x2, y2, info = bounds
+                if abs(event.x - x2) <= 10 and abs(event.y - y2) <= 10:
+                    scale = float(self._vars["scale"].get() or 1)
+                    self._resize_drag = (reference_id, x1, y1, info["width"], info["height"],
+                                         scale, event.x, event.y)
+                    self._drag = None
+                    return
+        except Exception:
+            pass
+        self._resize_drag = None
         self._drag = (reference_id, event.x, event.y,
                       float(self._vars["x"].get() or 0), float(self._vars["y"].get() or 0))
 
     def _drag_motion(self, event):
+        if self._resize_drag is not None:
+            reference_id, x1, y1, source_width, source_height, original_scale, _sx, _sy = self._resize_drag
+            factor = max(self._preview_scale, 0.0001)
+            width = max(1.0, source_width * original_scale * factor)
+            height = max(1.0, source_height * original_scale * factor)
+            ratio = max((event.x - x1) / width, (event.y - y1) / height, 0.001)
+            scale = min(1000.0, max(0.001, original_scale * ratio))
+            self._vars["scale"].set(f"{scale:.4f}")
+            self.canvas.delete("selection")
+            self._draw_drag_box(float(self._vars["x"].get()), float(self._vars["y"].get()))
+            return
         if self._drag is None:
             return
         reference_id, start_x, start_y, original_x, original_y = self._drag
@@ -359,10 +395,19 @@ class ReferencePhotoPanel(ttk.Frame):
             self.canvas.create_rectangle(left, top, left + width, top + height,
                                          outline="#60a5fa", width=2, dash=(5, 3),
                                          tags=("selection",))
+            self.canvas.create_rectangle(left + width - 6, top + height - 6,
+                                         left + width + 6, top + height + 6,
+                                         fill="#60a5fa", outline="#dbeafe",
+                                         tags=("selection", "resize-handle"))
         except Exception:
             return
 
     def _drag_end(self, _event):
+        if self._resize_drag is not None:
+            self._resize_drag = None
+            self.apply_transform()
+            self.status.set("Reference layer resized proportionally.")
+            return
         if self._drag is None:
             return
         self._drag = None
