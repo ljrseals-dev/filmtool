@@ -84,3 +84,25 @@ def test_duplicate_or_malformed_event_fails_schema_validation():
     fixture["events"][0]["unexpected"] = True
     errors = list(Draft202012Validator(schema).iter_errors(fixture))
     assert errors
+
+
+def test_unconfirmed_noon_reminder_has_explicit_followup_event():
+    fixture = load_json(FIXTURE_PATH)
+    followup = next(
+        event for event in fixture["events"]
+        if event["event_id"] == "EVT-005A-REMINDER-1200-FOLLOWUP"
+    )
+    assert followup["timestamp"] == "12:30"
+    assert followup["payload"]["parent_reminder_id"] == "reminder_1200"
+    assert followup["payload"]["trigger"] == "UNCONFIRMED_TIMEOUT"
+
+
+def test_door_timeout_duration_is_anchored_to_open_time():
+    fixture = load_json(FIXTURE_PATH)
+    door = next(
+        event for event in fixture["events"]
+        if event["event_id"] == "FLT-04-DOOR-REMAINS-OPEN"
+    )
+    assert door["payload"]["door_open_since"] == "14:57"
+    assert door["payload"]["open_duration_seconds"] == 180
+    assert door["payload"]["timeout_threshold_seconds"] == 120
