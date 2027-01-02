@@ -162,8 +162,9 @@ class VerificationService:
         if consent is None:
             raise PermissionError("consent record not found")
         consent.validate(actor_id=actor_id, subject_id=subject_id, purpose=purpose)
-        if not sample or not capture_source:
+        if not sample or not capture_source or not capture_source.strip():
             raise ValueError("sample and capture source are required")
+        _parse_time(captured_at)
         quality = self.provider.assess_quality(sample)
         if not math.isfinite(quality) or not 0 <= quality <= 1:
             raise ValueError("provider returned invalid sample quality")
@@ -210,8 +211,11 @@ class VerificationService:
             raise PermissionError("synthetic and non-synthetic evidence cannot be mixed")
         if enrollment.consent_id != consent_id:
             raise PermissionError("verification consent must match enrollment consent")
-        if not sample or not capture_source:
+        if enrollment.provider_id != self.provider.provider_id or enrollment.provider_version != self.provider.version:
+            raise PermissionError("enrollment provider identity/version does not match the configured verifier")
+        if not sample or not capture_source or not capture_source.strip():
             raise ValueError("sample and capture source are required")
+        _parse_time(captured_at)
         policy = thresholds or self.thresholds
         quality = self.provider.assess_quality(sample)
         if not math.isfinite(quality) or not 0 <= quality <= 1:
