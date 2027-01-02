@@ -65,10 +65,35 @@ book. The prompt catalogue is provider-neutral; the existing
 
 ## Template catalogue
 
-The catalogue includes screenplay, story structure, storyboard, camera and
-lighting, continuity, documentary edit, trailer, dialogue/audio, subtitles,
-translation/localization, color/VFX, editing/export QA, and structured
-timeline edit-plan templates. Each declares purpose, task, required and
+The catalogue contains 25 independently authored, versioned filmmaking playbooks:
+
+1. Screenplay development
+2. Story structure and scene breakdown
+3. Storyboard and shot list
+4. Camera, lens, framing and lighting
+5. Character and visual continuity
+6. Documentary rough-cut suggestions
+7. Trailer and promotional edit
+8. Dialogue cleanup and audio post
+9. Subtitle generation
+10. Subtitle translation and localization
+11. Color grading and visual effects
+12. Editing review and export QA
+13. Structured timeline edit plan
+14. Film production master conductor
+15. Script breakdown and production planning
+16. Shot planning and cinematography
+17. Production asset and media management
+18. Multicam editing and synchronization
+19. Color pipeline and mastering
+20. Visual effects shot workflow
+21. Compositing and image-effects plan
+22. Animation and motion graphics
+23. FFmpeg media-processing pipeline
+24. Media analysis and editorial intelligence
+25. Render, export and delivery acceptance
+
+Each declares purpose, task, required and optional inputs, output contract, safety constraints, evaluation fixture IDs, version, provenance and limitations. The desktop assistant derives its selector from this registry, so the expanded catalog is available without a separate hard-coded UI list. Each declares purpose, task, required and
 optional inputs, output contract, safety constraints, evaluation fixture IDs,
 version, provenance and limitations.
 
