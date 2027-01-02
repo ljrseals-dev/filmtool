@@ -198,3 +198,11 @@ def test_project_camera_setup_api_is_backward_compatible(tmp_path):
     project.save()
     reopened = Project.load(project.root)
     assert reopened.get_camera_setup()["focal_length_mm"] == 50
+
+
+def test_perspective_projection_honors_explicit_viewport_aspect():
+    from filmtool.cinematography import CameraModel, project_point
+    camera = CameraModel(36, 24, 50)
+    wide_viewport = project_point(camera, CameraPose((0, 0, 0)),
+                                  (3.6, 0, -10), aspect_ratio=2.0)
+    assert wide_viewport["x_ndc"] == pytest.approx(0.75)
