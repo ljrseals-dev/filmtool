@@ -39,7 +39,7 @@ _PROFILES = {
     },
     "documentary": {
         "terms": ("documentary", "verite", "vérité", "candid", "handheld", "photojournalism", "observational"),
-        "scores": {"PBR materials": 20, "surface imperfections": 52, "normal maps": 0, "weathering": 15, "edge wear": 0, "decals": 0, "HDRI lighting": 35, "contact shadows": 35, "ambient occlusion": 10, "bounce light": 35, "rim lighting": 12, "subsurface scattering": 0, "volumetric light": 12, "micro-bevels": 0, "panel seams": 0, "silhouette detail": 12, "procedural clutter": 0, "ACES tone mapping": 42, "depth fog": 18, "subtle bloom": 25, "depth of field": 72},
+        "scores": {"PBR materials": 20, "surface imperfections": 52, "normal maps": 0, "weathering": 15, "edge wear": 0, "decals": 0, "HDRI lighting": 35, "contact shadows": 35, "ambient occlusion": 10, "bounce light": 35, "rim lighting": 12, "subsurface scattering": 0, "volumetric light": 12, "micro-bevels": 0, "panel seams": 0, "silhouette detail": 12, "procedural clutter": 0, "ACES tone mapping": 42, "depth fog": 18, "subtle bloom": 32, "depth of field": 72},
     },
     "stylized_3d": {
         "terms": ("stylized", "stylised", "3d asset", "game asset", "hero asset", "stylized asset"),
