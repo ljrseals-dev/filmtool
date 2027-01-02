@@ -16,9 +16,9 @@ def test_fixture_catalog_is_complete_and_reproducible():
     cases = FIXTURES["cases"]
     ids = [case["id"] for case in cases]
     assert len(ids) == len(set(ids))
-    assert len(cases) == 27
+    assert len(cases) == 28
     assert {case["template_id"] for case in cases} == set(TEMPLATE_BY_ID)
-    assert len(TEMPLATE_BY_ID) == 25
+    assert len(TEMPLATE_BY_ID) == 26
     fixture_ids = {case["id"] for case in cases}
     declared_fixture_ids = {
         case_id for template in TEMPLATES for case_id in template.evaluation_case_ids
