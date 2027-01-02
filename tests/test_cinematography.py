@@ -187,3 +187,14 @@ def test_stage_result_marks_camera_plan_as_not_rendered():
     assert result.ok
     assert result.metadata["renderer_executed"] is False
     assert result.metadata["capability"] == "PLANNING_ONLY"
+
+
+def test_project_camera_setup_api_is_backward_compatible(tmp_path):
+    from filmtool.project import Project
+    project = Project.create(tmp_path / "camera-api", name="Legacy-safe")
+    assert project.get_camera_setup() is None
+    project.set_camera_setup({"camera_id": "sony_venice2", "focal_length_mm": 50})
+    assert project.get_camera_setup()["camera_id"] == "sony_venice2"
+    project.save()
+    reopened = Project.load(project.root)
+    assert reopened.get_camera_setup()["focal_length_mm"] == 50
