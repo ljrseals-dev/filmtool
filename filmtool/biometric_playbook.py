@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from typing import Any, Mapping
 
 _ALLOWED_FIELDS = frozenset({
     "workflow_id", "consent_record_id", "reference_record_id",
     "verification_record_id", "provider_id", "provider_version",
-    "threshold", "result_status", "provenance_hash", "review_notes",
+    "threshold", "result_status", "provenance_hash",
 })
 
 
@@ -28,6 +29,19 @@ def build_biometric_provenance_prompt(values: Mapping[str, Any]) -> str:
     if missing:
         raise ValueError("missing required fields: " + ", ".join(sorted(missing)))
     safe = dict(values)
+    string_fields = {
+        "workflow_id", "consent_record_id", "reference_record_id",
+        "verification_record_id", "provider_id", "provider_version",
+    }
+    for field in string_fields & set(safe):
+        value = safe[field]
+        if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", value):
+            raise ValueError(f"{field} must be a bounded identifier")
+    if "result_status" in safe and safe["result_status"] not in {
+        "VERIFIED", "NOT_VERIFIED", "INDETERMINATE", "REVIEW_REQUIRED",
+        "REJECTED", "INCOMPLETE", "UNVERIFIED",
+    }:
+        raise ValueError("result_status is not a recognized evidence state")
     if "threshold" in safe:
         threshold = safe["threshold"]
         if (isinstance(threshold, bool) or not isinstance(threshold, (int, float))
