@@ -40,8 +40,11 @@ Repository = "https://github.com/ljrseals-dev/filmtool"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["filmtool*"]
+include = ["filmtool*", "prompt_presets*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = [".", "tests"]
+
+[tool.setuptools.package-data]
+prompt_presets = ["*.json"]
