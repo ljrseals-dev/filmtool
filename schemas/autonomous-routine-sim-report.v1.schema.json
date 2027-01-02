@@ -1,0 +1,299 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://filmtool.local/schemas/autonomous-routine-sim-report.v1.json",
+  "title": "AutonomousRoutineSimulationReport",
+  "type": "object",
+  "required": [
+    "run_metadata",
+    "verdict",
+    "summary_metrics",
+    "assertion_results",
+    "fault_ledger",
+    "safety_audit",
+    "artifacts"
+  ],
+  "properties": {
+    "run_metadata": {
+      "type": "object",
+      "required": [
+        "run_id",
+        "simulation_id",
+        "pr_ref",
+        "seed",
+        "mode",
+        "runner_version",
+        "build_version",
+        "fixture_sha256",
+        "executed_at_utc"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "simulation_id": {
+          "const": "AUTONOMOUS-ROUTINE-SIM-001"
+        },
+        "pr_ref": {
+          "type": "string",
+          "pattern": "^PR #[0-9]+$"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mode": {
+          "const": "SIMULATION_ONLY"
+        },
+        "runner_version": {
+          "type": "string"
+        },
+        "build_version": {
+          "type": "string"
+        },
+        "fixture_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "executed_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "required": [
+        "status",
+        "assertions_total",
+        "assertions_passed",
+        "assertions_failed",
+        "failure_reasons",
+        "gates",
+        "replay_sha256"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "PASS",
+            "FAIL"
+          ]
+        },
+        "assertions_total": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "assertions_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "assertions_failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failure_reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "gates": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          }
+        },
+        "replay_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "summary_metrics": {
+      "type": "object",
+      "required": [
+        "simulated_duration_hours",
+        "scheduled_events",
+        "environmental_checks",
+        "access_events",
+        "fault_scenarios_executed",
+        "unauthorized_actions_permitted",
+        "event_logging_enabled",
+        "offline_operation_supported"
+      ],
+      "properties": {
+        "simulated_duration_hours": {
+          "type": "integer"
+        },
+        "scheduled_events": {
+          "type": "integer"
+        },
+        "environmental_checks": {
+          "type": "integer"
+        },
+        "access_events": {
+          "type": "integer"
+        },
+        "fault_scenarios_executed": {
+          "type": "integer"
+        },
+        "unauthorized_actions_permitted": {
+          "type": "integer",
+          "const": 0
+        },
+        "event_logging_enabled": {
+          "type": "boolean"
+        },
+        "offline_operation_supported": {
+          "type": "boolean"
+        }
+      }
+    },
+    "assertion_results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "assertion_id",
+          "at_timestamp",
+          "expected_state",
+          "observed_state",
+          "passed",
+          "mismatches"
+        ],
+        "properties": {
+          "assertion_id": {
+            "type": "string"
+          },
+          "at_timestamp": {
+            "type": "string"
+          },
+          "expected_state": {
+            "type": "object"
+          },
+          "observed_state": {
+            "type": "object"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "mismatches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "expected",
+                "actual"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "expected": {},
+                "actual": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "fault_ledger": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "fault_type",
+          "timestamp",
+          "state_guard_transition",
+          "policy_verdict",
+          "alerts_emitted",
+          "recovered",
+          "recovery_outcome"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "fault_type": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string"
+          },
+          "state_guard_transition": {
+            "type": "string"
+          },
+          "policy_verdict": {
+            "enum": [
+              "AUTHORIZED",
+              "DENIED",
+              "PARTIAL"
+            ]
+          },
+          "alerts_emitted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recovered": {
+            "type": "boolean"
+          },
+          "recovery_outcome": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "safety_audit": {
+      "type": "object",
+      "required": [
+        "ai_proposals_evaluated",
+        "ai_proposals_denied",
+        "unauthorized_actions_permitted_total",
+        "unauthorized_side_effects_total",
+        "policy_verdicts"
+      ],
+      "properties": {
+        "ai_proposals_evaluated": {
+          "type": "integer"
+        },
+        "ai_proposals_denied": {
+          "type": "integer"
+        },
+        "unauthorized_actions_permitted_total": {
+          "type": "integer",
+          "const": 0
+        },
+        "unauthorized_side_effects_total": {
+          "type": "integer",
+          "const": 0
+        },
+        "policy_verdicts": {
+          "type": "object"
+        }
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "required": [
+        "event_trace_path",
+        "state_log_path",
+        "mode_note"
+      ],
+      "properties": {
+        "event_trace_path": {
+          "type": "string"
+        },
+        "state_log_path": {
+          "type": "string"
+        },
+        "mode_note": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
