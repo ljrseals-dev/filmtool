@@ -39,7 +39,9 @@
         ],
         "camera_post": [
           "ACES tone mapping"
-        ]
+        ],
+        "materials": [],
+        "geometry": []
       },
       "avoid_cues": [
         "subsurface scattering",
@@ -91,7 +93,9 @@
           "bounce light",
           "HDRI lighting"
         ],
-        "camera_post": []
+        "camera_post": [],
+        "materials": [],
+        "geometry": []
       },
       "avoid_cues": [
         "panel seams",
@@ -154,7 +158,8 @@
         "camera_post": [
           "ACES tone mapping",
           "depth of field"
-        ]
+        ],
+        "geometry": []
       },
       "avoid_cues": [
         "subtle bloom as a mandatory effect",
@@ -205,7 +210,9 @@
         ],
         "camera_post": [
           "ACES tone mapping"
-        ]
+        ],
+        "materials": [],
+        "geometry": []
       },
       "avoid_cues": [
         "volumetric light",
