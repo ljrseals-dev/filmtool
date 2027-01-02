@@ -48,6 +48,9 @@ def test_svg_validation_rejects_active_and_external_content():
         '<svg><script>alert(1)</script></svg>',
         '<svg><image href="https://example.com/a.png"/></svg>',
         '<svg onload="alert(1)"/>',
+        '<svg><style>@import url(https://evil.example/x.css);</style></svg>',
+        '<svg><rect style="fill:url(https://evil.example/x)"/></svg>',
+        '<svg><rect style="background:url(data:image/svg+xml,evil)"/></svg>',
     ):
         with pytest.raises(ValueError):
             validate_svg(source)
@@ -95,3 +98,27 @@ def test_trace_rejects_invalid_settings(tmp_path):
     entry = workspace.import_photo(source)
     with pytest.raises(ValueError):
         workspace.trace_silhouette(entry["id"], "vectors/no.svg", threshold=300)
+
+def test_transform_rejects_non_finite_and_invalid_crop_values(tmp_path):
+    source = tmp_path / "ref.png"
+    source.write_bytes(b"image")
+    workspace = ReferencePhotoWorkspace(tmp_path / "project")
+    entry = workspace.import_photo(source)
+    with pytest.raises(ValueError):
+        workspace.update_transform(entry["id"], x=float("nan"))
+    with pytest.raises(ValueError):
+        workspace.update_transform(entry["id"], crop=[0.8, 0.0, 0.4, 1.0])
+    with pytest.raises(ValueError):
+        workspace.update_transform(entry["id"], crop=[0.0, 0.0, float("inf"), 1.0])
+
+
+def test_transparent_black_pixels_do_not_become_silhouette(tmp_path):
+    image_module = pytest.importorskip("PIL.Image")
+    source = tmp_path / "transparent.png"
+    image = image_module.new("RGBA", (24, 24), (0, 0, 0, 0))
+    image.save(source)
+    workspace = ReferencePhotoWorkspace(tmp_path / "project")
+    entry = workspace.import_photo(source)
+    output = workspace.trace_silhouette(entry["id"], "vectors/empty.svg")
+    svg = output.read_text(encoding="utf-8")
+    assert 'd=""' in svg
