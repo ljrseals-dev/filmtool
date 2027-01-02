@@ -1,0 +1,50 @@
+# SVG reference-photo workspace
+
+Work order: `FILMTOOL-SVG-REFERENCE-PHOTO-SUPER-001`
+
+This first implementation slice adds a project-local, non-destructive reference
+photo store and a conservative SVG annotation validator. Originals are copied
+under `references/photos/<sha256>.<extension>`; workspace transforms and
+provenance metadata are persisted separately in `references/references.json`.
+The original bytes are never rewritten by transform updates.
+
+## Current capability
+
+- Import and content-address PNG, JPEG, WebP, TIFF and BMP files by extension.
+- Enforce a configurable byte-size ceiling.
+- Persist label, original filename, SHA-256, stored path and editable transform
+  metadata (position, scale, rotation, opacity and crop).
+- Create project-relative editable SVG annotation documents.
+- Reject DTD/entity declarations, active SVG elements, event handlers and
+  external resource URLs in annotation SVG.
+
+## Explicit limitations
+
+This is not yet a visual reference canvas, image decoder, EXIF inspector,
+color sampler, photo registration system, vector tracer, SVG rasterizer or
+cinematic image-effects engine. Image dimensions and actual file format are
+not decoded in this slice. Extension checks are not content validation.
+SVG support is intentionally narrower than browser SVG.
+
+## svgpp2 evaluation
+
+Candidate: https://github.com/ljrseals-dev/svgpp2
+Inspected main commit: `48660e7f092be58f7b8e9f699f35a92a43ac6e32`
+Declared license: BSL-1.0. Its README advertises a C++17 header-only DOM,
+CSS query API, sprite/SMIL-lite animation, and a software rasterizer limited
+to rect/circle/path in its feature matrix. This repository has a C++20 native
+core and Python package. No native binding or compatible adapter has been
+verified, so svgpp2 is not vendored or enabled by this change.
+
+## Security and provenance
+
+SVG is treated as untrusted text. This validator is a defensive first layer,
+not a complete SVG security certification. SHA-256 records byte identity, not
+authorship, rights, authenticity or factual truth. Imported media remains
+subject to applicable rights and licensing review.
+
+## Validation
+
+The module tests cover byte preservation, manifest transforms, bounded imports,
+SVG active-content rejection and project-relative annotation paths. Execution
+status is recorded by CI; local execution must be reported separately.
