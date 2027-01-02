@@ -24,6 +24,7 @@ renderer is pluggable; every stage reports honest capability status.
 - **Local ASR captions** via `faster-whisper` (optional). SRT/VTT export.
 - **Proxy media generation**.
 - **Project model** — `Project` with media registry, save/load, proxy batching.
+- **Consent-gated biometric verification (optional subsystem)** — explicitly authorized 1:1 enrollment and verification, encrypted template storage, configurable review thresholds, and hash-chained evidence provenance. No 1:N identification or surveillance; see [biometric verification and provenance](docs/BIOMETRIC_VERIFICATION_PROVENANCE.md).
 - **Analog-video effects** — opt-in, non-destructive, versioned clip metadata and portable presets for composite chroma bleed/noise, VHS wear/tracking/dropout/generation-loss approximations, and CRT-inspired scanlines, vignette and curvature through the existing FFmpeg graph. These are stylized effects, not physical NTSC/VHS reconstruction.
 - **Clip effects** — opacity, x/y, scale, rotate and brightness/contrast/
   saturation via `set_effects(clip, ...)`; animated values are evaluated
