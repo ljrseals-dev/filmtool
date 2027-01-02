@@ -193,6 +193,7 @@ def build_rendering_cue_plan(
             item["compatibility"] = "unknown"
             if declared_set is None:
                 item["compatibility"] = "not_declared"
+                warnings.append(f"{cue}: renderer capability was not declared; support is unknown.")
             elif cue.casefold() in declared_set:
                 item["compatibility"] = "declared_supported"
             else:
