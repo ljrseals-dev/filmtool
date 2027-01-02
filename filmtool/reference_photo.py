@@ -50,6 +50,50 @@ def _open_validated_image(path: Path):
         raise
 
 
+
+def _solve_projective_coefficients(points: list[tuple[float, float]]) -> tuple[float, ...]:
+    """Return Pillow output-to-input perspective coefficients for 4 point pairs."""
+    source = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+    matrix = []
+    for (x, y), (u, v) in zip(points, source):
+        matrix.append([x, y, 1.0, 0.0, 0.0, 0.0, -u * x, -u * y, u])
+        matrix.append([0.0, 0.0, 0.0, x, y, 1.0, -v * x, -v * y, v])
+    for column in range(8):
+        pivot = max(range(column, 8), key=lambda row: abs(matrix[row][column]))
+        if abs(matrix[pivot][column]) < 1e-10:
+            raise ValueError("perspective quadrilateral is degenerate")
+        matrix[column], matrix[pivot] = matrix[pivot], matrix[column]
+        divisor = matrix[column][column]
+        matrix[column] = [value / divisor for value in matrix[column]]
+        for row in range(8):
+            if row == column:
+                continue
+            factor = matrix[row][column]
+            matrix[row] = [value - factor * pivot_value
+                           for value, pivot_value in zip(matrix[row], matrix[column])]
+    return tuple(matrix[row][8] for row in range(8))
+
+
+def _warp_perspective(layer, quad: list[list[float]]):
+    """Warp a layer to its normalized destination quadrilateral; return image and offset."""
+    from PIL import Image
+    width, height = layer.size
+    destination = [(point[0] * width, point[1] * height) for point in quad]
+    left = math.floor(min(point[0] for point in destination))
+    top = math.floor(min(point[1] for point in destination))
+    right = math.ceil(max(point[0] for point in destination))
+    bottom = math.ceil(max(point[1] for point in destination))
+    output_width, output_height = right - left, bottom - top
+    if output_width <= 0 or output_height <= 0 or output_width * output_height > MAX_IMAGE_PIXELS:
+        raise ValueError("perspective output exceeds supported dimensions")
+    local_points = [(x - left, y - top) for x, y in destination]
+    coefficients = _solve_projective_coefficients(local_points)
+    transform = getattr(Image, "Transform", Image).PERSPECTIVE
+    resampling = getattr(Image, "Resampling", Image).BICUBIC
+    warped = layer.transform((output_width, output_height), transform, coefficients,
+                             resample=resampling)
+    return warped, left, top
+
 def _atomic_json(path: Path, data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
@@ -167,7 +211,7 @@ class ReferencePhotoWorkspace:
                 "stored_path": str(Path("references") / "photos" / stored_name),
                 "sha256": digest,
                 "size_bytes": size,
-                "transform": {"x": 0.0, "y": 0.0, "scale": 1.0, "rotation_degrees": 0.0, "opacity": 1.0, "crop": None},
+                "transform": {"x": 0.0, "y": 0.0, "scale": 1.0, "rotation_degrees": 0.0, "opacity": 1.0, "crop": None, "perspective_quad": None},
                 "provenance": {"source_name": source_path.name, "content_sha256": digest},
             }
             data["references"][reference_id] = entry
@@ -320,6 +364,27 @@ class ReferencePhotoWorkspace:
                 layer = layer.rotate(-rotation, resample=getattr(Image, "Resampling", Image).BICUBIC, expand=True)
             if layer.width * layer.height > MAX_IMAGE_PIXELS:
                 raise ValueError("rotated reference exceeds the pixel safety limit")
+            perspective_quad = transform.get("perspective_quad")
+            if perspective_quad is not None:
+                if (not isinstance(perspective_quad, list) or len(perspective_quad) != 4 or
+                        any(not isinstance(point, list) or len(point) != 2 or
+                            any(type(value) not in (int, float) or not math.isfinite(value)
+                                or not -2 <= value <= 3 for value in point)
+                            for point in perspective_quad)):
+                    raise ValueError("perspective quadrilateral metadata is malformed")
+                points = [(point[0], point[1]) for point in perspective_quad]
+                crosses = []
+                for index in range(4):
+                    ax, ay = points[index]
+                    bx, by = points[(index + 1) % 4]
+                    cx, cy = points[(index + 2) % 4]
+                    crosses.append((bx - ax) * (cy - by) - (by - ay) * (cx - bx))
+                if any(abs(value) < 1e-6 for value in crosses) or not (
+                    all(value > 0 for value in crosses) or all(value < 0 for value in crosses)
+                ):
+                    raise ValueError("perspective quadrilateral must be convex and non-degenerate")
+                layer, offset_x, offset_y = _warp_perspective(layer, perspective_quad)
+                x, y = x + offset_x, y + offset_y
             if opacity < 1:
                 alpha = layer.getchannel("A").point(lambda value: round(value * opacity))
                 layer.putalpha(alpha)
@@ -356,7 +421,7 @@ class ReferencePhotoWorkspace:
         return [dict(item) for item in self._load()["references"].values()]
 
     def update_transform(self, reference_id: str, **changes: Any) -> dict[str, Any]:
-        allowed = {"x", "y", "scale", "rotation_degrees", "opacity", "crop"}
+        allowed = {"x", "y", "scale", "rotation_degrees", "opacity", "crop", "perspective_quad"}
         if not changes or set(changes) - allowed:
             raise ValueError("only x, y, scale, rotation_degrees, opacity and crop are supported")
         data = self._load()
@@ -372,6 +437,26 @@ class ReferencePhotoWorkspace:
                     if x < 0 or y < 0 or width <= 0 or height <= 0 or x + width > 1 or y + height > 1:
                         raise ValueError("crop must be normalized [x, y, width, height] within the image")
                 transform[key] = list(value) if value is not None else None
+                continue
+            if key == "perspective_quad":
+                if value is not None:
+                    if (not isinstance(value, (list, tuple)) or len(value) != 4 or
+                            any(not isinstance(point, (list, tuple)) or len(point) != 2 or
+                                any(type(v) not in (int, float) or not math.isfinite(v) or not -2 <= v <= 3
+                                    for v in point) for point in value)):
+                        raise ValueError("perspective_quad must be null or four normalized coordinate pairs")
+                    points = [(float(point[0]), float(point[1])) for point in value]
+                    crosses = []
+                    for index in range(4):
+                        ax, ay = points[index]
+                        bx, by = points[(index + 1) % 4]
+                        cx, cy = points[(index + 2) % 4]
+                        crosses.append((bx - ax) * (cy - by) - (by - ay) * (cx - bx))
+                    if any(abs(v) < 1e-6 for v in crosses) or not (
+                        all(v > 0 for v in crosses) or all(v < 0 for v in crosses)
+                    ):
+                        raise ValueError("perspective_quad must be convex and non-degenerate")
+                transform[key] = [list(point) for point in value] if value is not None else None
                 continue
             if type(value) not in (int, float) or not math.isfinite(value):
                 raise ValueError(f"{key} must be a finite number")
