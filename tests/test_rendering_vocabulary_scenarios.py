@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from filmtool.prompting import TEMPLATE_BY_ID
+from filmtool.rendering_cues import build_rendering_cue_plan
 
 SCENARIOS = json.loads(
     (Path(__file__).parent / "fixtures" / "rendering_vocabulary_scenarios.json")
@@ -77,3 +78,14 @@ def test_rendering_scenario_fixture_ids_are_not_misrepresented_as_playbook_eval_
     template = TEMPLATE_BY_ID["rendering-vocabulary"]
     assert "film-render-vocabulary-001" in template.evaluation_case_ids
     assert len(SCENARIOS) == 8
+
+
+def test_authored_scenario_tiers_match_deterministic_cue_plan():
+    for case in SCENARIOS:
+        plan = build_rendering_cue_plan(case["visual_intent"])
+        selected = {item["cue"] for item in plan["selected_cues"]}
+        conditional = {item["cue"] for item in plan["conditional_cues"]}
+        required = {cue for values in case["required_cues"].values() for cue in values}
+        optional = {cue for values in case["conditional_cues"].values() for cue in values}
+        assert required <= selected, case["id"]
+        assert optional <= conditional, case["id"]
