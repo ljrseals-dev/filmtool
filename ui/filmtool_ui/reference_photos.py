@@ -30,6 +30,8 @@ class ReferencePhotoPanel(ttk.Frame):
         self._drag = None
         self._resize_drag = None
         self._crop_drag = None
+        self._perspective_drag = None
+        self._perspective_candidate = None
         self._alignment_guides = (None, None)
         self._updating = False
         self._undo_stack = []
@@ -108,6 +110,7 @@ class ReferencePhotoPanel(ttk.Frame):
         ttk.Button(right, text="Reset crop", command=self.reset_crop).pack(fill="x", pady=3)
         ttk.Separator(right).pack(fill="x", pady=8)
         ttk.Label(right, text="PERSPECTIVE REGISTRATION").pack(anchor="w")
+        ttk.Label(right, text="Drag P1–P4 on the board when the layer is unrotated and uncropped; numeric controls remain available otherwise.", wraplength=210).pack(anchor="w")
         ttk.Label(right, text="Destination corners (normalized; 0–1 is image bounds)").pack(anchor="w")
         for point in range(4):
             line = ttk.Frame(right)
@@ -403,6 +406,13 @@ class ReferencePhotoPanel(ttk.Frame):
                 self._draw_crop_overlay()
                 return
             bounds = self._selection_bounds()
+            if bounds is not None:
+                item = next(value for value in self.workspace.list_references()
+                            if value["id"] == self._selected_id())
+                transform = item.get("transform", {})
+                if transform.get("perspective_quad") is not None:
+                    self._draw_perspective_overlay(transform["perspective_quad"])
+                    return
             if bounds is None:
                 return
             x1, y1, x2, y2, _info = bounds
@@ -416,6 +426,39 @@ class ReferencePhotoPanel(ttk.Frame):
                                          tags=("selection", "resize-handle"))
         except Exception:
             pass
+
+    def _perspective_supported(self, transform):
+        """The handle overlay is exact only for unrotated, uncropped layers."""
+        return (abs(float(transform.get("rotation_degrees", 0.0))) < 1e-9
+                and transform.get("crop") is None)
+
+    def _draw_perspective_overlay(self, quad=None):
+        bounds = self._selection_bounds()
+        if bounds is None:
+            return
+        x1, y1, x2, y2, _info = bounds
+        item = next(value for value in self.workspace.list_references()
+                    if value["id"] == self._selected_id())
+        transform = item.get("transform", {})
+        if not self._perspective_supported(transform):
+            self.canvas.create_rectangle(x1, y1, x2, y2, outline="#a78bfa",
+                                         width=2, dash=(4, 3), tags=("selection",))
+            return
+        points = quad or transform.get("perspective_quad") or (
+            (0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)
+        )
+        screen = [(x1 + float(px) * (x2 - x1), y1 + float(py) * (y2 - y1))
+                  for px, py in points]
+        coords = [coordinate for point in screen for coordinate in point]
+        self.canvas.create_polygon(*coords, fill="", outline="#a78bfa", width=2,
+                                   tags=("selection", "perspective-outline"))
+        for index, (x, y) in enumerate(screen):
+            self.canvas.create_oval(x - 6, y - 6, x + 6, y + 6,
+                                    fill="#c4b5fd", outline="#312e81", width=2,
+                                    tags=("selection", f"perspective-handle-{index}"))
+            self.canvas.create_text(x + 10, y - 10, text=f"P{index + 1}",
+                                    fill="#ede9fe", anchor="sw",
+                                    tags=("selection", "perspective-label"))
 
     def _drag_start(self, event):
         reference_id = self._selected_id()
@@ -445,6 +488,24 @@ class ReferencePhotoPanel(ttk.Frame):
                 pass
             self._crop_drag = None
             return
+        try:
+            item = next(value for value in self.workspace.list_references()
+                        if value["id"] == reference_id)
+            transform = item.get("transform", {})
+            quad = transform.get("perspective_quad")
+            bounds = self._selection_bounds()
+            if quad is not None and bounds is not None and self._perspective_supported(transform):
+                x1, y1, x2, y2, _info = bounds
+                points = [(x1 + float(px) * (x2 - x1), y1 + float(py) * (y2 - y1))
+                          for px, py in quad]
+                for index, (hx, hy) in enumerate(points):
+                    if (event.x - hx) ** 2 + (event.y - hy) ** 2 <= 144:
+                        self._perspective_drag = (reference_id, index, bounds, deepcopy(quad))
+                        self._drag = self._resize_drag = None
+                        return
+        except Exception:
+            pass
+        self._perspective_drag = None
         try:
             bounds = self._selection_bounds()
             if bounds is not None:
@@ -516,6 +577,19 @@ class ReferencePhotoPanel(ttk.Frame):
                                     tags=("selection", "alignment-guide"))
 
     def _drag_motion(self, event):
+        if self._perspective_drag is not None:
+            _reference_id, point, bounds, original = self._perspective_drag
+            x1, y1, x2, y2, _info = bounds
+            width, height = max(1.0, x2 - x1), max(1.0, y2 - y1)
+            candidate = [list(pair) for pair in original]
+            candidate[point] = [
+                min(3.0, max(-2.0, (event.x - x1) / width)),
+                min(3.0, max(-2.0, (event.y - y1) / height)),
+            ]
+            self._perspective_candidate = candidate[point]
+            self.canvas.delete("selection")
+            self._draw_perspective_overlay(candidate)
+            return
         if self._crop_drag is not None:
             (reference_id, corner, start_x, start_y, original,
              source_width, source_height, scale) = self._crop_drag
@@ -587,6 +661,20 @@ class ReferencePhotoPanel(ttk.Frame):
             return
 
     def _drag_end(self, _event):
+        if self._perspective_drag is not None:
+            reference_id, point, _bounds, original = self._perspective_drag
+            candidate = [list(pair) for pair in original]
+            if self._perspective_candidate is not None:
+                candidate[point] = list(self._perspective_candidate)
+            self._perspective_drag = None
+            self._perspective_candidate = None
+            try:
+                self._update_transform(reference_id, perspective_quad=candidate)
+                self.status.set(f"Perspective corner P{point + 1} adjusted; undo/redo available.")
+            except Exception as exc:
+                self.status.set(f"Perspective edit rejected: {exc}")
+                self._render_preview()
+            return
         if self._crop_drag is not None:
             reference_id, _corner, start_x, start_y, original, source_width, source_height, scale = self._crop_drag
             self._crop_drag = None
