@@ -280,3 +280,15 @@ boundaries remain required for any later media action.
 See [Unreal rendering vocabulary compatibility](UNREAL_RENDERING_COMPATIBILITY.md) for the seven-concept reference covering Material Instances, Material Functions, Layered Materials, physically based inputs, Material Expressions, Substrate and Material Analyzer. It records version/project assumptions and concrete validation requirements; it does not imply Filmtool can inspect or execute Unreal assets.
 
 The separate offline semantic acceptance set lives in `tests/fixtures/rendering_vocabulary_scenarios.json` and is checked by `tests/test_rendering_vocabulary_scenarios.py`. It covers four distinct asset/shot intents and records required, conditional and avoided cues with a rationale per cue category. These fixtures validate the authored relevance rubric only; they are not model-output quality scores or renderer acceptance evidence.
+
+
+### Deterministic rendering cue planning
+
+The existing `rendering-vocabulary` playbook is backed by the local,
+deterministic `filmtool.rendering_cues.build_rendering_cue_plan` advisory API.
+It ranks cue candidates against eight authored visual-intent profiles and
+returns selected, rejected and conditional cues with scores and rationale.
+It also reports declared-capability gaps, contradictory constraints and
+unresolved assumptions. These authored relevance priors are not model scores
+or renderer verification. See [Rendering cue planner](RENDERING_CUE_PLANNER.md)
+for the API contract and independently inspectable prompt sections.
