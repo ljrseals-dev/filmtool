@@ -99,3 +99,10 @@ def test_distance_lod_is_monotonic_and_validated():
 
 def test_registered_pbr_preset_identifier():
     assert PBR_PRESET_ID == "photorealistic_pbr_master"
+
+
+def test_renderer_capability_flags_must_be_explicit_booleans():
+    with pytest.raises(ValueError):
+        RendererCapabilities(pom="yes")
+    with pytest.raises(ValueError):
+        resolve_render_features((None,), RendererCapabilities())
