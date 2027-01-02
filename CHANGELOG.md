@@ -2,6 +2,8 @@
 
 ## 0.12.0 (unreleased)
 
+- Added a declarative procedural-material design playbook and strict, deterministic, non-executing PBR material-plan validation; no renderer or export execution is introduced.
+
 - Expanded Filmtool's existing Prompt Playbook Pro catalogue from 13 to 25 independently authored filmmaking playbooks, covering production planning, shot design, asset management, multicamera editing, color pipelines, VFX, compositing, animation, FFmpeg workflows, media analysis, and delivery QA.
 - Added deterministic offline fixtures and catalog-wide construction/contract tests for all 25 playbooks.
 
