@@ -1,0 +1,193 @@
+"""Non-destructive photographic references and safe SVG annotations.
+
+This first vertical slice stores originals by content hash and keeps workspace
+transforms in a JSON manifest. It does not claim general-purpose photo tracing
+or browser-grade SVG rendering.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import tempfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from typing import Any
+
+SCHEMA_VERSION = 1
+DEFAULT_MAX_BYTES = 100 * 1024 * 1024
+SUPPORTED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"}
+SVG_NS = "http://www.w3.org/2000/svg"
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _atomic_json(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(data, stream, sort_keys=True, indent=2, allow_nan=False)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(name, path)
+    except Exception:
+        try:
+            os.unlink(name)
+        except OSError:
+            pass
+        raise
+
+
+def validate_svg(source: str, *, max_chars: int = 2_000_000, max_elements: int = 50_000) -> ET.Element:
+    """Parse a bounded SVG subset while rejecting active/external content."""
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError("SVG source must be non-empty text")
+    if len(source) > max_chars:
+        raise ValueError("SVG exceeds the configured character limit")
+    lowered = source.lower()
+    if "<!doctype" in lowered or "<!entity" in lowered:
+        raise ValueError("DTD and entity declarations are forbidden")
+    try:
+        root = ET.fromstring(source)
+    except ET.ParseError as exc:
+        raise ValueError(f"malformed SVG: {exc}") from exc
+    if root.tag.rsplit("}", 1)[-1] != "svg":
+        raise ValueError("document root must be svg")
+    count = 0
+    for element in root.iter():
+        count += 1
+        if count > max_elements:
+            raise ValueError("SVG exceeds the configured element limit")
+        tag = element.tag.rsplit("}", 1)[-1].lower()
+        if tag in {"script", "foreignobject", "iframe", "object", "embed"}:
+            raise ValueError(f"unsupported active SVG element: {tag}")
+        for key, value in element.attrib.items():
+            name = key.rsplit("}", 1)[-1].lower()
+            if name.startswith("on"):
+                raise ValueError("SVG event-handler attributes are forbidden")
+            if name in {"href", "src"} and value and not value.startswith("#"):
+                raise ValueError("external SVG resource references are forbidden")
+            if "url(" in value.lower() and not re.fullmatch(r".*url\(\s*#[A-Za-z0-9_.:-]+\s*\).*", value, re.I):
+                raise ValueError("external SVG URL references are forbidden")
+    return root
+
+
+class ReferencePhotoWorkspace:
+    """Project-local, non-destructive photo references with editable transforms."""
+
+    def __init__(self, project_root: str | Path, *, max_bytes: int = DEFAULT_MAX_BYTES):
+        self.root = Path(project_root).expanduser().resolve()
+        if self.root.is_symlink():
+            raise ValueError("project root must not be a symlink")
+        self.directory = self.root / "references"
+        self.photos = self.directory / "photos"
+        self.manifest_path = self.directory / "references.json"
+        self.max_bytes = max_bytes
+        self.photos.mkdir(parents=True, exist_ok=True)
+        if self.directory.is_symlink() or self.photos.is_symlink():
+            raise ValueError("reference directories must not be symlinks")
+
+    def _load(self) -> dict[str, Any]:
+        if not self.manifest_path.exists():
+            return {"schema_version": SCHEMA_VERSION, "references": {}}
+        if self.manifest_path.is_symlink():
+            raise ValueError("reference manifest must not be a symlink")
+        data = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or data.get("schema_version") != SCHEMA_VERSION or not isinstance(data.get("references"), dict):
+            raise ValueError("unsupported or malformed reference manifest")
+        return data
+
+    def _save(self, data: dict[str, Any]) -> None:
+        _atomic_json(self.manifest_path, data)
+
+    def import_photo(self, source: str | Path, *, label: str | None = None) -> dict[str, Any]:
+        source_path = Path(source).expanduser()
+        if source_path.is_symlink() or not source_path.is_file():
+            raise ValueError("source must be a regular, non-symlink file")
+        if source_path.suffix.lower() not in SUPPORTED_EXTENSIONS:
+            raise ValueError("unsupported reference image extension")
+        size = source_path.stat().st_size
+        if size <= 0 or size > self.max_bytes:
+            raise ValueError("reference image size is outside configured limits")
+        digest = _sha256(source_path)
+        suffix = source_path.suffix.lower()
+        stored_name = f"{digest}{suffix}"
+        destination = self.photos / stored_name
+        if destination.exists() and destination.is_symlink():
+            raise ValueError("stored reference path must not be a symlink")
+        if not destination.exists():
+            with source_path.open("rb") as src, destination.open("xb") as dst:
+                shutil.copyfileobj(src, dst)
+                dst.flush()
+                os.fsync(dst.fileno())
+        reference_id = digest[:24]
+        data = self._load()
+        entry = data["references"].get(reference_id)
+        if entry is None:
+            entry = {
+                "id": reference_id,
+                "label": label or source_path.stem,
+                "original_name": source_path.name,
+                "stored_path": str(Path("references") / "photos" / stored_name),
+                "sha256": digest,
+                "size_bytes": size,
+                "transform": {"x": 0.0, "y": 0.0, "scale": 1.0, "rotation_degrees": 0.0, "opacity": 1.0, "crop": None},
+                "provenance": {"source_name": source_path.name, "content_sha256": digest},
+            }
+            data["references"][reference_id] = entry
+            self._save(data)
+        return dict(entry)
+
+    def list_references(self) -> list[dict[str, Any]]:
+        return [dict(item) for item in self._load()["references"].values()]
+
+    def update_transform(self, reference_id: str, **changes: Any) -> dict[str, Any]:
+        allowed = {"x", "y", "scale", "rotation_degrees", "opacity", "crop"}
+        if not changes or set(changes) - allowed:
+            raise ValueError("only x, y, scale, rotation_degrees, opacity and crop are supported")
+        data = self._load()
+        if reference_id not in data["references"]:
+            raise KeyError(reference_id)
+        transform = data["references"][reference_id]["transform"]
+        for key, value in changes.items():
+            if key == "crop":
+                if value is not None and (not isinstance(value, (list, tuple)) or len(value) != 4 or any(type(v) not in (int, float) for v in value)):
+                    raise ValueError("crop must be null or four numeric values")
+                transform[key] = list(value) if value is not None else None
+                continue
+            if type(value) not in (int, float):
+                raise ValueError(f"{key} must be numeric")
+            if key == "scale" and not 0.001 <= value <= 1000:
+                raise ValueError("scale is outside the supported range")
+            if key == "opacity" and not 0 <= value <= 1:
+                raise ValueError("opacity must be between 0 and 1")
+            transform[key] = float(value)
+        self._save(data)
+        return dict(data["references"][reference_id])
+
+    def create_svg_annotation(self, reference_id: str, svg_source: str, destination: str | Path) -> Path:
+        data = self._load()
+        if reference_id not in data["references"]:
+            raise KeyError(reference_id)
+        validate_svg(svg_source)
+        target = Path(destination)
+        if target.is_absolute() or ".." in target.parts:
+            raise ValueError("annotation destination must be project-relative")
+        output = (self.root / target).resolve()
+        if not output.is_relative_to(self.root):
+            raise ValueError("annotation destination escapes project root")
+        if output.exists():
+            raise FileExistsError(output)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(svg_source, encoding="utf-8")
+        return output
