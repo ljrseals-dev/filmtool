@@ -150,9 +150,12 @@ def build_rendering_cue_plan(
         if all(term in folded for term in terms):
             contradictions.append(message)
             conflicted_cues.add(cue.casefold())
-    capabilities = renderer_capabilities or {}
-    if not isinstance(capabilities, Mapping):
+    if renderer_capabilities is None:
+        capabilities = {}
+    elif not isinstance(renderer_capabilities, Mapping):
         raise ValueError("renderer_capabilities must be an object")
+    else:
+        capabilities = renderer_capabilities
     declared = capabilities.get("supported_features")
     if declared is not None and (not isinstance(declared, Sequence) or isinstance(declared, (str, bytes))):
         raise ValueError("supported_features must be a sequence when declared")
@@ -264,6 +267,10 @@ def compose_visual_prompt_sections(values: Mapping[str, Any]) -> dict[str, Any]:
         "negative_constraints": ("negative_constraints",),
         "output_requirements": ("output_requirements",),
     }
+    allowed_keys = {key for group in aliases.values() for key in group}
+    unknown_keys = set(values) - allowed_keys
+    if unknown_keys:
+        raise ValueError("unknown visual prompt fields: " + ", ".join(sorted(unknown_keys)))
     sections = {}
     for section in _VISUAL_SECTIONS:
         parts = []
@@ -272,7 +279,9 @@ def compose_visual_prompt_sections(values: Mapping[str, Any]) -> dict[str, Any]:
             if value is None or value == "":
                 continue
             if isinstance(value, str):
-                parts.append(value.strip())
+                normalized = value.strip()
+                if normalized:
+                    parts.append(normalized)
             elif isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
                 if any(not isinstance(item, str) for item in value):
                     raise ValueError(f"{key} entries must be strings")
