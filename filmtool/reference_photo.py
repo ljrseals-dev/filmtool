@@ -167,22 +167,25 @@ class ReferencePhotoWorkspace:
             self._save(data)
         return dict(entry)
 
+    def _stored_photo_path(self, reference_id: str) -> Path:
+        entry = self._load()["references"].get(reference_id)
+        if not isinstance(entry, dict):
+            raise KeyError(reference_id)
+        stored = entry.get("stored_path")
+        if not isinstance(stored, str):
+            raise ValueError("stored reference path is malformed")
+        candidate = self.root / stored
+        if candidate.is_symlink():
+            raise ValueError("stored reference path must not be a symlink")
+        path = candidate.resolve()
+        if not path.is_relative_to(self.photos.resolve()) or not path.is_file():
+            raise ValueError("stored reference path is missing or unsafe")
+        return path
+
     def inspect_photo(self, reference_id: str) -> dict[str, Any]:
         """Decode and report image dimensions/format using optional Pillow."""
-        entry = self._load()["references"].get(reference_id)
-        if entry is None:
-            raise KeyError(reference_id)
-        path = (self.root / entry["stored_path"]).resolve()
-        if not path.is_relative_to(self.photos.resolve()) or path.is_symlink() or not path.is_file():
-            raise ValueError("stored reference path is missing or unsafe")
-        try:
-            from PIL import Image
-        except ImportError as exc:
-            raise RuntimeError("photo inspection requires the optional 'materials' extra (Pillow)") from exc
-        with Image.open(path) as image:
-            image.load()
-            if image.width * image.height > 40_000_000:
-                raise ValueError("image exceeds the 40-megapixel safety limit")
+        path = self._stored_photo_path(reference_id)
+        with _open_validated_image(path) as image:
             return {"id": reference_id, "format": image.format, "mode": image.mode,
                     "width": image.width, "height": image.height}
 
