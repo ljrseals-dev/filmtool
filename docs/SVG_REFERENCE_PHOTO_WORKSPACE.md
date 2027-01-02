@@ -53,7 +53,7 @@ The proportional bottom-right resize grip changes scale while preserving the
 source aspect ratio. **Perspective registration** exposes four editable
 normalized destination corners (P1–P4) for the selected layer. The renderer
 uses a projective warp to map the source rectangle into that quadrilateral;
-corner order must remain convex and non-degenerate. Reset perspective restores
+corner order must remain convex and non-degenerate. When a perspective quadrilateral is active, the desktop board displays four labeled draggable corner handles. Dragging a handle updates normalized destination coordinates and commits the result as one undoable metadata operation; invalid or degenerate quadrilaterals are rejected and the prior registration remains intact. Direct corner dragging is enabled only while the layer is unrotated and uncropped, because the current preview overlay does not yet invert those additional transforms; numeric P1–P4 controls remain available for those cases. Reset perspective restores
 the unwarped rectangle. Perspective edits are metadata-only, undoable and
 non-destructive to the imported original. This is manual four-corner
 registration, not automatic feature matching, camera calibration or lens
