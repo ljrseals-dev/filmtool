@@ -156,13 +156,22 @@ def build_rendering_cue_plan(
     declared = capabilities.get("supported_features")
     if declared is not None and (not isinstance(declared, Sequence) or isinstance(declared, (str, bytes))):
         raise ValueError("supported_features must be a sequence when declared")
-    declared_set = {str(item).casefold() for item in declared} if declared is not None else None
+    if declared is not None and any(not isinstance(item, str) or not item.strip() for item in declared):
+        raise ValueError("supported_features must contain only non-empty strings")
+    declared_set = {item.strip().casefold() for item in declared} if declared is not None else None
     selected, rejected, conditional, warnings = [], [], [], []
-    if not renderer_target:
+    if renderer_target is not None and (not isinstance(renderer_target, str) or not renderer_target.strip()):
+        raise ValueError("renderer_target must be non-empty text when supplied")
+    if renderer_target is None:
         warnings.append("Renderer target is unspecified; compatibility is unknown.")
-    elif not isinstance(renderer_target, str):
-        raise ValueError("renderer_target must be text")
     version = capabilities.get("version")
+    renderer_identity = capabilities.get("renderer", renderer_target)
+    if renderer_identity is not None and (not isinstance(renderer_identity, str) or not renderer_identity.strip()):
+        raise ValueError("renderer capability identity must be non-empty text")
+    if version is not None and (not isinstance(version, str) or not version.strip()):
+        raise ValueError("renderer version must be non-empty text when supplied")
+    if renderer_target and renderer_identity and renderer_target.casefold() != renderer_identity.casefold():
+        warnings.append("Declared renderer identity differs from renderer_target; compatibility needs review.")
     if renderer_target and not version:
         warnings.append("Renderer version is unspecified; version-dependent support is unverified.")
     for cue, category in _CUE_CATEGORY.items():
@@ -200,8 +209,6 @@ def build_rendering_cue_plan(
                 item["compatibility"] = "not_declared_supported"
                 warnings.append(f"{cue}: target capability was not declared; do not assume support.")
         bucket.append(item)
-    if capabilities and not isinstance(capabilities.get("renderer", renderer_target or ""), str):
-        raise ValueError("renderer capability identity must be text")
     assumptions = []
     if classification["label"] == "general_visual":
         assumptions.append("Intent did not match a specialist profile; general relevance priors were used.")
@@ -216,6 +223,7 @@ def build_rendering_cue_plan(
         "intent_classification": classification,
         "renderer_context": {
             "target": renderer_target,
+            "renderer": renderer_identity,
             "version": version,
             "capabilities_declared": declared_set is not None,
             "supported_features": sorted(declared_set) if declared_set is not None else [],
