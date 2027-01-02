@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Offline semantic relevance oracles for rendering-vocabulary planning. These are authored acceptance expectations, not model-generated output or proof of renderer execution.",
+  "description": "Offline semantic relevance oracles for eight distinct rendering intents. These are authored acceptance expectations, not model-generated output or proof of renderer execution.",
   "cases": [
     {
       "id": "film-render-industrial-control-panel-001",
@@ -232,6 +232,209 @@
         "Material values are supplied from measurements or explicitly labeled as estimates.",
         "Reflections are clean and reveal shape without hiding finish.",
         "Atmospheric and decorative effects are excluded unless the brief changes."
+      ]
+    },
+    {
+      "id": "film-render-documentary-photography-001",
+      "asset_type": "documentary photography",
+      "visual_intent": "A candid observational documentary photograph with natural available light, handheld camera character, honest color and an unposed human moment.",
+      "intent_dimensions": [
+        "observational_authenticity",
+        "natural_light",
+        "handheld_camera_character",
+        "unforced_composition"
+      ],
+      "required_cues": {
+        "materials": [],
+        "lighting": [],
+        "geometry": [],
+        "camera_post": [
+          "depth of field"
+        ]
+      },
+      "conditional_cues": {
+        "materials": [],
+        "lighting": [
+          "bounce light"
+        ],
+        "geometry": [],
+        "camera_post": []
+      },
+      "avoid_cues": [
+        "subsurface scattering",
+        "volumetric light",
+        "procedural clutter",
+        "unmotivated bloom"
+      ],
+      "relevance_rationale": {
+        "materials": "No synthetic material treatment is needed for a photographic documentary brief.",
+        "lighting": "Available light is primary; bounce is conditional on a real exposure or separation need.",
+        "geometry": "No added geometry cues belong in a photographic brief.",
+        "camera_post": "A restrained focus plane can preserve candid subject emphasis without manufacturing a stylized look."
+      },
+      "acceptance": [
+        "Documentary authenticity takes precedence over decorative rendering vocabulary.",
+        "Camera and lighting details remain proposals unless supplied or verified."
+      ]
+    },
+    {
+      "id": "film-render-coastal-verite-001",
+      "asset_type": "coastal vérité scene",
+      "visual_intent": "Cinema vérité coastal street-vendor photograph with handheld 35mm character, subject and soda cart on the left third, beach and sea haze as right-side negative space, candid mid-action gesture.",
+      "intent_dimensions": [
+        "left_third_subject_placement",
+        "right_side_negative_space",
+        "candid_gesture",
+        "restrained_halation"
+      ],
+      "required_cues": {
+        "materials": [],
+        "lighting": [
+          "bounce light"
+        ],
+        "geometry": [],
+        "camera_post": [
+          "depth of field"
+        ]
+      },
+      "conditional_cues": {
+        "materials": [
+          "surface imperfections"
+        ],
+        "lighting": [],
+        "geometry": [],
+        "camera_post": [
+          "subtle bloom"
+        ]
+      },
+      "avoid_cues": [
+        "centered studio portrait",
+        "volumetric light",
+        "procedural clutter",
+        "heavy bloom"
+      ],
+      "relevance_rationale": {
+        "materials": "Surface wear is conditional on the cart's visible physical condition, not a mandatory style overlay.",
+        "lighting": "Natural coastal light remains dominant; modest bounce may preserve facial detail.",
+        "geometry": "No procedural geometry is needed for a documentary still.",
+        "camera_post": "A shallow focus plane supports subject separation; bloom remains subtle and optional."
+      },
+      "acceptance": [
+        "Preserve off-center left-third placement and open right-side negative space.",
+        "Do not convert the reference into a studio or cinematic-effects checklist.",
+        "The existing coastal-verite-bloom preset remains independently reusable."
+      ]
+    },
+    {
+      "id": "film-render-architecture-environment-001",
+      "asset_type": "architectural environment",
+      "visual_intent": "Architectural visualization of a contemporary public library interior, accurate daylight bounce, readable structural rhythm, measured materials and restrained neutral color.",
+      "intent_dimensions": [
+        "architectural_proportion",
+        "daylight_distribution",
+        "material_accuracy",
+        "structural_readability"
+      ],
+      "required_cues": {
+        "materials": [
+          "PBR materials"
+        ],
+        "lighting": [
+          "HDRI lighting",
+          "bounce light"
+        ],
+        "geometry": [
+          "silhouette detail"
+        ],
+        "camera_post": [
+          "ACES tone mapping"
+        ]
+      },
+      "conditional_cues": {
+        "materials": [
+          "surface imperfections"
+        ],
+        "lighting": [
+          "ambient occlusion"
+        ],
+        "geometry": [
+          "micro-bevels"
+        ],
+        "camera_post": [
+          "depth of field"
+        ]
+      },
+      "avoid_cues": [
+        "volumetric light",
+        "subtle bloom",
+        "procedural clutter",
+        "heavy weathering"
+      ],
+      "relevance_rationale": {
+        "materials": "PBR response supports measured finish and physically plausible material variation.",
+        "lighting": "Environment and bounce light communicate daylight distribution and interior depth.",
+        "geometry": "Structural silhouette and massing matter more than ornamental micro-detail.",
+        "camera_post": "A controlled display transform supports consistent neutral presentation; verify the target pipeline."
+      },
+      "acceptance": [
+        "Lighting and exposure preserve readable architectural detail.",
+        "Geometry cues support actual structure rather than add decorative clutter.",
+        "Renderer and color-management versions are declared before compatibility claims."
+      ]
+    },
+    {
+      "id": "film-render-natural-landscape-001",
+      "asset_type": "natural landscape photography",
+      "visual_intent": "Natural landscape of a forested mountain valley at early morning, layered distant ridges, atmospheric perspective, realistic vegetation and soft directional daylight.",
+      "intent_dimensions": [
+        "natural_surface_variation",
+        "landform_silhouette",
+        "atmospheric_perspective",
+        "daylight_mood"
+      ],
+      "required_cues": {
+        "materials": [
+          "PBR materials"
+        ],
+        "lighting": [
+          "HDRI lighting"
+        ],
+        "geometry": [
+          "silhouette detail"
+        ],
+        "camera_post": [
+          "depth fog"
+        ]
+      },
+      "conditional_cues": {
+        "materials": [
+          "surface imperfections"
+        ],
+        "lighting": [
+          "volumetric light",
+          "bounce light"
+        ],
+        "geometry": [],
+        "camera_post": [
+          "depth of field"
+        ]
+      },
+      "avoid_cues": [
+        "panel seams",
+        "decals",
+        "procedural clutter",
+        "subtle bloom"
+      ],
+      "relevance_rationale": {
+        "materials": "Natural surface response should remain varied but restrained and grounded in the described vegetation and terrain.",
+        "lighting": "Broad environmental illumination supports the early-morning landscape; volumetrics require visible mist or rays.",
+        "geometry": "Landform silhouettes establish scale and layered distance without manufactured panel detail.",
+        "camera_post": "Depth fog supports atmospheric perspective only when it preserves distant ridge readability."
+      },
+      "acceptance": [
+        "Atmosphere is tied to stated weather and visibility, not added by default.",
+        "No industrial construction cues are introduced into the natural scene.",
+        "The distant landform hierarchy remains legible."
       ]
     }
   ]
