@@ -207,3 +207,27 @@ def test_perspective_projection_honors_explicit_viewport_aspect():
     wide_viewport = project_point(camera, CameraPose((0, 0, 0)),
                                   (3.6, 0, -10), aspect_ratio=2.0)
     assert wide_viewport["x_ndc"] == pytest.approx(0.75)
+
+
+def test_camera_renderer_adapter_fails_closed_without_3d_backend(tmp_path):
+    from filmtool.cinematography import CameraModel, CameraRendererAdapter
+    from filmtool.stage import StageStatus
+    adapter = CameraRendererAdapter()
+    assert adapter.capabilities()["available"] is False
+    result = adapter.render(scene={}, camera=CameraModel(36, 24, 50),
+                             pose=CameraPose((0, 0, 0)), output_path=tmp_path / "scene.mp4")
+    assert result.status is StageStatus.SKIPPED
+    assert not (tmp_path / "scene.mp4").exists()
+
+
+def test_camera_renderer_adapter_rejects_backend_without_evidence(tmp_path):
+    from filmtool.cinematography import CameraModel, CameraRendererAdapter
+    class UnverifiedBackend:
+        def camera_capabilities(self):
+            return {"supports_3d": True}
+        def render_camera_scene(self, **kwargs):
+            raise AssertionError("must not be called without evidence")
+    adapter = CameraRendererAdapter(UnverifiedBackend())
+    result = adapter.render(scene={}, camera=CameraModel(36, 24, 50),
+                             pose=CameraPose((0, 0, 0)), output_path=tmp_path / "scene.mp4")
+    assert result.status.value == "skipped"
