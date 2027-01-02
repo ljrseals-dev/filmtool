@@ -552,3 +552,59 @@ def camera_plan_stage_result(shot_plan: Mapping[str, Any]):
         capability="PLANNING_ONLY",
         renderer_executed=False,
     )
+
+
+class CameraRendererAdapter:
+    """Fail-closed adapter contract for optional real 3D camera renderers.
+
+    Filmtool's current FFmpeg timeline renderer does not implement this contract.
+    A backend must explicitly advertise 3D support and evidence before invocation.
+    """
+
+    def __init__(self, backend: Any | None = None):
+        self.backend = backend
+
+    def capabilities(self) -> dict[str, Any]:
+        if self.backend is None:
+            return {"available": False, "reason": "no 3D camera renderer is configured"}
+        capability_fn = getattr(self.backend, "camera_capabilities", None)
+        render_fn = getattr(self.backend, "render_camera_scene", None)
+        if not callable(capability_fn) or not callable(render_fn):
+            return {"available": False, "reason": "backend does not implement the camera-render contract"}
+        try:
+            declared = capability_fn()
+        except Exception as exc:
+            return {"available": False, "reason": f"backend capability probe failed: {exc}"}
+        if not isinstance(declared, Mapping):
+            return {"available": False, "reason": "backend capability record is not a mapping"}
+        evidence = declared.get("evidence")
+        if declared.get("supports_3d") is not True or not isinstance(evidence, str) or not evidence.strip():
+            return {"available": False, "reason": "backend has not supplied explicit 3D capability evidence"}
+        return {"available": True, "backend": declared.get("backend", type(self.backend).__name__),
+                "evidence": evidence, "features": list(declared.get("features", []))}
+
+    def render(self, *, scene: Any, camera: CameraModel, pose: CameraPose,
+               output_path: str | Path):
+        """Invoke a declared backend; never substitute a placeholder render."""
+        from .stage import StageResult
+        caps = self.capabilities()
+        if not caps["available"]:
+            return StageResult.skipped("camera-render", reason=caps["reason"])
+        output = Path(output_path)
+        if output.exists() or output.is_symlink():
+            return StageResult.failed("camera-render", error=f"output already exists: {output}")
+        try:
+            result = self.backend.render_camera_scene(
+                scene=scene, camera=camera, pose=pose, output_path=output
+            )
+        except Exception as exc:
+            return StageResult.failed("camera-render", error=str(exc))
+        if not isinstance(result, StageResult):
+            return StageResult.failed("camera-render", error="backend did not return a Filmtool StageResult")
+        if not result.ok:
+            return result
+        if not output.is_file() or output.stat().st_size <= 0:
+            return StageResult.failed("camera-render", error="backend reported success without a non-empty output file")
+        result.metadata.setdefault("camera_backend", caps["backend"])
+        result.metadata.setdefault("capability_evidence", caps["evidence"])
+        return result
