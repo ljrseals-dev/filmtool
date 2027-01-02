@@ -295,20 +295,26 @@ class ReferencePhotoPanel(ttk.Frame):
             return
         target = Path(destination)
         try:
-            if target.exists():
-                if not messagebox.askyesno("Replace board export?", f"Replace {target}?", parent=self):
-                    return
-                target.unlink()
-            # Export outside the project is intentionally not delegated to the workspace's
-            # project-relative API; render to a unique project path, then copy the finished PNG.
+            if target.suffix.lower() != ".png":
+                raise ValueError("reference board exports must use the .png extension")
+            if target.exists() and not messagebox.askyesno(
+                "Replace board export?", f"Replace {target}?", parent=self
+            ):
+                return
+            # Render inside the project, then publish through a sibling temporary file.
+            # An existing export remains intact unless the new copy is complete.
             relative = Path(".filmtool") / "reference-photo-previews" / f"export-{uuid.uuid4().hex}.png"
             generated = self.workspace.render_canvas(relative, width=1920, height=1080,
                                                       background=(18, 28, 44, 255))
+            temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}.tmp")
             try:
+                import os
                 import shutil
-                shutil.copyfile(generated, target)
+                shutil.copyfile(generated, temporary)
+                os.replace(temporary, target)
             finally:
                 generated.unlink(missing_ok=True)
+                temporary.unlink(missing_ok=True)
             self.status.set(f"Exported {target.name}")
             self.on_log(f"Reference board exported: {target}")
         except Exception as exc:
