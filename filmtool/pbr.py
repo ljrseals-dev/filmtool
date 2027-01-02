@@ -142,6 +142,21 @@ def allocate_texture_resolution(
     raise ValueError("texture budget is too small for the minimum supported allocation")
 
 
+def select_material_lod(distance: float, near_distance: float, mid_distance: float) -> str:
+    """Select descriptive detail tier; actual switching belongs to a renderer."""
+    values = (distance, near_distance, mid_distance)
+    if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) for value in values):
+        raise ValueError("LOD distances must be finite numbers")
+    distance, near_distance, mid_distance = map(float, values)
+    if near_distance < 0 or mid_distance <= near_distance or distance < 0:
+        raise ValueError("LOD thresholds must satisfy 0 <= near < mid and distance >= 0")
+    if distance <= near_distance:
+        return "high_detail"
+    if distance <= mid_distance:
+        return "medium_detail"
+    return "low_detail"
+
+
 @dataclass(frozen=True)
 class RendererCapabilities:
     """Explicit backend claims; all features default to unsupported."""
@@ -176,7 +191,7 @@ def resolve_render_features(
     }
 
 
-PBR_MASTER_PROMPT = (
+PBR_PRESET_ID = "photorealistic_pbr_master"\n\n\nPBR_MASTER_PROMPT = (
     "Create a photorealistic cinematic scene using physically based materials, "
     "complete PBR material properties, realistic surface imperfections, accurate "
     "roughness and metallic response, detailed normal mapping, physically plausible "
