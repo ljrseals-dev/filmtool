@@ -315,15 +315,22 @@ class ReferencePhotoWorkspace:
             if new_width * new_height > MAX_IMAGE_PIXELS:
                 raise ValueError("transformed reference exceeds the pixel safety limit")
             if (new_width, new_height) != layer.size:
-                layer = layer.resize((new_width, new_height), Image.Resampling.LANCZOS)
+                layer = layer.resize((new_width, new_height), getattr(Image, "Resampling", Image).LANCZOS)
             if rotation % 360:
-                layer = layer.rotate(-rotation, resample=Image.Resampling.BICUBIC, expand=True)
+                layer = layer.rotate(-rotation, resample=getattr(Image, "Resampling", Image).BICUBIC, expand=True)
             if layer.width * layer.height > MAX_IMAGE_PIXELS:
                 raise ValueError("rotated reference exceeds the pixel safety limit")
             if opacity < 1:
                 alpha = layer.getchannel("A").point(lambda value: round(value * opacity))
                 layer.putalpha(alpha)
-            canvas.alpha_composite(layer, dest=(round(x), round(y)))
+            dx, dy = round(x), round(y)
+            left, top = max(0, dx), max(0, dy)
+            right, bottom = min(width, dx + layer.width), min(height, dy + layer.height)
+            if left >= right or top >= bottom:
+                continue
+            visible = layer.crop((left - dx, top - dy,
+                                  right - dx, bottom - dy))
+            canvas.alpha_composite(visible, dest=(left, top))
         target = Path(destination)
         if target.is_absolute() or ".." in target.parts or target.suffix.lower() != ".png":
             raise ValueError("canvas output must be a project-relative .png path")
