@@ -7,6 +7,7 @@ or browser-grade SVG rendering.
 from __future__ import annotations
 
 import hashlib
+import math
 import json
 import os
 import re
@@ -20,6 +21,7 @@ SCHEMA_VERSION = 1
 DEFAULT_MAX_BYTES = 100 * 1024 * 1024
 SUPPORTED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"}
 SVG_NS = "http://www.w3.org/2000/svg"
+MAX_IMAGE_PIXELS = 40_000_000
 
 
 def _sha256(path: Path) -> str:
@@ -28,6 +30,23 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _open_validated_image(path: Path):
+    """Open with Pillow, enforce pixel limits before decoding pixel data."""
+    try:
+        from PIL import Image
+    except ImportError as exc:
+        raise RuntimeError("image operations require the optional 'materials' extra (Pillow)") from exc
+    image = Image.open(path)
+    try:
+        if image.width <= 0 or image.height <= 0 or image.width * image.height > MAX_IMAGE_PIXELS:
+            raise ValueError("image exceeds the configured pixel safety limit")
+        image.load()
+        return image
+    except Exception:
+        image.close()
+        raise
 
 
 def _atomic_json(path: Path, data: dict[str, Any]) -> None:
