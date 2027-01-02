@@ -30,6 +30,7 @@ class ReferencePhotoPanel(ttk.Frame):
         self._drag = None
         self._resize_drag = None
         self._crop_drag = None
+        self._alignment_guides = (None, None)
         self._updating = False
         self._undo_stack = []
         self._redo_stack = []
@@ -416,6 +417,60 @@ class ReferencePhotoPanel(ttk.Frame):
         self._drag = (reference_id, event.x, event.y,
                       float(self._vars["x"].get() or 0), float(self._vars["y"].get() or 0))
 
+    def _aligned_position(self, reference_id, x, y):
+        """Snap layer edges/centers to the board and peer-layer guides."""
+        try:
+            selected = next(item for item in self.workspace.list_references()
+                            if item["id"] == reference_id)
+            selected_info = self.workspace.inspect_photo(reference_id)
+            scale = float(selected["transform"].get("scale", 1.0))
+            width = selected_info["width"] * scale
+            height = selected_info["height"] * scale
+            tolerance = 8.0 / max(self._preview_scale, 0.0001)
+            x_anchors = [x, x + width / 2, x + width]
+            y_anchors = [y, y + height / 2, y + height]
+            x_targets = [0.0, 640.0, 1280.0]
+            y_targets = [0.0, 360.0, 720.0]
+            for item in self.workspace.list_references():
+                if item["id"] == reference_id:
+                    continue
+                info = self.workspace.inspect_photo(item["id"])
+                transform = item.get("transform", {})
+                other_scale = float(transform.get("scale", 1.0))
+                ox, oy = float(transform.get("x", 0)), float(transform.get("y", 0))
+                ow, oh = info["width"] * other_scale, info["height"] * other_scale
+                x_targets.extend((ox, ox + ow / 2, ox + ow))
+                y_targets.extend((oy, oy + oh / 2, oy + oh))
+            x_delta = min((target - anchor, target)
+                          for anchor in x_anchors for target in x_targets
+                          if abs(target - anchor) <= tolerance,
+                          key=lambda pair: abs(pair[0]), default=None)
+            y_delta = min((target - anchor, target)
+                          for anchor in y_anchors for target in y_targets
+                          if abs(target - anchor) <= tolerance,
+                          key=lambda pair: abs(pair[0]), default=None)
+            guide_x = None if x_delta is None else self._canvas_origin[0] + x_delta[1] * self._preview_scale
+            guide_y = None if y_delta is None else self._canvas_origin[1] + y_delta[1] * self._preview_scale
+            self._alignment_guides = (guide_x, guide_y)
+            return (x + (x_delta[0] if x_delta else 0),
+                    y + (y_delta[0] if y_delta else 0))
+        except Exception:
+            self._alignment_guides = (None, None)
+            return x, y
+
+    def _draw_alignment_guides(self):
+        guide_x, guide_y = self._alignment_guides
+        if guide_x is not None:
+            self.canvas.create_line(guide_x, self._canvas_origin[1],
+                                    guide_x, self._canvas_origin[1] + self._preview_size[1],
+                                    fill="#22d3ee", width=1, dash=(4, 3),
+                                    tags=("selection", "alignment-guide"))
+        if guide_y is not None:
+            self.canvas.create_line(self._canvas_origin[0], guide_y,
+                                    self._canvas_origin[0] + self._preview_size[0], guide_y,
+                                    fill="#22d3ee", width=1, dash=(4, 3),
+                                    tags=("selection", "alignment-guide"))
+
     def _drag_motion(self, event):
         if self._crop_drag is not None:
             (reference_id, corner, start_x, start_y, original,
@@ -458,6 +513,8 @@ class ReferencePhotoPanel(ttk.Frame):
         y = original_y + (event.y - start_y) / factor
         if self.snap_to_grid.get():
             x, y = round(x / 10) * 10, round(y / 10) * 10
+        else:
+            x, y = self._aligned_position(reference_id, x, y)
         self._vars["x"].set(f"{x:.2f}")
         self._vars["y"].set(f"{y:.2f}")
         self.canvas.delete("selection")
@@ -481,6 +538,7 @@ class ReferencePhotoPanel(ttk.Frame):
                                          left + width + 6, top + height + 6,
                                          fill="#60a5fa", outline="#dbeafe",
                                          tags=("selection", "resize-handle"))
+            self._draw_alignment_guides()
         except Exception:
             return
 
@@ -506,6 +564,7 @@ class ReferencePhotoPanel(ttk.Frame):
         if self._drag is None:
             return
         self._drag = None
+        self._alignment_guides = (None, None)
         self.apply_transform()
 
     def _schedule_preview(self):
