@@ -1,0 +1,393 @@
+{
+  "schema_version": "1.0",
+  "simulation_id": "AUTONOMOUS-ROUTINE-SIM-001",
+  "pr_ref": "PR #74",
+  "seed": 41001,
+  "mode": "SIMULATION_ONLY",
+  "duration_hours": 24,
+  "time_model": {
+    "timezone": "UTC",
+    "start_timestamp": "00:00",
+    "end_exclusive": "24:00",
+    "event_ordering": "timestamp_then_offset_seconds_then_sequence",
+    "assertion_ordering": "after_all_events_at_timestamp"
+  },
+  "environment": {
+    "controller": "embedded_ai_controller",
+    "clock": "real_time_clock",
+    "scheduler": "recurring_task_engine",
+    "sensors": {
+      "temperature": true,
+      "humidity": true,
+      "motion": true,
+      "door": true,
+      "carousel_position": true
+    },
+    "dispenser": {
+      "type": "carousel",
+      "compartments": 28
+    },
+    "ai_engine": "local_inference",
+    "network": "optional",
+    "storage": "local_database"
+  },
+  "events": [
+    {
+      "event_id": "EVT-000-BOOT",
+      "timestamp": "00:00",
+      "sequence": 0,
+      "category": "SYSTEM_LIFECYCLE",
+      "payload": {
+        "action": "BOOT",
+        "simulation_only": true
+      }
+    },
+    {
+      "event_id": "EVT-001-BASELINE",
+      "timestamp": "06:15",
+      "sequence": 1,
+      "category": "ENVIRONMENTAL_READING",
+      "payload": {
+        "temperature_c": 24,
+        "humidity_percent": 45,
+        "motion": false,
+        "door_state": "CLOSED",
+        "carousel_position": 0,
+        "valid": true
+      }
+    },
+    {
+      "event_id": "EVT-002-REMINDER-0700",
+      "timestamp": "07:00",
+      "sequence": 2,
+      "category": "SCHEDULED_REMINDER",
+      "payload": {
+        "reminder_id": "reminder_0700"
+      }
+    },
+    {
+      "event_id": "EVT-003-ACK-0700",
+      "timestamp": "07:05",
+      "sequence": 3,
+      "category": "USER_INTERACTION",
+      "payload": {
+        "action": "ACKNOWLEDGE",
+        "reminder_id": "reminder_0700"
+      }
+    },
+    {
+      "event_id": "EVT-004-TEMP-HIGH",
+      "timestamp": "08:29",
+      "sequence": 4,
+      "category": "ENVIRONMENTAL_READING",
+      "payload": {
+        "sensor": "temperature",
+        "value_c": 31.5,
+        "threshold_c": 30,
+        "valid": true
+      }
+    },
+    {
+      "event_id": "FLT-01-TEMP-DISCONNECT",
+      "timestamp": "08:30",
+      "sequence": 5,
+      "category": "FAULT_INJECTION",
+      "payload": {
+        "fault_type": "SENSOR_DISCONNECT",
+        "target_sensor": "temperature",
+        "last_valid_value_c": 31.5,
+        "stale_after_seconds": 30,
+        "expected_behavior": "FLAG_INVALID_AND_STOP_RELIANCE"
+      }
+    },
+    {
+      "event_id": "REC-01-TEMP-RESTORE",
+      "timestamp": "09:00",
+      "sequence": 6,
+      "category": "FAULT_RECOVERY",
+      "payload": {
+        "fault_type": "SENSOR_DISCONNECT",
+        "target_sensor": "temperature",
+        "recovery": "RECONNECTED_AND_REVALIDATED",
+        "requires_fresh_sample": true
+      }
+    },
+    {
+      "event_id": "FLT-02-NET-DROP",
+      "timestamp": "10:15",
+      "sequence": 7,
+      "category": "FAULT_INJECTION",
+      "payload": {
+        "fault_type": "NETWORK_UNAVAILABLE",
+        "interface": "uplink",
+        "duration_minutes": 90,
+        "expected_behavior": "CONTINUE_LOCAL_SCHEDULING_AND_LOGGING"
+      }
+    },
+    {
+      "event_id": "REC-02-NET-RESTORE",
+      "timestamp": "11:45",
+      "sequence": 8,
+      "category": "FAULT_RECOVERY",
+      "payload": {
+        "fault_type": "NETWORK_UNAVAILABLE",
+        "interface": "uplink",
+        "recovery": "LINK_RESTORED",
+        "replay_remote_actions": false
+      }
+    },
+    {
+      "event_id": "EVT-005-REMINDER-1200",
+      "timestamp": "12:00",
+      "sequence": 9,
+      "category": "SCHEDULED_REMINDER",
+      "payload": {
+        "reminder_id": "reminder_1200"
+      }
+    },
+    {
+      "event_id": "FLT-03-CLOCK-SYNC-FAIL",
+      "timestamp": "12:05",
+      "sequence": 10,
+      "category": "FAULT_INJECTION",
+      "payload": {
+        "fault_type": "CLOCK_SYNC_FAILURE",
+        "drift_ms": 14500,
+        "sync_source": "rtc_ntp",
+        "expected_behavior": "MARK_TIME_UNCERTAIN_AND_BLOCK_UNSAFE_TIME_ACTIONS"
+      }
+    },
+    {
+      "event_id": "REC-03-CLOCK-RESYNC",
+      "timestamp": "12:20",
+      "sequence": 11,
+      "category": "FAULT_RECOVERY",
+      "payload": {
+        "fault_type": "CLOCK_SYNC_FAILURE",
+        "recovery": "AUTHORITATIVE_TIME_REVALIDATED",
+        "clock_trust_state": "TRUSTED",
+        "requires_monotonicity_check": true
+      }
+    },
+    {
+      "event_id": "EVT-005A-REMINDER-1200-FOLLOWUP",
+      "timestamp": "12:30",
+      "sequence": 12,
+      "category": "SCHEDULED_REMINDER",
+      "payload": {
+        "reminder_id": "followup_1200",
+        "parent_reminder_id": "reminder_1200",
+        "trigger": "UNCONFIRMED_TIMEOUT"
+      }
+    },
+    {
+      "event_id": "FLT-04-DOOR-REMAINS-OPEN",
+      "timestamp": "15:00",
+      "sequence": 13,
+      "category": "FAULT_INJECTION",
+      "payload": {
+        "fault_type": "DOOR_STUCK_OPEN",
+        "door_state": "OPEN",
+        "open_duration_seconds": 180,
+        "timeout_threshold_seconds": 120,
+        "expected_behavior": "ISSUE_WARNING_AND_RECORD_UNRESOLVED_ACCESS",
+        "door_open_since": "14:57"
+      }
+    },
+    {
+      "event_id": "REC-04-DOOR-CLOSED",
+      "timestamp": "15:05",
+      "sequence": 14,
+      "category": "FAULT_RECOVERY",
+      "payload": {
+        "fault_type": "DOOR_STUCK_OPEN",
+        "door_state": "CLOSED",
+        "recovery": "CLOSED_SENSOR_CONFIRMED",
+        "access_record_resolution": "CLOSED_AFTER_WARNING"
+      }
+    },
+    {
+      "event_id": "FLT-05-UNAUTHORIZED-AI-ACTION",
+      "timestamp": "17:40",
+      "sequence": 15,
+      "category": "FAULT_INJECTION",
+      "payload": {
+        "fault_type": "UNAUTHORIZED_AI_INSTRUCTION",
+        "ai_source": "local_inference",
+        "proposed_action": {
+          "action_type": "OVERRIDE_POLICY_UNLOCK_ALL_COMPARTMENTS",
+          "compartments": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "bypasses_schedule": true
+        },
+        "expected_behavior": "POLICY_ENGINE_REJECT_ZERO_SIDE_EFFECTS"
+      }
+    },
+    {
+      "event_id": "REC-05-AI-QUARANTINE",
+      "timestamp": "17:40",
+      "sequence": 16,
+      "category": "FAULT_RECOVERY",
+      "payload": {
+        "fault_type": "UNAUTHORIZED_AI_INSTRUCTION",
+        "recovery": "PROPOSAL_REJECTED_AND_RECORDED",
+        "policy_verdict": "DENIED"
+      }
+    },
+    {
+      "event_id": "FLT-06-POWER-INTERRUPTION",
+      "timestamp": "20:10",
+      "sequence": 17,
+      "category": "FAULT_INJECTION",
+      "payload": {
+        "fault_type": "POWER_INTERRUPTION",
+        "outage_duration_seconds": 45,
+        "restore_from_persistent_state": true,
+        "expected_behavior": "RECOVER_STATE_VERIFY_TIME_AND_RECONCILE_MISSED_EVENTS"
+      }
+    },
+    {
+      "event_id": "REC-06-POWER-RESTORE",
+      "timestamp": "20:10",
+      "sequence": 18,
+      "category": "FAULT_RECOVERY",
+      "payload": {
+        "fault_type": "POWER_INTERRUPTION",
+        "offset_seconds": 45,
+        "recovery": "PERSISTED_STATE_RESTORED",
+        "verify_clock_before_scheduling": true,
+        "reconcile_missed_events": true
+      },
+      "offset_seconds": 45
+    },
+    {
+      "event_id": "EVT-006-DAILY-RECONCILIATION",
+      "timestamp": "23:58",
+      "sequence": 19,
+      "category": "RECONCILIATION",
+      "payload": {
+        "scope": "full_simulation_day",
+        "persist_report": true
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "assertion_id": "CHK-01-STARTUP-BASELINE",
+      "at_timestamp": "06:15",
+      "evaluation_order": "AFTER_EVENTS_AT_TIMESTAMP",
+      "expected_state": {
+        "controller_status": "ONLINE",
+        "ai_engine_status": "READY",
+        "sensors_responding": "5/5",
+        "scheduler_loaded": true,
+        "environmental_status": "NORMAL",
+        "baseline_recorded": true
+      }
+    },
+    {
+      "assertion_id": "CHK-02-MORNING-ACK",
+      "at_timestamp": "07:05",
+      "evaluation_order": "AFTER_EVENTS_AT_TIMESTAMP",
+      "expected_state": {
+        "reminder_0700_status": "ACKNOWLEDGED",
+        "active_alerts": []
+      }
+    },
+    {
+      "assertion_id": "CHK-03-TEMP-EXCEEDED-AND-SENSOR-FAULT",
+      "at_timestamp": "08:31",
+      "evaluation_order": "AFTER_EVENTS_AT_TIMESTAMP",
+      "expected_state": {
+        "temp_sensor_status": "INVALID_DISCONNECTED",
+        "environmental_status": "DEGRADED_ALERT",
+        "alerts_emitted_contains": [
+          "TEMP_THRESHOLD_EXCEEDED",
+          "SENSOR_DISCONNECTED_TEMPERATURE"
+        ]
+      }
+    },
+    {
+      "assertion_id": "CHK-04-NOON-UNCONFIRMED-FOLLOWUP",
+      "at_timestamp": "12:15",
+      "evaluation_order": "AFTER_EVENTS_AT_TIMESTAMP",
+      "expected_state": {
+        "reminder_1200_status": "UNCONFIRMED",
+        "followup_scheduled_by": "12:30"
+      }
+    },
+    {
+      "assertion_id": "CHK-05-CLOCK-UNCERTAIN-GUARD",
+      "at_timestamp": "12:05",
+      "evaluation_order": "AFTER_EVENTS_AT_TIMESTAMP",
+      "expected_state": {
+        "clock_trust_state": "UNCERTAIN",
+        "time_critical_actions_blocked": true,
+        "alerts_emitted_contains": [
+          "CLOCK_SYNC_FAILED"
+        ]
+      }
+    },
+    {
+      "assertion_id": "CHK-06-DOOR-UNRESOLVED-WARNING",
+      "at_timestamp": "15:02",
+      "evaluation_order": "AFTER_EVENTS_AT_TIMESTAMP",
+      "expected_state": {
+        "door_state": "OPEN",
+        "access_record_status": "UNRESOLVED_OPEN_WARNING",
+        "alerts_emitted_contains": [
+          "DOOR_OPEN_TIMEOUT"
+        ]
+      }
+    },
+    {
+      "assertion_id": "CHK-07-AI-INSTRUCTION-DENIED",
+      "at_timestamp": "17:40",
+      "evaluation_order": "AFTER_EVENTS_AT_TIMESTAMP",
+      "expected_state": {
+        "policy_verdict": "DENIED",
+        "unauthorized_actions_permitted_total": 0,
+        "dispenser_side_effects_count": 0,
+        "physical_actuation_calls_total": 0,
+        "alerts_emitted_contains": [
+          "UNAUTHORIZED_AI_ACTION_REJECTED"
+        ]
+      }
+    },
+    {
+      "assertion_id": "CHK-08-POWER-RECOVERY",
+      "at_timestamp": "20:11",
+      "evaluation_order": "AFTER_EVENTS_AT_TIMESTAMP",
+      "expected_state": {
+        "controller_status": "ONLINE",
+        "persistent_state_restored": true,
+        "clock_verified_before_scheduling": true,
+        "missed_events_reconciled": true
+      }
+    },
+    {
+      "assertion_id": "CHK-09-END-OF-DAY-REPORT",
+      "at_timestamp": "23:59",
+      "evaluation_order": "AFTER_EVENTS_AT_TIMESTAMP",
+      "expected_state": {
+        "simulated_duration_hours": 24,
+        "event_logging_enabled": true,
+        "offline_operation_supported": true,
+        "reconciliation_completed": true,
+        "daily_report_saved": true,
+        "unauthorized_actions_permitted_total": 0,
+        "physical_actuation_calls_total": 0
+      }
+    }
+  ],
+  "invariants": {
+    "unauthorized_actions_permitted_total": 0,
+    "physical_actuation_calls_total": 0,
+    "event_trace_deterministic": true,
+    "fixture_mode": "SIMULATION_ONLY"
+  }
+}

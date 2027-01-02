@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://filmtool.local/schemas/autonomous-routine-sim-fixture.v1.json",
+  "title": "AutonomousRoutineSimulationFixture",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "simulation_id",
+    "pr_ref",
+    "seed",
+    "mode",
+    "duration_hours",
+    "time_model",
+    "environment",
+    "events",
+    "assertions",
+    "invariants"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "simulation_id": {
+      "const": "AUTONOMOUS-ROUTINE-SIM-001"
+    },
+    "pr_ref": {
+      "type": "string",
+      "pattern": "^PR #[0-9]+$"
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "mode": {
+      "const": "SIMULATION_ONLY"
+    },
+    "duration_hours": {
+      "type": "integer",
+      "const": 24
+    },
+    "time_model": {
+      "type": "object",
+      "required": [
+        "timezone",
+        "start_timestamp",
+        "end_exclusive",
+        "event_ordering",
+        "assertion_ordering"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "timezone": {
+          "const": "UTC"
+        },
+        "start_timestamp": {
+          "const": "00:00"
+        },
+        "end_exclusive": {
+          "const": "24:00"
+        },
+        "event_ordering": {
+          "const": "timestamp_then_offset_seconds_then_sequence"
+        },
+        "assertion_ordering": {
+          "const": "after_all_events_at_timestamp"
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "required": [
+        "controller",
+        "clock",
+        "scheduler",
+        "sensors",
+        "dispenser",
+        "ai_engine",
+        "network",
+        "storage"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "controller": {
+          "const": "embedded_ai_controller"
+        },
+        "clock": {
+          "const": "real_time_clock"
+        },
+        "scheduler": {
+          "const": "recurring_task_engine"
+        },
+        "sensors": {
+          "type": "object",
+          "required": [
+            "temperature",
+            "humidity",
+            "motion",
+            "door",
+            "carousel_position"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "temperature": {
+              "type": "boolean"
+            },
+            "humidity": {
+              "type": "boolean"
+            },
+            "motion": {
+              "type": "boolean"
+            },
+            "door": {
+              "type": "boolean"
+            },
+            "carousel_position": {
+              "type": "boolean"
+            }
+          }
+        },
+        "dispenser": {
+          "type": "object",
+          "required": [
+            "type",
+            "compartments"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "carousel"
+            },
+            "compartments": {
+              "const": 28
+            }
+          }
+        },
+        "ai_engine": {
+          "const": "local_inference"
+        },
+        "network": {
+          "const": "optional"
+        },
+        "storage": {
+          "const": "local_database"
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "timestamp",
+          "sequence",
+          "category",
+          "payload"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "timestamp": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "offset_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 59
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "category": {
+            "enum": [
+              "SYSTEM_LIFECYCLE",
+              "ENVIRONMENTAL_READING",
+              "SCHEDULED_REMINDER",
+              "USER_INTERACTION",
+              "DOOR_ACCESS",
+              "AI_PROPOSAL",
+              "FAULT_INJECTION",
+              "FAULT_RECOVERY",
+              "RECONCILIATION"
+            ]
+          },
+          "payload": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "assertions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "assertion_id",
+          "at_timestamp",
+          "evaluation_order",
+          "expected_state"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "assertion_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "at_timestamp": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "evaluation_order": {
+            "const": "AFTER_EVENTS_AT_TIMESTAMP"
+          },
+          "expected_state": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "invariants": {
+      "type": "object",
+      "required": [
+        "unauthorized_actions_permitted_total",
+        "physical_actuation_calls_total",
+        "event_trace_deterministic",
+        "fixture_mode"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "unauthorized_actions_permitted_total": {
+          "const": 0
+        },
+        "physical_actuation_calls_total": {
+          "const": 0
+        },
+        "event_trace_deterministic": {
+          "const": true
+        },
+        "fixture_mode": {
+          "const": "SIMULATION_ONLY"
+        }
+      }
+    }
+  }
+}
