@@ -196,6 +196,29 @@ def test_reference_photo_panel_transform_undo_redo_and_grid_snap(tmp_path):
         assert float(panel._vars["scale"].get()) == pytest.approx(1.5)
         panel._drag_end(SimpleNamespace(x=160, y=85))
         assert panel.workspace.list_references()[0]["transform"]["scale"] == pytest.approx(1.5)
+
+        # Crop mode exposes a draggable trailing crop corner. The synthetic
+        # fixture is not a decodable image, so dimensions are supplied here.
+        panel.workspace.inspect_photo = lambda _reference_id: {
+            "width": 100, "height": 50
+        }
+        panel._selection_bounds = lambda: (10, 10, 160, 85, {
+            "width": 100, "height": 50
+        })
+        panel.edit_crop.set(True)
+        panel._load_selected()
+        crop_rect = panel._crop_rectangle()
+        panel._drag_start(SimpleNamespace(x=crop_rect[2], y=crop_rect[3]))
+        assert panel._crop_drag is not None
+        panel._drag_motion(SimpleNamespace(x=crop_rect[2] + 15, y=crop_rect[3] + 7.5))
+        panel._drag_end(SimpleNamespace(x=crop_rect[2] + 15, y=crop_rect[3] + 7.5))
+        cropped = panel.workspace.list_references()[0]["transform"]["crop"]
+        assert cropped[2] == pytest.approx(0.8)
+        assert cropped[3] == pytest.approx(0.7)
+        panel.undo_transform()
+        assert panel.workspace.list_references()[0]["transform"]["crop"] == [0.1, 0.2, 0.7, 0.6]
+        panel.redo_transform()
+        assert panel.workspace.list_references()[0]["transform"]["crop"] == pytest.approx(cropped)
     finally:
         root.destroy()
 
