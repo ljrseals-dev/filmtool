@@ -73,3 +73,29 @@ shallow-DOF intent, naturalistic color and restrained film texture.
 Run `python -m pytest tests/test_cinematography.py -q`. The tests exercise catalog
 integrity, optics, invalid configurations, rig limitations, quaternion
 interpolation, shot planning, preset composition and project metadata persistence.
+
+
+## Virtual camera mathematics (continuation)
+
+The virtual-camera API uses a right-handed world convention with camera-local
+`+X` right, `+Y` up and `-Z` forward. Quaternions are `(w, x, y, z)`.
+Projection matrices are row-major OpenGL-style matrices with normalized depth
+in `[-1, 1]`.
+
+`CameraModel` validates sensor dimensions, focal length and near/far planes.
+`project_point` transforms world points into camera space and reports image
+coordinates plus whether a point lies within the camera frustum. Perspective and
+orthographic projection are supported. Anamorphic squeeze changes horizontal
+coverage only. The viewport aspect ratio can be supplied explicitly.
+
+`look_at_pose`, `dolly_pose` and `orbit_pose` provide deterministic camera
+placement helpers. `deterministic_handheld_pose` creates seeded procedural
+motion; it is a lightweight repeatable shake model, not measured physical
+operator motion. Camera-path collision detection and scene occlusion remain
+unavailable without a geometry backend.
+
+OTIO clip metadata can be attached with `attach_clip_camera_setup` and read with
+`read_clip_camera_setup`. This stores data under the namespaced
+`clip.metadata["filmtool"]["camera_setup"]` key and does not alter clip timing.
+Projects also expose `set_camera_setup` and `get_camera_setup`; use the existing
+`Project.save()` call to persist metadata in the existing project JSON snapshot.
