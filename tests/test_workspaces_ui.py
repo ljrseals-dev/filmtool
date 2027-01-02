@@ -143,6 +143,7 @@ def test_filmtool_branding_and_dark_theme_are_applied(tmp_path):
 
 
 def test_reference_photo_alignment_guides_snap_to_peer_layer_edges():
+    from types import SimpleNamespace
     from filmtool_ui.reference_photos import ReferencePhotoPanel
 
     panel = object.__new__(ReferencePhotoPanel)
