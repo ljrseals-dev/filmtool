@@ -37,3 +37,24 @@ camera settings, renderer features, or scene facts.
 
 All outputs are advisory. No render, edit, export, upload, deletion, or
 overwrite operation is performed.
+
+## Reusable presets
+
+The `filmtool.presets` module loads the packaged JSON presets by allowlisted ID
+and validates required fields, template references, provenance, and the
+non-execution boundary. The current presets are `coastal_verite_bloom`,
+`architectural_daylight`, `studio_product_accuracy`, and
+`natural_landscape_morning`. The coastal preset retains its own composition,
+35mm optics and restrained bloom controls; those requirements do not leak into
+the other looks. Wheel packaging includes the preset resources and CI checks
+that all four load from a clean installation.
+
+Example:
+
+```python
+from filmtool.presets import list_prompt_presets, load_prompt_preset
+
+for preset_id in list_prompt_presets():
+    preset = load_prompt_preset(preset_id)
+    print(preset["display_name"])
+```
