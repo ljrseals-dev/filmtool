@@ -214,6 +214,12 @@ def build_rendering_cue_plan(
     return {
         "schema_version": 1,
         "intent_classification": classification,
+        "renderer_context": {
+            "target": renderer_target,
+            "version": version,
+            "capabilities_declared": declared_set is not None,
+            "supported_features": sorted(declared_set) if declared_set is not None else [],
+        },
         "selected_cues": selected,
         "rejected_cues": rejected,
         "conditional_cues": conditional,
