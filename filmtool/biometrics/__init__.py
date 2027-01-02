@@ -9,11 +9,17 @@ from .core import (
 from .provenance import EvidenceLedger, IntegrityStatus
 from .storage import AesGcmCipher, SQLiteBiometricStore, TemplateCipher
 from .signing import Ed25519CheckpointSigner, verify_checkpoint
+from .review import (
+    ReviewDecision, ReviewDecisionKind, ReviewerAuthorization,
+    record_human_review, verification_digest,
+)
 
 __all__ = [
     "AesGcmCipher", "BiometricProvider", "ConsentRecord", "EnrollmentRecord",
     "EvidenceLedger", "IntegrityStatus", "MatchThresholds", "ResultState",
     "SQLiteBiometricStore", "TemplateCipher", "VerificationRecord",
     "Ed25519CheckpointSigner", "verify_checkpoint",
-    "VerificationService", "VerificationStatus",
+    "VerificationService", "VerificationStatus", "ReviewDecision",
+    "ReviewDecisionKind", "ReviewerAuthorization", "record_human_review",
+    "verification_digest",
 ]
