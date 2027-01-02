@@ -88,6 +88,10 @@ def _warp_perspective(layer, quad: list[list[float]]):
         raise ValueError("perspective output exceeds supported dimensions")
     local_points = [(x - left, y - top) for x, y in destination]
     coefficients = _solve_projective_coefficients(local_points)
+    coefficients = (coefficients[0] * width, coefficients[1] * width,
+                    coefficients[2] * width, coefficients[3] * height,
+                    coefficients[4] * height, coefficients[5] * height,
+                    coefficients[6], coefficients[7])
     transform = getattr(Image, "Transform", Image).PERSPECTIVE
     resampling = getattr(Image, "Resampling", Image).BICUBIC
     warped = layer.transform((output_width, output_height), transform, coefficients,
