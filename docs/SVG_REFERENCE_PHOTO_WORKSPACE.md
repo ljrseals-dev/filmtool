@@ -111,3 +111,8 @@ Install the optional image dependency with `pip install -e '.[materials]'`.
 The renderer exports PNG only, refuses to overwrite existing files, and clips
 layers to the canvas bounds. Coordinates are pixel-based; negative positions
 are allowed for intentional off-canvas placement.
+
+
+## Explorer thumbnail preview
+
+The media inspector displays an existing generated thumbnail when available. Thumbnail generation remains explicit; missing files and unavailable optional Pillow support are shown as clear preview states rather than blocking asset browsing.
