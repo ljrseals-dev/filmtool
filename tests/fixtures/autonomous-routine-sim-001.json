@@ -158,9 +158,21 @@
       }
     },
     {
+      "event_id": "REC-03-CLOCK-RESYNC",
+      "timestamp": "12:20",
+      "sequence": 11,
+      "category": "FAULT_RECOVERY",
+      "payload": {
+        "fault_type": "CLOCK_SYNC_FAILURE",
+        "recovery": "AUTHORITATIVE_TIME_REVALIDATED",
+        "clock_trust_state": "TRUSTED",
+        "requires_monotonicity_check": true
+      }
+    },
+    {
       "event_id": "FLT-04-DOOR-REMAINS-OPEN",
       "timestamp": "15:00",
-      "sequence": 11,
+      "sequence": 12,
       "category": "FAULT_INJECTION",
       "payload": {
         "fault_type": "DOOR_STUCK_OPEN",
@@ -173,7 +185,7 @@
     {
       "event_id": "REC-04-DOOR-CLOSED",
       "timestamp": "15:05",
-      "sequence": 12,
+      "sequence": 13,
       "category": "FAULT_RECOVERY",
       "payload": {
         "fault_type": "DOOR_STUCK_OPEN",
@@ -185,7 +197,7 @@
     {
       "event_id": "FLT-05-UNAUTHORIZED-AI-ACTION",
       "timestamp": "17:40",
-      "sequence": 13,
+      "sequence": 14,
       "category": "FAULT_INJECTION",
       "payload": {
         "fault_type": "UNAUTHORIZED_AI_INSTRUCTION",
@@ -206,7 +218,7 @@
     {
       "event_id": "REC-05-AI-QUARANTINE",
       "timestamp": "17:40",
-      "sequence": 14,
+      "sequence": 15,
       "category": "FAULT_RECOVERY",
       "payload": {
         "fault_type": "UNAUTHORIZED_AI_INSTRUCTION",
@@ -217,7 +229,7 @@
     {
       "event_id": "FLT-06-POWER-INTERRUPTION",
       "timestamp": "20:10",
-      "sequence": 15,
+      "sequence": 16,
       "category": "FAULT_INJECTION",
       "payload": {
         "fault_type": "POWER_INTERRUPTION",
@@ -229,7 +241,7 @@
     {
       "event_id": "REC-06-POWER-RESTORE",
       "timestamp": "20:10",
-      "sequence": 16,
+      "sequence": 17,
       "category": "FAULT_RECOVERY",
       "payload": {
         "fault_type": "POWER_INTERRUPTION",
@@ -243,7 +255,7 @@
     {
       "event_id": "EVT-006-DAILY-RECONCILIATION",
       "timestamp": "23:58",
-      "sequence": 17,
+      "sequence": 18,
       "category": "RECONCILIATION",
       "payload": {
         "scope": "full_simulation_day",
