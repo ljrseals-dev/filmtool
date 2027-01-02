@@ -379,7 +379,8 @@
       "acceptance": [
         "Lighting and exposure preserve readable architectural detail.",
         "Geometry cues support actual structure rather than add decorative clutter.",
-        "Renderer and color-management versions are declared before compatibility claims."
+        "Renderer and color-management versions are declared before compatibility claims.",
+        "Unverified renderer features are not claimed."
       ]
     },
     {
@@ -434,7 +435,8 @@
       "acceptance": [
         "Atmosphere is tied to stated weather and visibility, not added by default.",
         "No industrial construction cues are introduced into the natural scene.",
-        "The distant landform hierarchy remains legible."
+        "The distant landform hierarchy remains legible.",
+        "Atmospheric effects remain conditional on visible haze."
       ]
     }
   ]
