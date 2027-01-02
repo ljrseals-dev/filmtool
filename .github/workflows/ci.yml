@@ -143,6 +143,20 @@ jobs:
           pip install -e ".[whisper]"
           python -c "import faster_whisper, filmtool.captions"
 
+
+  biometrics-extra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install biometric cryptography extra
+        run: pip install -e ".[biometrics,dev]"
+      - name: Test biometric encryption and signed provenance checkpoints
+        run: python -m pytest tests/test_biometrics.py -v --tb=short
+
   materials-extra:
     runs-on: ubuntu-latest
     timeout-minutes: 10

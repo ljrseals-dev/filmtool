@@ -204,7 +204,6 @@ def test_ed25519_checkpoint_signature_and_tamper_detection():
         encoding=serialization.Encoding.Raw,
         format=serialization.PublicFormat.Raw,
     )
-    ledger = EvidenceLedger("unused-test-ledger.jsonl")
     # Use a temporary path rather than any user evidence.
     import tempfile
     with tempfile.TemporaryDirectory() as directory:
