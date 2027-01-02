@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0.0",
+  "id": "architectural_daylight",
+  "display_name": "Architectural Daylight",
+  "template_id": "rendering-vocabulary",
+  "intent": "Architectural visualization with measured materials, readable structure and physically plausible daylight distribution.",
+  "positive_prompt": "Architectural visualization, accurate building proportions, physically based surface response, measured neutral material values, broad HDRI environment, natural daylight bounce, legible structural rhythm, restrained ambient occlusion only where it supports contact, controlled verticals, neutral color pipeline, clean composition, realistic exposure.",
+  "negative_prompt": "unverified renderer features, excessive bloom, volumetric effects without visible atmosphere, procedural clutter, heavy weathering, distorted verticals, exaggerated wide-angle perspective, oversaturated color, crushed shadow detail.",
+  "camera_optics": {
+    "lens": "24-35mm architectural perspective",
+    "aperture": "f/8-f/11 equivalent where applicable",
+    "camera_angle": "level camera; corrected verticals",
+    "note": "Optical values are descriptive suggestions, not verified capture settings."
+  },
+  "composition": {
+    "method": "architectural massing and structural rhythm",
+    "subject_placement": "building or interior volumes arranged to preserve spatial hierarchy",
+    "negative_space": "retain circulation and view corridors",
+    "behavior": "prioritize truthful proportions and readable spatial relationships"
+  },
+  "look_controls": {
+    "daylight_balance": "high",
+    "material_accuracy": "high",
+    "ambient_occlusion": "conditional",
+    "bloom": "disabled_by_default"
+  },
+  "control_mapping": "Map only to renderer and camera controls declared by the target application; do not infer support from its name.",
+  "execution_boundary": {
+    "generate": false,
+    "edit": false,
+    "render": false,
+    "export": false,
+    "upload": false,
+    "delete": false,
+    "overwrite": false,
+    "requires_explicit_user_approval": true
+  },
+  "provenance": "Filmtool original preset, authored for reusable architectural daylight visualization."
+}
