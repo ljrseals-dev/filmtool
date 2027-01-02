@@ -140,11 +140,11 @@
       "fault",
       "blocked",
       "recovered",
-      "monitoring",
       "observed",
       "observed",
       "observed",
-      "acknowledged"
+      "acknowledged",
+      "monitoring"
     ],
     "final_state": {
       "controller": "online",
