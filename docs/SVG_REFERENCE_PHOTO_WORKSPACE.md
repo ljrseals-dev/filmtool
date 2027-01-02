@@ -24,16 +24,30 @@ The original bytes are never rewritten by transform updates.
 
 ## Explicit limitations
 
-The canvas compositor is a headless raster preview API, not yet an interactive
-visual editor. It applies crop, scale, clockwise rotation, opacity and x/y
-placement in explicit layer order, with bounded dimensions and no silent output
-overwrite. It does not yet provide EXIF inspection, color sampling,
+The package API includes a headless raster compositor. The optional Tkinter desktop shell now adds a Reference Photos tab with project-bound import, layer selection, drag-to-position, numeric x/y/scale/rotation/opacity controls, centering, live PNG preview and explicit PNG export. The desktop shell is installed separately with `pip install -e ./ui`; Pillow improves preview scaling but is not required for the core board (Tk's PNG loader is used when Pillow is absent). The compositor applies crop, scale, clockwise rotation, opacity and x/y placement in explicit layer order, with bounded dimensions and no silent output overwrite. It does not yet provide EXIF inspection, color sampling,
 photo registration system, semantic vector tracer, SVG rasterizer or cinematic
 image-effects engine. Image import is extension- and size-gated; actual format
 validation occurs only when the optional Pillow-backed inspection, palette or
 tracing operation is used. Pixel dimensions are checked before pixel decoding. Silhouette processing
 is capped at one million working pixels and one hundred thousand row runs.
 Silhouette output is a thresholded row-run approximation, not contour fitting.
+
+## Desktop reference-photo board
+
+Open a Filmtool project, then select **Reference Photos** in the desktop
+workspace. Import one or more still images; each source is stored by content
+hash under the project reference directory. Select a layer to edit its
+position, scale, clockwise rotation and opacity. Drag on the board to adjust
+the selected layer's x/y position; use **Center selected** for a quick
+placement reset. **Export board PNG** writes a 1920×1080 composite and asks
+before replacing an existing export. The export is first rendered to a
+project-local temporary path and published only after the copy succeeds.
+
+The board preview is a fixed 1280×720 composition. Selection outlines are
+placement guides, not pixel-accurate rotated/cropped hit regions. Crop editing,
+resize handles, perspective registration, snapping/alignment guides, undo/redo
+and interactive SVG annotation remain future work. The UI is a Tkinter desktop
+component, not a browser editor.
 
 ## svgpp2 evaluation
 
