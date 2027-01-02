@@ -15,6 +15,7 @@ The original bytes are never rewritten by transform updates.
 - Persist label, original filename, SHA-256, stored path and editable transform
   metadata (position, scale, rotation, opacity and crop).
 - Create project-relative editable SVG annotation documents.
+- Composite transformed reference photos into a transparent or solid RGBA PNG canvas, preserving originals and manifest transforms.
 - Inspect decoded image dimensions, format and color mode (optional Pillow).
 - Extract a bounded dominant-color palette (optional Pillow).
 - Generate an editable row-run silhouette SVG approximation with threshold and width controls (optional Pillow).
@@ -23,7 +24,10 @@ The original bytes are never rewritten by transform updates.
 
 ## Explicit limitations
 
-This is not yet a visual reference canvas, EXIF inspector, color sampler,
+The canvas compositor is a headless raster preview API, not yet an interactive
+visual editor. It applies crop, scale, clockwise rotation, opacity and x/y
+placement in explicit layer order, with bounded dimensions and no silent output
+overwrite. It does not yet provide EXIF inspection, color sampling,
 photo registration system, semantic vector tracer, SVG rasterizer or cinematic
 image-effects engine. Image import is extension- and size-gated; actual format
 validation occurs only when the optional Pillow-backed inspection, palette or
@@ -52,7 +56,8 @@ subject to applicable rights and licensing review.
 
 ## Validation
 
-The module tests cover byte preservation, manifest transforms, bounded imports,
+The module tests cover byte preservation, manifest transforms, canvas compositing,
+alpha handling, bounded imports,
 SVG active-content rejection, transparent-pixel silhouette handling and
 project-relative annotation paths. GitHub Actions is the authoritative CI
 record; local test execution must be reported separately.
