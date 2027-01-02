@@ -29,10 +29,12 @@ class ReferencePhotoPanel(ttk.Frame):
         self._canvas_origin = (0, 0)
         self._drag = None
         self._resize_drag = None
+        self._crop_drag = None
         self._updating = False
         self._undo_stack = []
         self._redo_stack = []
         self.snap_to_grid = tk.BooleanVar(value=False)
+        self.edit_crop = tk.BooleanVar(value=False)
         self._crop_vars = {
             "x": tk.StringVar(value="0"),
             "y": tk.StringVar(value="0"),
