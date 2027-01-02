@@ -140,3 +140,39 @@ def test_filmtool_branding_and_dark_theme_are_applied(tmp_path):
         assert len(app.workspace.tabs()) == 8
     finally:
         root.destroy()
+
+def test_reference_photo_panel_transform_undo_redo_and_grid_snap(tmp_path):
+    from types import SimpleNamespace
+    from filmtool_ui.reference_photos import ReferencePhotoPanel
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        project = Project.create(tmp_path / "reference-photo-ui")
+        panel = ReferencePhotoPanel(root)
+        panel.pack(fill="both", expand=True)
+        panel.set_project(project)
+        source = tmp_path / "synthetic.png"
+        source.write_bytes(b"synthetic-image-bytes")
+        entry = panel.workspace.import_photo(source)
+        panel.refresh()
+
+        panel._update_transform(entry["id"], x=27, y=13)
+        assert panel.workspace.list_references()[0]["transform"]["x"] == 27
+        panel.undo_transform()
+        restored = panel.workspace.list_references()[0]["transform"]
+        assert restored["x"] == 0
+        assert restored["y"] == 0
+        panel.redo_transform()
+        assert panel.workspace.list_references()[0]["transform"]["x"] == 27
+
+        panel.snap_to_grid.set(True)
+        panel._drag = (entry["id"], 0, 0, 27, 13)
+        panel._drag_motion(SimpleNamespace(x=6, y=8))
+        assert panel._vars["x"].get() == "30.00"
+        assert panel._vars["y"].get() == "20.00"
+        panel._drag_end(SimpleNamespace(x=6, y=8))
+        assert panel.workspace.list_references()[0]["transform"]["x"] == 30
+    finally:
+        root.destroy()
+
