@@ -397,6 +397,7 @@ class ReferencePhotoPanel(ttk.Frame):
             except Exception:
                 pass
             self._crop_drag = None
+            return
         try:
             bounds = self._selection_bounds()
             if bounds is not None:
