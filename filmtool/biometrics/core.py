@@ -278,10 +278,3 @@ class VerificationService:
                                 "deleted_at": datetime.now(timezone.utc).isoformat()})
         return deleted
 
-    def record_review(self, *, actor_id: str, verification_id: str, decision: str) -> None:
-        if decision not in {"CONFIRM", "DECLINE", "APPEAL"}:
-            raise ValueError("unsupported reviewer decision")
-        # Review records are intentionally delegated to an explicit append-only audit event.
-        self.ledger.append({"event_type": "biometric.human_review",
-                            "verification_id": verification_id, "reviewer_id": actor_id,
-                            "decision": decision, "reviewed_at": datetime.now(timezone.utc).isoformat()})
