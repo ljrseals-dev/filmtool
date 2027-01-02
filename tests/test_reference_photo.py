@@ -23,7 +23,7 @@ def test_transform_is_non_destructive_and_bounded(tmp_path):
     workspace = ReferencePhotoWorkspace(tmp_path / "project")
     entry = workspace.import_photo(source)
     workspace.update_transform(entry["id"], x=12, opacity=0.4, scale=1.25)
-    assert (tmp_path / entry["stored_path"]).read_bytes() == b"photo"
+    assert (workspace.root / entry["stored_path"]).read_bytes() == b"photo"
     assert workspace.list_references()[0]["transform"]["opacity"] == 0.4
     with pytest.raises(ValueError):
         workspace.update_transform(entry["id"], opacity=2)
