@@ -14,7 +14,10 @@ The original bytes are never rewritten by transform updates.
 - Enforce a configurable byte-size ceiling.
 - Persist label, original filename, SHA-256, stored path and editable transform
   metadata (position, scale, rotation, opacity and crop).
-- Create project-relative editable SVG annotation documents.\n- Inspect decoded image dimensions, format and color mode (optional Pillow).\n- Extract a bounded dominant-color palette (optional Pillow).\n- Generate an editable row-run silhouette SVG approximation with threshold and width controls (optional Pillow).
+- Create project-relative editable SVG annotation documents.
+- Inspect decoded image dimensions, format and color mode (optional Pillow).
+- Extract a bounded dominant-color palette (optional Pillow).
+- Generate an editable row-run silhouette SVG approximation with threshold and width controls (optional Pillow).
 - Reject DTD/entity declarations, active SVG elements, event handlers and
   external resource URLs in annotation SVG.
 
@@ -24,7 +27,8 @@ This is not yet a visual reference canvas, EXIF inspector, color sampler,
 photo registration system, semantic vector tracer, SVG rasterizer or cinematic
 image-effects engine. Image import is extension- and size-gated; actual format
 validation occurs only when the optional Pillow-backed inspection, palette or
-tracing operation is used. Pixel dimensions are checked before pixel decoding.
+tracing operation is used. Pixel dimensions are checked before pixel decoding. Silhouette processing
+is capped at one million working pixels and one hundred thousand row runs.
 Silhouette output is a thresholded row-run approximation, not contour fitting.
 
 ## svgpp2 evaluation
@@ -42,8 +46,8 @@ verified, so svgpp2 is not vendored or enabled by this change.
 SVG is treated as untrusted text. The validator rejects active elements,
 CSS/style blocks, embedded image/media, event handlers and external resource
 references. This is a deliberately restricted SVG subset, not a complete SVG
-security certification or a substitute for process isolation. SHA-256 records byte identity, not
-authorship, rights, authenticity or factual truth. Imported media remains
+security certification or a substitute for process isolation. SHA-256
+records byte identity, not authorship, rights, authenticity or factual truth. Imported media remains
 subject to applicable rights and licensing review.
 
 ## Validation
