@@ -332,10 +332,12 @@ class ReferencePhotoPanel(ttk.Frame):
         transform = item["transform"]
         current = crop if crop is not None else (transform.get("crop") or (0.0, 0.0, 1.0, 1.0))
         scale = float(transform.get("scale", 1.0)) * self._preview_scale
-        return (x1 + current[0] * info["width"] * scale,
-                y1 + current[1] * info["height"] * scale,
-                x1 + (current[0] + current[2]) * info["width"] * scale,
-                y1 + (current[1] + current[3]) * info["height"] * scale)
+        # The compositor anchors the cropped result at the layer's x/y position.
+        # The crop overlay therefore starts at that origin; its size is the
+        # normalized crop size multiplied by the original image dimensions.
+        return (x1, y1,
+                x1 + current[2] * info["width"] * scale,
+                y1 + current[3] * info["height"] * scale)
 
     def _draw_crop_overlay(self, crop=None):
         rect = self._crop_rectangle(crop)
