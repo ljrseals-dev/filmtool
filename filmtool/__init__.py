@@ -35,9 +35,10 @@ from .colorization_adapter import ColorizationAdapter, CallableColorizerAdapter,
 from .neural_lut_predictor import FrameAnalysis, Prediction, PredictorAdapter, NeuralLutPredictor, CubeLUT, analyze_frame, generate_lut
 from .neural_lut_adapter import NeuralLutAdapter, NeuralLutTrainingResult, TrainingPair
 from .neural_bokeh_adapter import NeuralBokehAdapter, BokehSettings, BokehSequenceResult
+from .reference_photo import ReferencePhotoWorkspace, validate_svg
 
 __all__ = [
-    "CuSolverRGBFitter",
+    "CuSolverRGBFitter", "ReferencePhotoWorkspace", "validate_svg",
     "FrameAnalysis", "Prediction", "PredictorAdapter",
     "GradeSettings", "grading_preset", "set_timeline_grade", "clear_timeline_grade", "timeline_grade", "suggest_scene_grade",
     "ColorizationAdapter", "CallableColorizerAdapter", "ColorizationResult", "colorize_frames",
