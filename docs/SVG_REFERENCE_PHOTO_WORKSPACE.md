@@ -20,11 +20,12 @@ The original bytes are never rewritten by transform updates.
 
 ## Explicit limitations
 
-This is not yet a visual reference canvas, image decoder, EXIF inspector,
-color sampler, photo registration system, vector tracer, SVG rasterizer or
-cinematic image-effects engine. Image dimensions and actual file format are
-not decoded in this slice. Extension checks are not content validation.
-SVG support is intentionally narrower than browser SVG.
+This is not yet a visual reference canvas, EXIF inspector, color sampler,
+photo registration system, semantic vector tracer, SVG rasterizer or cinematic
+image-effects engine. Image import is extension- and size-gated; actual format
+validation occurs only when the optional Pillow-backed inspection, palette or
+tracing operation is used. Pixel dimensions are checked before pixel decoding.
+Silhouette output is a thresholded row-run approximation, not contour fitting.
 
 ## svgpp2 evaluation
 
@@ -38,13 +39,16 @@ verified, so svgpp2 is not vendored or enabled by this change.
 
 ## Security and provenance
 
-SVG is treated as untrusted text. This validator is a defensive first layer,
-not a complete SVG security certification. SHA-256 records byte identity, not
+SVG is treated as untrusted text. The validator rejects active elements,
+CSS/style blocks, embedded image/media, event handlers and external resource
+references. This is a deliberately restricted SVG subset, not a complete SVG
+security certification or a substitute for process isolation. SHA-256 records byte identity, not
 authorship, rights, authenticity or factual truth. Imported media remains
 subject to applicable rights and licensing review.
 
 ## Validation
 
 The module tests cover byte preservation, manifest transforms, bounded imports,
-SVG active-content rejection and project-relative annotation paths. Execution
-status is recorded by CI; local execution must be reported separately.
+SVG active-content rejection, transparent-pixel silhouette handling and
+project-relative annotation paths. GitHub Actions is the authoritative CI
+record; local test execution must be reported separately.
