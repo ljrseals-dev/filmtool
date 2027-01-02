@@ -199,9 +199,10 @@ def build_pbr_prompt(
     if not isinstance(scene_description, str) or not scene_description.strip():
         raise ValueError("scene_description must be non-empty")
     selected = quality_profile(profile)
-    material_data = [item.to_dict() for item in materials]
-    if any(not isinstance(item, PBRMaterial) for item in materials):
+    material_items = tuple(materials)
+    if any(not isinstance(item, PBRMaterial) for item in material_items):
         raise ValueError("materials must contain PBRMaterial instances")
+    material_data = [item.to_dict() for item in material_items]
     requested = []
     if selected.pom:
         requested.append("pom")
