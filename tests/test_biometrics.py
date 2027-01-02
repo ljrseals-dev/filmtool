@@ -149,8 +149,11 @@ def test_scores_near_decision_boundaries_require_review(tmp_path):
                                 purpose="personal-verification", sample=b"A",
                                 capture_source="fixture", captured_at="2027-01-02T00:00:00Z",
                                 synthetic=True)
-    # The test provider returns 0.1 for a non-matching sample; this is near the
-    # configured reject boundary and must be escalated rather than auto-decided.
+    class NearBoundaryProvider(SyntheticProvider):
+        def compare(self, enrolled_template, verification_sample):
+            return 0.19
+    service.provider = NearBoundaryProvider()
+    # A score near the configured reject boundary must be escalated.
     result = service.verify(actor_id="actor-1", subject_id="subject-1",
                             enrollment_id=enrollment.enrollment_id, consent_id="c1",
                             purpose="personal-verification", sample=b"B",
