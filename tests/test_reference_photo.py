@@ -145,6 +145,39 @@ def test_canvas_composites_transformed_reference_without_mutating_source(tmp_pat
         workspace.render_canvas("previews/board.png", width=32, height=24)
 
 
+
+def test_perspective_registration_warps_layer_without_mutating_original(tmp_path):
+    image_module = pytest.importorskip("PIL.Image")
+    source = tmp_path / "perspective.png"
+    image_module.new("RGBA", (20, 20), (220, 30, 10, 255)).save(source)
+    workspace = ReferencePhotoWorkspace(tmp_path / "project")
+    entry = workspace.import_photo(source)
+    original = source.read_bytes()
+    quad = [[0.1, 0.0], [0.9, 0.1], [1.0, 0.9], [0.0, 1.0]]
+    workspace.update_transform(entry["id"], perspective_quad=quad)
+    output = workspace.render_canvas("perspective/registered.png", width=32, height=32)
+    with image_module.open(output) as rendered:
+        assert rendered.size == (32, 32)
+        assert rendered.getchannel("A").getbbox() is not None
+    assert source.read_bytes() == original
+    assert (workspace.root / entry["stored_path"]).read_bytes() == original
+    assert workspace.list_references()[0]["transform"]["perspective_quad"] == quad
+
+
+def test_perspective_registration_rejects_invalid_quadrilaterals(tmp_path):
+    source = tmp_path / "perspective.png"
+    source.write_bytes(b"image")
+    workspace = ReferencePhotoWorkspace(tmp_path / "project")
+    entry = workspace.import_photo(source)
+    for quad in (
+        [[0, 0], [1, 1], [0, 1], [1, 0]],
+        [[0, 0], [1, 0], [0.5, 0.2], [0, 1]],
+        [[0, 0], [1, 0], [1, 1], [0, float("inf")]],
+    ):
+        with pytest.raises(ValueError):
+            workspace.update_transform(entry["id"], perspective_quad=quad)
+
+
 def test_canvas_rejects_invalid_dimensions_and_background(tmp_path):
     pytest.importorskip("PIL.Image")
     workspace = ReferencePhotoWorkspace(tmp_path / "project")
