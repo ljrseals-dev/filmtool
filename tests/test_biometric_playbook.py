@@ -40,3 +40,20 @@ def test_prompt_rejects_invalid_threshold(threshold):
             "reference_record_id": "e1",
             "threshold": threshold,
         })
+
+def test_prompt_rejects_unbounded_or_path_like_identifiers():
+    with pytest.raises(ValueError):
+        build_biometric_provenance_prompt({
+            "consent_record_id": "c1",
+            "reference_record_id": "e1",
+            "workflow_id": "/private/biometric/sample.bin",
+        })
+
+
+def test_prompt_rejects_unrecognized_result_state():
+    with pytest.raises(ValueError):
+        build_biometric_provenance_prompt({
+            "consent_record_id": "c1",
+            "reference_record_id": "e1",
+            "result_status": "IDENTITY_CONFIRMED",
+        })
