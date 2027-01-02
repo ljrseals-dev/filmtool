@@ -191,7 +191,10 @@ def resolve_render_features(
     }
 
 
-PBR_PRESET_ID = "photorealistic_pbr_master"\n\n\nPBR_MASTER_PROMPT = (
+PBR_PRESET_ID = "photorealistic_pbr_master"
+
+
+PBR_MASTER_PROMPT = (
     "Create a photorealistic cinematic scene using physically based materials, "
     "complete PBR material properties, realistic surface imperfections, accurate "
     "roughness and metallic response, detailed normal mapping, physically plausible "
