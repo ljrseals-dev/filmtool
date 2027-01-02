@@ -32,6 +32,12 @@ class ReferencePhotoPanel(ttk.Frame):
         self._undo_stack = []
         self._redo_stack = []
         self.snap_to_grid = tk.BooleanVar(value=False)
+        self._crop_vars = {
+            "x": tk.StringVar(value="0"),
+            "y": tk.StringVar(value="0"),
+            "width": tk.StringVar(value="1"),
+            "height": tk.StringVar(value="1"),
+        }
         self._vars = {
             "x": tk.StringVar(value="0"),
             "y": tk.StringVar(value="0"),
@@ -82,6 +88,13 @@ class ReferencePhotoPanel(ttk.Frame):
             entry.bind("<Return>", lambda _event: self.apply_transform())
         ttk.Button(right, text="Apply transform", command=self.apply_transform).pack(fill="x", pady=(10, 3))
         ttk.Button(right, text="Center selected", command=self.center_selected).pack(fill="x", pady=3)
+        ttk.Separator(right).pack(fill="x", pady=8)
+        ttk.Label(right, text="NORMALIZED CROP").pack(anchor="w")
+        for key, label in (("x", "Left"), ("y", "Top"), ("width", "Width"), ("height", "Height")):
+            ttk.Label(right, text=f"{label} (0–1)").pack(anchor="w", pady=(4, 1))
+            ttk.Entry(right, textvariable=self._crop_vars[key], width=18).pack(fill="x")
+        ttk.Button(right, text="Apply crop", command=self.apply_crop).pack(fill="x", pady=(8, 3))
+        ttk.Button(right, text="Reset crop", command=self.reset_crop).pack(fill="x", pady=3)
         ttk.Label(
             right,
             text="Drag the selected layer on the board to reposition it. Original files are preserved; edits update project metadata only.",
@@ -194,6 +207,9 @@ class ReferencePhotoPanel(ttk.Frame):
         try:
             for key, variable in self._vars.items():
                 variable.set(str(transform.get(key, 1.0 if key in ("scale", "opacity") else 0.0)))
+            crop = transform.get("crop") or (0.0, 0.0, 1.0, 1.0)
+            for key, value in zip(("x", "y", "width", "height"), crop):
+                self._crop_vars[key].set(str(value))
         finally:
             self._updating = False
 
@@ -209,6 +225,28 @@ class ReferencePhotoPanel(ttk.Frame):
             self.status.set("Transform saved to project metadata.")
         except (ValueError, TypeError) as exc:
             messagebox.showerror("Invalid transform", str(exc), parent=self)
+
+    def apply_crop(self):
+        reference_id = self._selected_id()
+        if self.workspace is None or reference_id is None:
+            self.status.set("Select a reference layer first.")
+            return
+        try:
+            crop = [float(self._crop_vars[key].get()) for key in ("x", "y", "width", "height")]
+            self._update_transform(reference_id, crop=crop)
+            self.status.set("Normalized crop saved to project metadata.")
+        except (ValueError, TypeError) as exc:
+            messagebox.showerror("Invalid crop", str(exc), parent=self)
+
+    def reset_crop(self):
+        reference_id = self._selected_id()
+        if self.workspace is None or reference_id is None:
+            return
+        try:
+            self._update_transform(reference_id, crop=None)
+            self.status.set("Crop reset to the full image.")
+        except Exception as exc:
+            messagebox.showerror("Reset crop", str(exc), parent=self)
 
     def center_selected(self):
         reference_id = self._selected_id()
