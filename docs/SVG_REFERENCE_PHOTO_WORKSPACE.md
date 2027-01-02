@@ -13,7 +13,7 @@ The original bytes are never rewritten by transform updates.
 - Import and content-address PNG, JPEG, WebP, TIFF and BMP files by extension.
 - Enforce a configurable byte-size ceiling.
 - Persist label, original filename, SHA-256, stored path and editable transform
-  metadata (position, scale, rotation, opacity and crop).
+  metadata (position, scale, rotation, opacity, crop and optional perspective quadrilateral).
 - Create project-relative editable SVG annotation documents.
 - Composite transformed reference photos into a transparent or solid RGBA PNG canvas, preserving originals and manifest transforms.
 - Inspect decoded image dimensions, format and color mode (optional Pillow).
@@ -50,14 +50,21 @@ board edges/center and peer-layer anchors when they come within an 8-screen-pixe
 tolerance. Cyan guide lines show the active alignment axes during the drag.
 **Undo** and **Redo** restore transform and crop metadata.
 The proportional bottom-right resize grip changes scale while preserving the
-source aspect ratio. Enable **Edit crop** to show the current normalized crop
+source aspect ratio. **Perspective registration** exposes four editable
+normalized destination corners (P1–P4) for the selected layer. The renderer
+uses a projective warp to map the source rectangle into that quadrilateral;
+corner order must remain convex and non-degenerate. Reset perspective restores
+the unwarped rectangle. Perspective edits are metadata-only, undoable and
+non-destructive to the imported original. This is manual four-corner
+registration, not automatic feature matching, camera calibration or lens
+distortion correction. Enable **Edit crop** to show the current normalized crop
 and drag its bottom-right handle inward to reduce the visible crop; crop edits
 are persisted to project metadata and participate in undo/redo. The crop
 interaction is intentionally limited to the trailing corner because the
 preview displays the already-cropped raster anchored at the layer origin; it
 does not pretend to expose hidden pixels outside the current crop. Use **Reset
 crop** to restore the full source image before defining a larger crop.
-Perspective registration and interactive SVG annotation remain future work. The UI is a Tkinter desktop component, not a browser editor.
+Automatic feature matching, camera calibration, lens distortion correction and interactive SVG annotation remain future work. The UI is a Tkinter desktop component, not a browser editor.
 
 ## svgpp2 evaluation
 
@@ -81,7 +88,7 @@ subject to applicable rights and licensing review.
 ## Validation
 
 The module tests cover byte preservation, manifest transforms, canvas compositing,
-alpha handling, bounded imports,
+alpha handling, bounded imports, perspective-warp rendering and quadrilateral validation,
 SVG active-content rejection, transparent-pixel silhouette handling and
 project-relative annotation paths. GitHub Actions is the authoritative CI
 record; local test execution must be reported separately.
