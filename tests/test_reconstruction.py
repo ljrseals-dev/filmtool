@@ -47,13 +47,14 @@ def test_gaussian_ply_valid_and_malformed(tmp_path):
     path.write_bytes(header+b"bad")
     with pytest.raises(ValueError): inspect_gaussian_ply(path)
 def test_image_ingestion_and_hash(tmp_path):
-    from PIL import Image
+    Image = pytest.importorskip("PIL.Image")
     path=tmp_path/"synthetic.png"
     Image.new("RGB",(8,6),(20,40,60)).save(path)
     info=inspect_image(path)
     assert (info.width,info.height,info.format)==(8,6,"PNG")
     assert info.sha256==sha256_file(path)
 def test_image_ingestion_rejects_malformed_file(tmp_path):
+    pytest.importorskip("PIL.Image")
     path=tmp_path/"broken.png"; path.write_bytes(b"not an image")
     with pytest.raises(OSError): inspect_image(path)
 
