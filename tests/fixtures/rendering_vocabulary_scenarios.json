@@ -28,9 +28,7 @@
         "geometry": [
           "panel seams"
         ],
-        "camera_post": [
-          "depth of field"
-        ]
+        "camera_post": []
       },
       "conditional_cues": {
         "lighting": [
@@ -38,7 +36,8 @@
           "bounce light"
         ],
         "camera_post": [
-          "ACES tone mapping"
+          "ACES tone mapping",
+          "depth of field"
         ],
         "materials": [],
         "geometry": []
@@ -79,21 +78,22 @@
         ],
         "lighting": [
           "subsurface scattering",
-          "rim lighting"
+          "rim lighting",
+          "bounce light"
         ],
         "geometry": [],
         "camera_post": [
-          "subtle bloom",
           "ACES tone mapping",
           "depth of field"
         ]
       },
       "conditional_cues": {
         "lighting": [
-          "bounce light",
           "HDRI lighting"
         ],
-        "camera_post": [],
+        "camera_post": [
+          "subtle bloom"
+        ],
         "materials": [],
         "geometry": []
       },
@@ -119,7 +119,7 @@
     {
       "id": "film-render-scifi-environment-001",
       "asset_type": "science-fiction environment",
-      "visual_intent": "A layered science-fiction industrial environment with readable large forms, varied surface materials, atmospheric depth and purposeful set dressing.",
+      "visual_intent": "A layered science-fiction (sci-fi) industrial environment with readable large forms, varied surface materials, atmospheric depth and purposeful set dressing.",
       "intent_dimensions": [
         "surface_material_variation",
         "large_form_readability",
@@ -139,8 +139,7 @@
         ],
         "geometry": [
           "micro-bevels",
-          "silhouette detail",
-          "procedural clutter"
+          "silhouette detail"
         ],
         "camera_post": [
           "depth fog"
@@ -159,7 +158,9 @@
           "ACES tone mapping",
           "depth of field"
         ],
-        "geometry": []
+        "geometry": [
+          "procedural clutter"
+        ]
       },
       "avoid_cues": [
         "subtle bloom as a mandatory effect",
@@ -195,21 +196,19 @@
         ],
         "lighting": [
           "HDRI lighting",
-          "contact shadows"
+          "contact shadows",
+          "bounce light"
         ],
         "geometry": [
           "micro-bevels"
         ],
-        "camera_post": [
-          "depth of field"
-        ]
+        "camera_post": []
       },
       "conditional_cues": {
-        "lighting": [
-          "bounce light"
-        ],
+        "lighting": [],
         "camera_post": [
-          "ACES tone mapping"
+          "ACES tone mapping",
+          "depth of field"
         ],
         "materials": [],
         "geometry": []
@@ -290,9 +289,7 @@
       ],
       "required_cues": {
         "materials": [],
-        "lighting": [
-          "bounce light"
-        ],
+        "lighting": [],
         "geometry": [],
         "camera_post": [
           "depth of field"
@@ -302,7 +299,9 @@
         "materials": [
           "surface imperfections"
         ],
-        "lighting": [],
+        "lighting": [
+          "bounce light"
+        ],
         "geometry": [],
         "camera_post": [
           "subtle bloom"
@@ -361,9 +360,7 @@
         "geometry": [
           "micro-bevels"
         ],
-        "camera_post": [
-          "depth of field"
-        ]
+        "camera_post": []
       },
       "avoid_cues": [
         "volumetric light",
@@ -401,9 +398,7 @@
         "lighting": [
           "HDRI lighting"
         ],
-        "geometry": [
-          "silhouette detail"
-        ],
+        "geometry": [],
         "camera_post": [
           "depth fog"
         ]
@@ -416,7 +411,9 @@
           "volumetric light",
           "bounce light"
         ],
-        "geometry": [],
+        "geometry": [
+          "silhouette detail"
+        ],
         "camera_post": [
           "depth of field"
         ]
