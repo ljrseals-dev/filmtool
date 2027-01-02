@@ -231,3 +231,22 @@ def test_camera_renderer_adapter_rejects_backend_without_evidence(tmp_path):
     result = adapter.render(scene={}, camera=CameraModel(36, 24, 50),
                              pose=CameraPose((0, 0, 0)), output_path=tmp_path / "scene.mp4")
     assert result.status.value == "skipped"
+
+
+def test_camera_truck_pedestal_pan_and_tilt_helpers():
+    from filmtool.cinematography import translate_camera, pan_tilt_roll, camera_space_point
+    pose = CameraPose((0, 0, 0))
+    moved = translate_camera(pose, right=2, up=3, forward=4)
+    assert moved.position == pytest.approx((2, 3, -4))
+    turned = pan_tilt_roll(pose, pan_degrees=90)
+    point = camera_space_point(turned, (0, 0, -10))
+    assert abs(point[0]) > 9.9
+
+
+def test_composition_guide_places_subject_away_from_negative_space():
+    from filmtool.cinematography import composition_guide
+    guide = composition_guide(negative_space="right", headroom=0.12, lead_room="right")
+    assert guide["subject_anchor"]["u"] == pytest.approx(1/3)
+    assert guide["headroom_fraction"] == pytest.approx(0.12)
+    with pytest.raises(ValueError):
+        composition_guide(headroom=0.8)
