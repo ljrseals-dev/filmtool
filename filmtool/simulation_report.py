@@ -337,10 +337,13 @@ def render_markdown(report: Mapping[str, Any]) -> str:
     for item in report["assertion_results"]:
         lines.append(f"| `{item['assertion_id']}` | {item['at_timestamp']} | {'PASS' if item['passed'] else 'FAIL'} | {len(item['mismatches'])} |")
     lines.extend(["", "## Fault Injection & Recovery Ledger", "",
-                  "| Fault ID | Type | Time | Verdict | Alerts Emitted | Recovered |",
-                  "| :--- | :--- | :--- | :--- | :--- | :--- |"])
+                  "| Fault ID | Type | Time | Verdict | Guard Transition | New Alerts | Recovery |",
+                  "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |"])
     for item in report["fault_ledger"]:
-        lines.append(f"| `{item['event_id']}` | `{item['fault_type']}` | {item['timestamp']} | `{item['policy_verdict']}` | {', '.join(item['alerts_emitted']) or 'none'} | {item['recovered']} |")
+        transition = item["state_guard_transition"]["event_status"]
+        changed = ", ".join(item["state_guard_transition"]["changed_fields"]) or "no state change"
+        recovery = item["recovery_timestamp"] or item["recovery_outcome"]
+        lines.append(f"| `{item['event_id']}` | `{item['fault_type']}` | {item['timestamp']} | `{item['policy_verdict']}` | {transition}: {changed} | {', '.join(item['alerts_emitted']) or 'none'} | {recovery} |")
     audit = report["safety_audit"]
     lines.extend(["", "## Safety & Policy Audit", "",
                   f"- **AI Proposals Evaluated:** {audit['ai_proposals_evaluated']}",
