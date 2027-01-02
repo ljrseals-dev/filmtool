@@ -89,7 +89,6 @@ class VisualSimulationPanel(ttk.Frame):
                 self.position = 0.0
             self.playing = True
             self.play_button.configure(text="Pause")
-            self._last_tick = self.winfo_toplevel().tk.call("after", "info")
             self._schedule_tick()
 
     def _schedule_tick(self):
