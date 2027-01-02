@@ -69,9 +69,14 @@ def run_backend(backend: ReconstructionBackend, request: ReconstructionRequest) 
     ):
         raise RuntimeError("backend model digest must be lowercase SHA-256")
 
+    if not output.exists() or not output.is_dir() or output.is_symlink():
+        raise RuntimeError("backend must create the requested output directory without using a symlink")
+    output_root = output.resolve(strict=True)
     seen: set[Path] = set()
     for artifact_path in result.artifact_paths:
         artifact = _regular_file_without_symlink(artifact_path, label="backend artifact")
+        if not artifact.is_relative_to(output_root):
+            raise RuntimeError("backend artifacts must remain inside the requested output directory")
         if artifact == source:
             raise RuntimeError("backend must not replace the original image")
         if artifact in seen:
