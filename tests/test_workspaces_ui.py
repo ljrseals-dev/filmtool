@@ -141,6 +141,29 @@ def test_filmtool_branding_and_dark_theme_are_applied(tmp_path):
     finally:
         root.destroy()
 
+
+def test_reference_photo_alignment_guides_snap_to_peer_layer_edges():
+    from filmtool_ui.reference_photos import ReferencePhotoPanel
+
+    panel = object.__new__(ReferencePhotoPanel)
+    panel.workspace = SimpleNamespace(
+        list_references=lambda: [
+            {"id": "selected", "transform": {"x": 0, "y": 0, "scale": 1}},
+            {"id": "peer", "transform": {"x": 200, "y": 100, "scale": 1}},
+        ],
+        inspect_photo=lambda reference_id: {"width": 100, "height": 50},
+    )
+    panel._preview_scale = 0.5
+    panel._canvas_origin = (10, 20)
+    panel._alignment_guides = (None, None)
+
+    x, y = panel._aligned_position("selected", 93, 49)
+
+    assert x == pytest.approx(100)
+    assert y == pytest.approx(50)
+    assert panel._alignment_guides == pytest.approx((110, 70))
+
+
 def test_reference_photo_panel_transform_undo_redo_and_grid_snap(tmp_path):
     from types import SimpleNamespace
     from filmtool_ui.reference_photos import ReferencePhotoPanel
