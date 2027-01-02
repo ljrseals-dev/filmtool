@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.12.0 (unreleased)\n\n- Added a deterministic renderer-neutral visual simulation scene model with six synthetic scenarios, ten camera presets, illustrative material/assembly metadata, animation sampling and a pure playback clock. Added scenario, camera, playback and safety-boundary regression tests. This is not a live hardware connection, interactive renderer or generated visual output.\n
+## 0.12.0 (unreleased)
+
+- Added a deterministic renderer-neutral visual simulation scene model with six synthetic scenarios, ten camera presets, illustrative material/assembly metadata, animation sampling and a pure playback clock. Added scenario, camera, playback and safety-boundary regression tests. This is not a live hardware connection, interactive renderer or generated visual output.
+
 
 - Added the `coastal_verite_bloom` documentary-photo preset and registered `coastal-verite-bloom` playbook, including the supplied positive/negative prompts, 35mm optics, off-center composition, advisory slider ranges, offline fixture and execution-boundary regression test. The reference image is not copied into the repository; provider controls remain capability-checked and media execution remains opt-in.
 
