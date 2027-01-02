@@ -361,6 +361,35 @@
         "recommended tests"
       ],
       "category": "delivery"
+    },
+    {
+      "id": "film-material-plan-001",
+      "template_id": "material-design",
+      "inputs": {
+        "material_brief": "Design a seamless brushed-metal surface for a close-up insert.",
+        "material_family": "metal",
+        "seed": 42,
+        "resolution": 512,
+        "tileable": true,
+        "pbr_parameters": {
+          "base_color": [
+            0.72,
+            0.74,
+            0.78
+          ],
+          "roughness": 0.32,
+          "metallic": 1,
+          "normal_strength": 2
+        },
+        "delivery_target": "Review-only material plan; renderer and export backend not selected."
+      },
+      "expected_properties": [
+        "bounded PBR parameters",
+        "deterministic seed and resolution",
+        "map validation requirements",
+        "no rendering or export execution"
+      ],
+      "category": "procedural-material"
     }
   ]
 }
