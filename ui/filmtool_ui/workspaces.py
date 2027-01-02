@@ -74,9 +74,15 @@ class MediaPanel(ttk.Frame):
         self.tree.pack(fill="both", expand=True)
         self.tree.bind("<<TreeviewSelect>>", self.show_selected)
         ttk.Label(inspector, text="ASSET INSPECTOR").pack(anchor="w")
-        self.details = tk.Text(inspector, height=12, width=34, wrap="word",
+        self.preview = ttk.Label(
+            inspector, text="No preview generated", anchor="center",
+            relief="groove", padding=8,
+        )
+        self.preview.pack(fill="x", pady=(6, 4))
+        self._preview_image = None
+        self.details = tk.Text(inspector, height=10, width=34, wrap="word",
                                state="disabled", relief="flat")
-        self.details.pack(fill="both", expand=True, pady=(6, 0))
+        self.details.pack(fill="both", expand=True, pady=(4, 0))
         self.status = tk.StringVar(value="Open a project to manage local assets.")
         ttk.Label(self, textvariable=self.status).pack(fill="x")
 
@@ -117,11 +123,14 @@ class MediaPanel(ttk.Frame):
     def show_selected(self, _event=None):
         entry = self._selected_entry()
         lines = []
+        self._preview_image = None
         if entry is None:
+            self.preview.configure(image="", text="No asset selected")
             lines = ["Select an asset to inspect its metadata."]
         else:
             path = self.project.resolve_path(entry.path)
             metadata = entry.metadata or {}
+            self._show_thumbnail(metadata)
             lines = [
                 entry.id,
                 "",
@@ -141,6 +150,29 @@ class MediaPanel(ttk.Frame):
         self.details.delete("1.0", "end")
         self.details.insert("1.0", "\n".join(lines))
         self.details.configure(state="disabled")
+
+    def _show_thumbnail(self, metadata):
+        """Display an existing generated thumbnail without making it mandatory."""
+        raw_path = metadata.get("thumbnail_path")
+        if not raw_path or self.project is None:
+            self.preview.configure(image="", text="No preview generated")
+            return
+        path = self.project.resolve_path(raw_path)
+        if not path.is_file():
+            self.preview.configure(image="", text="Preview file missing")
+            return
+        try:
+            from PIL import Image, ImageTk
+            with Image.open(path) as source:
+                image = source.convert("RGB")
+                image.thumbnail((360, 190))
+                photo = ImageTk.PhotoImage(image)
+            self._preview_image = photo
+            self.preview.configure(image=photo, text="")
+        except ImportError:
+            self.preview.configure(image="", text="Install Pillow to display thumbnails")
+        except Exception as exc:
+            self.preview.configure(image="", text=f"Preview unavailable: {exc}")
 
     def choose_import(self):
         if self.project is None:
@@ -227,11 +259,15 @@ class MediaPanel(ttk.Frame):
 
         def work():
             result = generate_thumbnail(self.project, entry.id)
-            self.after(0, lambda: self.status.set(
-                f"Thumbnail: {result.status.value} {result.error or result.data or result.reason}"
-            ))
+            self.after(0, lambda: self._thumbnail_finished(result))
 
         threading.Thread(target=work, daemon=True).start()
+
+    def _thumbnail_finished(self, result):
+        self.status.set(
+            f"Thumbnail: {result.status.value} {result.error or result.data or result.reason}"
+        )
+        self.show_selected()
 
     def verify(self):
         if self.project is None:
