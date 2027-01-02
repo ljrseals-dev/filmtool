@@ -427,7 +427,7 @@ class ReferencePhotoWorkspace:
     def update_transform(self, reference_id: str, **changes: Any) -> dict[str, Any]:
         allowed = {"x", "y", "scale", "rotation_degrees", "opacity", "crop", "perspective_quad"}
         if not changes or set(changes) - allowed:
-            raise ValueError("only x, y, scale, rotation_degrees, opacity and crop are supported")
+            raise ValueError("only x, y, scale, rotation_degrees, opacity, crop and perspective_quad are supported")
         data = self._load()
         if reference_id not in data["references"]:
             raise KeyError(reference_id)
