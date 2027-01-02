@@ -55,8 +55,11 @@ capabilities.
 Tracks describe carousel rotation, door-open fraction, and indicator pulse.
 `sample_animation` linearly interpolates keyframes and clamps outside the
 timeline. `playback_time` is a pure clock calculation supporting pause,
-speeds from 0.1× to 8×, and end clamping. A UI must drive these pure functions
-from its own transport; no wall-clock scheduler or background task is created.
+speeds from 0.1× to 8×, and end clamping. The desktop app now includes a
+Visual Simulation tab with scenario and camera selectors, play/pause/reset,
+speed selection, a timeline marker, event labels, and a Canvas-based 2D device
+schematic driven by these deterministic tracks. Playback uses Tk's UI event
+loop and is cancelled when the workspace closes.
 
 ## Safety and limitations
 
@@ -65,10 +68,10 @@ from its own transport; no wall-clock scheduler or background task is created.
 - No physical action is authorized or performed.
 - No medication inventory, dispensing, dose advice, or medical decision is
   represented.
-- No rendered pixels, 3D asset, animation file, or cinematic output is created.
-- This module is a data/animation foundation, not a complete interactive
-  viewport or digital twin. Renderer integration and desktop UI wiring remain
-  future work with separate acceptance evidence.
+- The desktop panel draws a 2D schematic; it is not a 3D viewport or PBR renderer.
+- No 3D asset, animation file, or cinematic output is created.
+- Renderer-backed 3D viewport integration, physically based lighting, and
+  visual-quality acceptance remain future work.
 
 Tests cover all scenarios and camera presets, interpolation, clamping, playback,
 input rejection, and fixture isolation. Test execution must be reported from
