@@ -41,6 +41,10 @@ _PROFILES = {
         "terms": ("documentary", "verite", "vérité", "candid", "handheld", "photojournalism", "observational"),
         "scores": {"PBR materials": 20, "surface imperfections": 52, "normal maps": 0, "weathering": 15, "edge wear": 0, "decals": 0, "HDRI lighting": 35, "contact shadows": 35, "ambient occlusion": 10, "bounce light": 35, "rim lighting": 12, "subsurface scattering": 0, "volumetric light": 12, "micro-bevels": 0, "panel seams": 0, "silhouette detail": 12, "procedural clutter": 0, "ACES tone mapping": 42, "depth fog": 18, "subtle bloom": 32, "depth of field": 72},
     },
+    "coastal_verite": {
+        "terms": ("coastal", "street-vendor", "street vendor", "sea haze", "soda cart", "left third", "negative space"),
+        "scores": {"PBR materials": 0, "surface imperfections": 52, "normal maps": 0, "weathering": 0, "edge wear": 0, "decals": 0, "HDRI lighting": 0, "contact shadows": 0, "ambient occlusion": 0, "bounce light": 42, "rim lighting": 0, "subsurface scattering": 0, "volumetric light": 0, "micro-bevels": 0, "panel seams": 0, "silhouette detail": 0, "procedural clutter": 0, "ACES tone mapping": 0, "depth fog": 0, "subtle bloom": 35, "depth of field": 82, "off-center composition": 94},
+    },
     "stylized_3d": {
         "terms": ("stylized", "stylised", "3d asset", "game asset", "hero asset", "stylized asset"),
         "scores": {"PBR materials": 76, "surface imperfections": 48, "normal maps": 52, "weathering": 30, "edge wear": 38, "decals": 25, "HDRI lighting": 72, "contact shadows": 66, "ambient occlusion": 55, "bounce light": 62, "rim lighting": 52, "subsurface scattering": 20, "volumetric light": 12, "micro-bevels": 88, "panel seams": 24, "silhouette detail": 94, "procedural clutter": 18, "ACES tone mapping": 45, "depth fog": 8, "subtle bloom": 12, "depth of field": 38},
@@ -62,14 +66,14 @@ _CUE_CATEGORY = {
     "volumetric light": "lighting", "micro-bevels": "geometry", "panel seams": "geometry",
     "silhouette detail": "geometry", "procedural clutter": "geometry",
     "ACES tone mapping": "camera_post", "depth fog": "camera_post", "subtle bloom": "camera_post",
-    "depth of field": "camera_post",
+    "depth of field": "camera_post", "off-center composition": "camera_post",
 }
 _GENERIC = {"PBR materials": 65, "surface imperfections": 35, "normal maps": 35, "weathering": 10,
             "edge wear": 10, "decals": 12, "HDRI lighting": 55, "contact shadows": 48,
             "ambient occlusion": 25, "bounce light": 35, "rim lighting": 15,
             "subsurface scattering": 0, "volumetric light": 0, "micro-bevels": 25,
             "panel seams": 0, "silhouette detail": 20, "procedural clutter": 0,
-            "ACES tone mapping": 35, "depth fog": 0, "subtle bloom": 0, "depth of field": 30}
+            "ACES tone mapping": 35, "depth fog": 0, "subtle bloom": 0, "depth of field": 30, "off-center composition": 0}
 _GENERIC["Layered PBR materials"] = 15
 
 
