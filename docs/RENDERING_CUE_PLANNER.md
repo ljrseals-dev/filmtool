@@ -22,7 +22,7 @@ and is never guessed. Unsupported and unlisted effects are not silently added.
 
 Profiles currently distinguish industrial objects, portraits, products,
 science-fiction environments, architecture, landscapes, documentary work,
-and stylized 3D assets. An unmatched intent uses conservative general priors.
+and stylized 3D assets (eight profiles). An unmatched intent uses conservative general priors.
 Callers may exclude categories or explicitly avoid cues. Conflicting prompt
 constraints are surfaced for human resolution.
 
