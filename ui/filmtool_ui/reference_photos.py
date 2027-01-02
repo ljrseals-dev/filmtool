@@ -380,12 +380,11 @@ class ReferencePhotoPanel(ttk.Frame):
                 rect = self._crop_rectangle()
                 if rect is not None:
                     x1, y1, x2, y2 = rect
-                    corners = {"nw": (x1, y1), "ne": (x2, y1),
-                               "sw": (x1, y2), "se": (x2, y2)}
-                    corner = min(corners, key=lambda key:
-                                 (event.x - corners[key][0]) ** 2 +
-                                 (event.y - corners[key][1]) ** 2)
-                    hx, hy = corners[corner]
+                    # The preview displays the already-cropped raster anchored
+                    # at the layer origin, so only the trailing corner is a
+                    # truthful draggable crop boundary in this editing slice.
+                    corner = "se"
+                    hx, hy = x2, y2
                     if (event.x - hx) ** 2 + (event.y - hy) ** 2 <= 144:
                         item = next(value for value in self.workspace.list_references()
                                     if value["id"] == reference_id)
