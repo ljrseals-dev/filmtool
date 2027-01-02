@@ -27,6 +27,8 @@ def test_industrial_plan_selects_material_and_construction_cues():
     assert {"PBR materials", "weathering", "edge wear", "panel seams"} <= selected
     assert "subsurface scattering" in rejected
     assert plan["advisory_only"] and plan["execution_performed"] is False
+    assert any(pair["cues"] == ["PBR materials", "HDRI lighting"] for pair in plan["cue_relationships"]["compatible_pairs"])
+    assert any("double-darken" in warning for warning in plan["cue_relationships"]["warnings"])
 
 
 def test_product_plan_suppresses_atmospheric_effects():
@@ -48,6 +50,7 @@ def test_capabilities_are_never_invented_and_unknowns_are_reported():
     assert sss["compatibility"] == "declared_supported"
     assert plan["renderer_context"]["version"] == "5.9"
     assert plan["renderer_context"]["capabilities_declared"] is True
+    assert plan["renderer_context"]["version_specific_rules_applied"] is False
     assert any("Renderer version" not in item for item in plan["compatibility_warnings"])
     unknown = build_rendering_cue_plan("Cinematic character portrait", renderer_target="Unknown renderer")
     assert any("not declared" in item for item in unknown["compatibility_warnings"])
