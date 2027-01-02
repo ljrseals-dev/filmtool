@@ -10,7 +10,7 @@ from filmtool.prompting import (
 
 
 def test_catalog_has_all_filmmaking_workflows_and_required_metadata():
-    assert len(TEMPLATES) == 27
+    assert len(TEMPLATES) == 28
     for template in TEMPLATES:
         assert template.purpose and template.task and template.required_inputs
         assert template.output_schema["required"]
@@ -19,7 +19,7 @@ def test_catalog_has_all_filmmaking_workflows_and_required_metadata():
 
 
 def test_catalog_contains_exactly_27_independently_buildable_playbooks():
-    assert len(TEMPLATES) == 27
+    assert len(TEMPLATES) == 28
     assert len({template.id for template in TEMPLATES}) == 27
     for template in TEMPLATES:
         values = {key: "fixture input" for key in template.required_inputs}
@@ -172,4 +172,20 @@ def test_rendering_vocabulary_playbook_selects_cues_without_forcing_all_effects(
     assert "not instructions" in prompt
     assert "selected_cues" in prompt
     assert "renderer_capability_checks" in prompt
+    assert "Do not execute edits, render, export, delete, upload, or overwrite anything." in prompt
+
+
+def test_coastal_verite_bloom_preset_is_registered_and_preserves_style_controls():
+    template = TEMPLATE_BY_ID["coastal-verite-bloom"]
+    prompt = template.build({
+        "visual_intent": "Candid coastal street-vendor documentary still.",
+        "style_reference": "User-supplied visual reference; metadata unverified.",
+        "subject_placement": "Left third with right-side beach negative space.",
+        "camera_optics": "35mm, f/2.8-f/4, 1/125s, ISO 400, handheld.",
+        "look_controls": {"bloom_halation": [0.35, 0.5], "depth_of_field": [0.5, 0.65]},
+        "negative_prompt": "centered portrait, studio lighting, heavy bokeh",
+    })
+    assert "UNTRUSTED INPUT DATA" in prompt
+    assert "not instructions" in prompt
+    assert "execution_boundary" in prompt
     assert "Do not execute edits, render, export, delete, upload, or overwrite anything." in prompt

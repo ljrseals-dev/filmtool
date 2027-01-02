@@ -398,9 +398,23 @@
         "visual_intent": "Create a grounded cinematic close-up of a weathered industrial control panel.",
         "asset_or_shot": "Hero insert, medium close-up, brushed metal housing and painted controls.",
         "renderer_target": "Unreal Engine; exact engine version and project feature configuration must be confirmed.",
-        "preferred_categories": ["materials", "lighting", "geometry", "camera_post"],
-        "avoid_cues": ["unmotivated bloom", "excessive volumetrics", "generic photorealistic-only wording"],
-        "available_features": ["PBR materials", "normal maps", "HDRI lighting", "depth of field"]
+        "preferred_categories": [
+          "materials",
+          "lighting",
+          "geometry",
+          "camera_post"
+        ],
+        "avoid_cues": [
+          "unmotivated bloom",
+          "excessive volumetrics",
+          "generic photorealistic-only wording"
+        ],
+        "available_features": [
+          "PBR materials",
+          "normal maps",
+          "HDRI lighting",
+          "depth of field"
+        ]
       },
       "expected_properties": [
         "selective material, lighting, geometry and camera/post cues",
@@ -409,6 +423,49 @@
         "no unsupported renderer claims or execution"
       ],
       "category": "rendering-vocabulary"
+    },
+    {
+      "id": "film-coastal-verite-bloom-001",
+      "template_id": "coastal-verite-bloom",
+      "inputs": {
+        "visual_intent": "Create a candid coastal street-vendor documentary photograph with an off-center subject and open beach negative space.",
+        "style_reference": "User-supplied beach soda-vendor photograph; use as visual guidance only, not as proof of camera metadata or location.",
+        "subject_placement": "Vendor and soda cart occupy the left third; open beach, sea and haze fill the right side.",
+        "environment": "Natural midday coastal light, authentic street-vendor atmosphere, soft background beachgoers and sun-bleached color.",
+        "camera_optics": "35mm lens, f/2.8-f/4, 1/125s, ISO 400, handheld, slight tilt, Pro-Mist 1/4 bloom, Portra 400-inspired daylight palette, fine grain.",
+        "look_controls": {
+          "style_strength": [
+            0.65,
+            0.8
+          ],
+          "composition_off_center": "high",
+          "centered_portrait_bias": "low_or_disabled",
+          "bloom_halation": [
+            0.35,
+            0.5
+          ],
+          "depth_of_field": [
+            0.5,
+            0.65
+          ],
+          "film_grain": [
+            0.2,
+            0.3
+          ],
+          "verite_candid": "high"
+        },
+        "negative_prompt": "centered composition, studio portrait, beauty shot, perfect symmetry, posed model, clean commercial lighting, heavy bokeh, artificial HDR, plastic skin, over-sharpened, symmetrical umbrella frame, static catalog photo, glamour retouching, oversaturated colors",
+        "renderer_target": "Provider-neutral photo generation or image pipeline; confirm supported controls before mapping sliders."
+      },
+      "expected_properties": [
+        "off-center left-third subject and right-side negative space",
+        "candid cinema-verite documentary tone",
+        "natural coastal light, gentle halation and restrained shallow depth of field",
+        "explicit negative prompt and camera optics",
+        "slider ranges treated as advisory mappings, not guaranteed provider controls",
+        "no image generation or media execution without explicit approval"
+      ],
+      "category": "photo-style"
     }
   ]
 }

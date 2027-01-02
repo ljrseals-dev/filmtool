@@ -65,7 +65,7 @@ book. The prompt catalogue is provider-neutral; the existing
 
 ## Template catalogue
 
-The catalogue contains 26 independently authored, versioned filmmaking playbooks:
+The catalogue contains 28 independently authored, versioned filmmaking playbooks:
 
 1. Screenplay development
 2. Story structure and scene breakdown
@@ -94,6 +94,7 @@ The catalogue contains 26 independently authored, versioned filmmaking playbooks
 25. Render, export and delivery acceptance
 26. Procedural material design and validation plan
 27. 3D rendering vocabulary and shot cues
+28. Coastal vérité bloom photo-style preset
 
 Each declares purpose, task, required and optional inputs, output contract, safety constraints, evaluation fixture IDs, version, provenance and limitations. The desktop assistant derives its selector from this registry, so the expanded catalog is available without a separate hard-coded UI list. Each declares purpose, task, required and
 optional inputs, output contract, safety constraints, evaluation fixture IDs,
@@ -250,3 +251,25 @@ Official references:
 These references inform prompt terminology and compatibility questions only.
 Filmtool does not create or modify Unreal Engine assets, compile material
 graphs, inspect a live project, or claim Unreal Engine execution support.
+
+
+## Coastal vérité bloom photo-style preset
+
+The additive `coastal-verite-bloom` playbook and declarative
+`prompt_presets/coastal_verite_bloom.json` preset encode the user-supplied
+coastal street-vendor reference as a reusable documentary-photo look. The
+preset preserves the requested off-center left-third subject placement, open
+right-side beach/sea negative space, candid mid-action framing, natural
+midday light, gentle halation, shallow depth of field, fine grain and muted
+sun-bleached color. It includes the supplied negative prompt, 35mm camera
+optics block and suggested slider ranges.
+
+Slider ranges are advisory normalized targets, not claims that every provider
+exposes equivalent controls. The selected provider's actual capabilities must
+be checked; unsupported controls are reported rather than silently remapped.
+The uploaded reference is used as visual guidance only. Its camera metadata,
+location and depicted people's identities are not inferred or asserted, and
+the image is not copied into the repository. The preset remains opt-in and
+non-executing: it does not generate, edit, render, export, upload, delete or
+overwrite media. Explicit user approval and the existing preview/approval/undo
+boundaries remain required for any later media action.

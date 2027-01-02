@@ -7,6 +7,8 @@ renderer is pluggable; every stage reports honest capability status.
 
 ## What's implemented
 
+- **Coastal vérité bloom photo-style preset** — reusable cinema-vérité coastal documentary look with off-center composition, gentle halation, shallow depth of field, 35mm optics and provider-aware advisory controls. See `prompt_presets/coastal_verite_bloom.json`.
+
 - **OTIO canonical timeline** — clips, gaps, metadata, script-driven timing.
 - **Multi-track rendering** — all video tracks flattened and composited (overlay);
   audio mixed with `amix`.
