@@ -47,7 +47,7 @@ renderer is pluggable; every stage reports honest capability status.
 
 Language preferences and OpenAI-compatible LLM assistance are opt-in and disabled by default. Local Ollama/LM Studio endpoints and explicitly authorized remote HTTPS endpoints are supported. No media is attached automatically.
 
-The desktop assistant includes filmmaking prompt templates, evaluation records, prompt version history, hygiene checks, five-question diagnostics, defensive patch audits, structured edit-plan validation, preview, explicit apply and undo. See [docs/PROMPT_PLAYBOOK_INTEGRATION.md](docs/PROMPT_PLAYBOOK_INTEGRATION.md) and [docs/LLM_AND_LANGUAGE.md](docs/LLM_AND_LANGUAGE.md).
+The desktop assistant includes 25 filmmaking playbooks, evaluation records, prompt version history, hygiene checks, five-question diagnostics, defensive patch audits, structured edit-plan validation, preview, explicit apply and undo. See [docs/PROMPT_PLAYBOOK_INTEGRATION.md](docs/PROMPT_PLAYBOOK_INTEGRATION.md) and [docs/LLM_AND_LANGUAGE.md](docs/LLM_AND_LANGUAGE.md).
 
 
 ## Hollywood template discovery
