@@ -46,6 +46,8 @@ def test_capabilities_are_never_invented_and_unknowns_are_reported():
     )
     sss = next(item for item in plan["selected_cues"] if item["cue"] == "subsurface scattering")
     assert sss["compatibility"] == "declared_supported"
+    assert plan["renderer_context"]["version"] == "5.9"
+    assert plan["renderer_context"]["capabilities_declared"] is True
     assert any("Renderer version" not in item for item in plan["compatibility_warnings"])
     unknown = build_rendering_cue_plan("Cinematic character portrait", renderer_target="Unknown renderer")
     assert any("not declared" in item for item in unknown["compatibility_warnings"])
