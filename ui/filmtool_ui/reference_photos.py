@@ -1,0 +1,315 @@
+"""Interactive Tk reference-photo board backed by the public workspace API."""
+from __future__ import annotations
+
+import tkinter as tk
+import uuid
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+
+from filmtool import ReferencePhotoWorkspace
+
+try:
+    from PIL import Image, ImageTk
+except ImportError:  # Pillow is optional; Tk's PNG loader remains available.
+    Image = ImageTk = None
+
+
+class ReferencePhotoPanel(ttk.Frame):
+    """Project-bound photo board with drag positioning and transform controls."""
+
+    def __init__(self, master, on_log=None):
+        super().__init__(master, padding=8)
+        self.project = None
+        self.workspace = None
+        self.on_log = on_log or (lambda message: None)
+        self._preview = None
+        self._preview_size = (1, 1)
+        self._preview_scale = 1.0
+        self._canvas_origin = (0, 0)
+        self._drag = None
+        self._updating = False
+        self._vars = {
+            "x": tk.StringVar(value="0"),
+            "y": tk.StringVar(value="0"),
+            "scale": tk.StringVar(value="1"),
+            "rotation_degrees": tk.StringVar(value="0"),
+            "opacity": tk.StringVar(value="1"),
+        }
+
+        toolbar = ttk.Frame(self)
+        toolbar.pack(fill="x")
+        ttk.Button(toolbar, text="Import reference photos", command=self.import_photos).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Refresh", command=self.refresh).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Export board PNG", command=self.export_board).pack(side="left", padx=2)
+        self.status = tk.StringVar(value="Open a project to create a reference-photo board.")
+        ttk.Label(toolbar, textvariable=self.status).pack(side="right", padx=6)
+
+        body = ttk.Panedwindow(self, orient="horizontal")
+        body.pack(fill="both", expand=True, pady=(8, 0))
+        left = ttk.Frame(body, padding=4)
+        right = ttk.Frame(body, padding=8)
+        body.add(left, weight=4)
+        body.add(right, weight=1)
+
+        self.canvas = tk.Canvas(left, background="#0b1220", highlightthickness=1,
+                                highlightbackground="#33465f", width=850, height=600)
+        self.canvas.pack(fill="both", expand=True)
+        self.canvas.bind("<ButtonPress-1>", self._drag_start)
+        self.canvas.bind("<B1-Motion>", self._drag_motion)
+        self.canvas.bind("<ButtonRelease-1>", self._drag_end)
+        self.canvas.bind("<Configure>", lambda _event: self._schedule_preview())
+
+        ttk.Label(right, text="REFERENCE LAYERS").pack(anchor="w")
+        self.layers = tk.Listbox(right, height=12, exportselection=False)
+        self.layers.pack(fill="x", pady=(4, 10))
+        self.layers.bind("<<ListboxSelect>>", self._select_layer)
+
+        ttk.Label(right, text="TRANSFORM").pack(anchor="w")
+        labels = (("x", "X position (px)"), ("y", "Y position (px)"),
+                  ("scale", "Scale"), ("rotation_degrees", "Rotation (°)"),
+                  ("opacity", "Opacity (0–1)"))
+        for key, label in labels:
+            ttk.Label(right, text=label).pack(anchor="w", pady=(5, 1))
+            entry = ttk.Entry(right, textvariable=self._vars[key], width=18)
+            entry.pack(fill="x")
+            entry.bind("<Return>", lambda _event: self.apply_transform())
+        ttk.Button(right, text="Apply transform", command=self.apply_transform).pack(fill="x", pady=(10, 3))
+        ttk.Button(right, text="Center selected", command=self.center_selected).pack(fill="x", pady=3)
+        ttk.Label(
+            right,
+            text="Drag the selected layer on the board to reposition it. Original files are preserved; edits update project metadata only.",
+            wraplength=210,
+        ).pack(fill="x", pady=(12, 0))
+
+    def set_project(self, project):
+        self.project = project
+        self.workspace = ReferencePhotoWorkspace(project.root) if project is not None else None
+        self.refresh()
+
+    def _selected_id(self):
+        if self.workspace is None:
+            return None
+        selection = self.layers.curselection()
+        if not selection:
+            return None
+        items = self.workspace.list_references()
+        index = selection[0]
+        return items[index]["id"] if index < len(items) else None
+
+    def refresh(self):
+        self.layers.delete(0, "end")
+        if self.workspace is None:
+            self.status.set("Open a project to create a reference-photo board.")
+            self.canvas.delete("all")
+            return
+        items = self.workspace.list_references()
+        for item in items:
+            self.layers.insert("end", f'{item.get("label") or item["original_name"]} · {item["id"][:8]}')
+        if items and not self.layers.curselection():
+            self.layers.selection_set(0)
+        self._load_selected()
+        self._render_preview()
+        self.status.set(f"{len(items)} reference layer(s) · drag to position")
+
+    def import_photos(self):
+        if self.workspace is None:
+            self.status.set("Open a project first.")
+            return
+        paths = filedialog.askopenfilenames(
+            parent=self, title="Import reference photos",
+            filetypes=[("Images", "*.png *.jpg *.jpeg *.webp *.tif *.tiff *.bmp"), ("All files", "*.*")],
+        )
+        if not paths:
+            return
+        try:
+            for path in paths:
+                self.workspace.import_photo(path)
+            self.refresh()
+            self.on_log(f"Imported {len(paths)} reference photo(s) without modifying originals.")
+        except Exception as exc:
+            messagebox.showerror("Reference photo import", str(exc), parent=self)
+
+    def _select_layer(self, _event=None):
+        self._load_selected()
+        self._render_preview()
+
+    def _load_selected(self):
+        reference_id = self._selected_id()
+        if reference_id is None:
+            return
+        item = next((value for value in self.workspace.list_references() if value["id"] == reference_id), None)
+        if item is None:
+            return
+        transform = item.get("transform", {})
+        self._updating = True
+        try:
+            for key, variable in self._vars.items():
+                variable.set(str(transform.get(key, 1.0 if key in ("scale", "opacity") else 0.0)))
+        finally:
+            self._updating = False
+
+    def apply_transform(self):
+        reference_id = self._selected_id()
+        if self.workspace is None or reference_id is None:
+            self.status.set("Select a reference layer first.")
+            return
+        try:
+            values = {key: float(variable.get()) for key, variable in self._vars.items()}
+            self.workspace.update_transform(reference_id, **values)
+            self._render_preview()
+            self.status.set("Transform saved to project metadata.")
+        except (ValueError, TypeError) as exc:
+            messagebox.showerror("Invalid transform", str(exc), parent=self)
+
+    def center_selected(self):
+        reference_id = self._selected_id()
+        if self.workspace is None or reference_id is None:
+            return
+        try:
+            info = self.workspace.inspect_photo(reference_id)
+            self.workspace.update_transform(
+                reference_id, x=max(0, (1920 - info["width"]) / 2),
+                y=max(0, (1080 - info["height"]) / 2),
+            )
+            self._load_selected()
+            self._render_preview()
+        except Exception as exc:
+            messagebox.showerror("Center layer", str(exc), parent=self)
+
+    def _render_preview(self):
+        if self.workspace is None:
+            return
+        try:
+            folder = self.project.root / ".filmtool" / "reference-photo-previews"
+            folder.mkdir(parents=True, exist_ok=True)
+            relative = Path(".filmtool") / "reference-photo-previews" / f"{uuid.uuid4().hex}.png"
+            path = self.workspace.render_canvas(relative, width=1280, height=720,
+                                                background=(18, 28, 44, 255))
+            try:
+                if Image is not None:
+                    with Image.open(path) as source:
+                        image = source.copy()
+                    factor = min(1.0, max(1, self.canvas.winfo_width() - 16) / image.width,
+                                 max(1, self.canvas.winfo_height() - 16) / image.height)
+                    if factor < 1:
+                        image = image.resize((max(1, round(image.width * factor)),
+                                              max(1, round(image.height * factor))))
+                    self._preview = ImageTk.PhotoImage(image)
+                    self._preview_size = image.size
+                    self._preview_scale = factor
+                else:
+                    self._preview = tk.PhotoImage(file=str(path))
+                    factor = min(1.0, (self.canvas.winfo_width() - 16) / self._preview.width(),
+                                 (self.canvas.winfo_height() - 16) / self._preview.height())
+                    divisor = max(1, int(1 / factor))
+                    if divisor > 1:
+                        self._preview = self._preview.subsample(divisor, divisor)
+                    self._preview_size = (self._preview.width(), self._preview.height())
+                    self._preview_scale = self._preview.width() / 1280
+            finally:
+                path.unlink(missing_ok=True)
+            self.canvas.delete("all")
+            width, height = self._preview_size
+            origin = (max(8, (self.canvas.winfo_width() - width) // 2),
+                      max(8, (self.canvas.winfo_height() - height) // 2))
+            self._canvas_origin = origin
+            self.canvas.create_image(*origin, image=self._preview, anchor="nw", tags=("board",))
+            self._draw_selection()
+        except Exception as exc:
+            self.status.set(f"Preview unavailable: {exc}")
+
+    def _draw_selection(self):
+        reference_id = self._selected_id()
+        if self.workspace is None or reference_id is None:
+            return
+        try:
+            item = next(value for value in self.workspace.list_references() if value["id"] == reference_id)
+            info = self.workspace.inspect_photo(reference_id)
+            transform = item["transform"]
+            scale = float(transform.get("scale", 1))
+            factor = self._preview_scale
+            x = self._canvas_origin[0] + float(transform.get("x", 0)) * factor
+            y = self._canvas_origin[1] + float(transform.get("y", 0)) * factor
+            width, height = info["width"] * scale * factor, info["height"] * scale * factor
+            self.canvas.create_rectangle(x, y, x + width, y + height, outline="#60a5fa",
+                                         width=2, dash=(5, 3), tags=("selection",))
+            self.canvas.create_oval(x - 4, y - 4, x + 4, y + 4, fill="#60a5fa",
+                                    outline="", tags=("selection",))
+        except Exception:
+            pass
+
+    def _drag_start(self, event):
+        reference_id = self._selected_id()
+        if reference_id is None:
+            return
+        self._drag = (reference_id, event.x, event.y,
+                      float(self._vars["x"].get() or 0), float(self._vars["y"].get() or 0))
+
+    def _drag_motion(self, event):
+        if self._drag is None:
+            return
+        reference_id, start_x, start_y, original_x, original_y = self._drag
+        factor = max(self._preview_scale, 0.0001)
+        x = original_x + (event.x - start_x) / factor
+        y = original_y + (event.y - start_y) / factor
+        self._vars["x"].set(f"{x:.2f}")
+        self._vars["y"].set(f"{y:.2f}")
+        self.canvas.delete("selection")
+        self._draw_drag_box(x, y)
+
+    def _draw_drag_box(self, x, y):
+        reference_id = self._selected_id()
+        try:
+            item = next(value for value in self.workspace.list_references() if value["id"] == reference_id)
+            info = self.workspace.inspect_photo(reference_id)
+            factor = self._preview_scale
+            width = info["width"] * float(item["transform"].get("scale", 1)) * factor
+            height = info["height"] * float(item["transform"].get("scale", 1)) * factor
+            left = self._canvas_origin[0] + x * factor
+            top = self._canvas_origin[1] + y * factor
+            self.canvas.create_rectangle(left, top, left + width, top + height,
+                                         outline="#60a5fa", width=2, dash=(5, 3),
+                                         tags=("selection",))
+        except Exception:
+            return
+
+    def _drag_end(self, _event):
+        if self._drag is None:
+            return
+        self._drag = None
+        self.apply_transform()
+
+    def _schedule_preview(self):
+        if self.workspace is not None:
+            self.after_idle(self._render_preview)
+
+    def export_board(self):
+        if self.workspace is None:
+            self.status.set("Open a project first.")
+            return
+        destination = filedialog.asksaveasfilename(
+            parent=self, title="Export reference board", defaultextension=".png",
+            filetypes=[("PNG image", "*.png")],
+        )
+        if not destination:
+            return
+        target = Path(destination)
+        try:
+            if target.exists():
+                if not messagebox.askyesno("Replace board export?", f"Replace {target}?", parent=self):
+                    return
+                target.unlink()
+            # Export outside the project is intentionally not delegated to the workspace's
+            # project-relative API; render to a unique project path, then copy the finished PNG.
+            relative = Path(".filmtool") / "reference-photo-previews" / f"export-{uuid.uuid4().hex}.png"
+            generated = self.workspace.render_canvas(relative, width=1920, height=1080,
+                                                      background=(18, 28, 44, 255))
+            try:
+                import shutil
+                shutil.copyfile(generated, target)
+            finally:
+                generated.unlink(missing_ok=True)
+            self.status.set(f"Exported {target.name}")
+            self.on_log(f"Reference board exported: {target}")
+        except Exception as exc:
+            messagebox.showerror("Export reference board", str(exc), parent=self)
