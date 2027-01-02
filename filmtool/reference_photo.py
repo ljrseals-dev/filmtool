@@ -88,15 +88,21 @@ def validate_svg(source: str, *, max_chars: int = 2_000_000, max_elements: int =
         if count > max_elements:
             raise ValueError("SVG exceeds the configured element limit")
         tag = element.tag.rsplit("}", 1)[-1].lower()
-        if tag in {"script", "foreignobject", "iframe", "object", "embed"}:
-            raise ValueError(f"unsupported active SVG element: {tag}")
+        if tag in {"script", "foreignobject", "iframe", "object", "embed", "style",
+                   "image", "audio", "video", "link", "animate", "animatemotion",
+                   "animatetransform", "set", "discard"}:
+            raise ValueError(f"unsupported active or externally-referencing SVG element: {tag}")
+        if element.text and re.search(r"@import|expression\\s*\\(|javascript\\s*:|url\\s*\\(", element.text, re.I):
+            raise ValueError("CSS or active content in SVG text is forbidden")
         for key, value in element.attrib.items():
             name = key.rsplit("}", 1)[-1].lower()
             if name.startswith("on"):
                 raise ValueError("SVG event-handler attributes are forbidden")
             if name in {"href", "src"} and value and not value.startswith("#"):
                 raise ValueError("external SVG resource references are forbidden")
-            if "url(" in value.lower() and not re.fullmatch(r".*url\(\s*#[A-Za-z0-9_.:-]+\s*\).*", value, re.I):
+            if re.search(r"@import|expression\\s*\\(|javascript\\s*:|data\\s*:", value, re.I):
+                raise ValueError("active or embedded SVG content is forbidden")
+            if "url(" in value.lower() and not re.fullmatch(r"\\s*url\\(\\s*#[A-Za-z0-9_.:-]+\\s*\\)\\s*", value, re.I):
                 raise ValueError("external SVG URL references are forbidden")
     return root
 
