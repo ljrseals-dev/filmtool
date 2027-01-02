@@ -243,6 +243,17 @@ def test_reference_photo_panel_transform_undo_redo_and_grid_snap(tmp_path):
         assert panel.workspace.list_references()[0]["transform"]["crop"] == [0.1, 0.2, 0.7, 0.6]
         panel.redo_transform()
         assert panel.workspace.list_references()[0]["transform"]["crop"] == pytest.approx(cropped)
+
+        quad = [[0.1, 0.0], [0.9, 0.1], [1.0, 0.9], [0.0, 1.0]]
+        for point, pair in enumerate(quad):
+            for axis, value in zip(("x", "y"), pair):
+                panel._perspective_vars[f"p{point}{axis}"].set(str(value))
+        panel.apply_perspective()
+        assert panel.workspace.list_references()[0]["transform"]["perspective_quad"] == quad
+        panel.undo_transform()
+        assert panel.workspace.list_references()[0]["transform"]["perspective_quad"] is None
+        panel.redo_transform()
+        assert panel.workspace.list_references()[0]["transform"]["perspective_quad"] == quad
     finally:
         root.destroy()
 
