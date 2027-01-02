@@ -214,3 +214,41 @@ def test_ed25519_checkpoint_signature_and_tamper_detection():
         modified = {**checkpoint, "last_hash": "f" * 64}
         assert not verify_checkpoint(modified, trusted_public_key=public, expected_key_id="ci-test-key")
         assert not verify_checkpoint(checkpoint, trusted_public_key=public, expected_key_id="wrong-key")
+
+
+def test_provider_identity_and_version_must_match_enrollment(tmp_path):
+    _, _, ledger, service = setup(tmp_path)
+    enrollment = service.enroll(
+        actor_id="actor-1", subject_id="subject-1", consent_id="c1",
+        purpose="personal-verification", sample=b"reference",
+        capture_source="synthetic-fixture", captured_at="2027-01-02T00:00:00Z",
+        synthetic=True,
+    )
+    class ChangedProvider(SyntheticProvider):
+        provider_id = "different.provider"
+        version = "2"
+    service.provider = ChangedProvider()
+    before = ledger.verify()["verified_records"]
+    with pytest.raises(PermissionError, match="provider identity/version"):
+        service.verify(
+            actor_id="actor-1", subject_id="subject-1",
+            enrollment_id=enrollment.enrollment_id, consent_id="c1",
+            purpose="personal-verification", sample=b"reference",
+            capture_source="synthetic-fixture", captured_at="2027-01-02T00:01:00Z",
+            synthetic=True,
+        )
+    assert ledger.verify()["verified_records"] == before
+
+
+@pytest.mark.parametrize("captured_at", ["not-a-time", "2027-01-02T00:00:00"])
+def test_capture_timestamp_must_be_valid_and_timezone_aware(tmp_path, captured_at):
+    _, _, ledger, service = setup(tmp_path)
+    before = ledger.verify()["verified_records"]
+    with pytest.raises(ValueError):
+        service.enroll(
+            actor_id="actor-1", subject_id="subject-1", consent_id="c1",
+            purpose="personal-verification", sample=b"reference",
+            capture_source="synthetic-fixture", captured_at=captured_at,
+            synthetic=True,
+        )
+    assert ledger.verify()["verified_records"] == before
