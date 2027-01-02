@@ -302,3 +302,15 @@ architecture audit, prompt composition, rendering cue relevance, preset
 catalogue, evaluation fixtures, Python regression, documentation/packaging,
 and independent review. The independent review work order remains pending;
 this implementation's own checks are not a substitute for an external review.
+
+
+### Reusable playbook metadata
+
+Every registered `PromptTemplate` now exposes positive vocabulary, negative
+constraints, composition, lighting, camera, material, and renderer-compatibility
+guidance alongside its identifier, version, inputs, output schema, evaluation
+case IDs, provenance and limitations. These authored fields are inserted into
+the generated prompt as a distinct guidance section; visual-only guidance is
+explicitly conditional on task relevance. The 3D rendering and coastal vérité
+playbooks provide specialized cue and framing guidance while other playbooks
+retain conservative task-neutral defaults.
