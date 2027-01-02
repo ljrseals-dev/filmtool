@@ -65,7 +65,7 @@ book. The prompt catalogue is provider-neutral; the existing
 
 ## Template catalogue
 
-The catalogue contains 25 independently authored, versioned filmmaking playbooks:
+The catalogue contains 26 independently authored, versioned filmmaking playbooks:
 
 1. Screenplay development
 2. Story structure and scene breakdown
@@ -92,6 +92,7 @@ The catalogue contains 25 independently authored, versioned filmmaking playbooks
 23. FFmpeg media-processing pipeline
 24. Media analysis and editorial intelligence
 25. Render, export and delivery acceptance
+26. Procedural material design and validation plan
 
 Each declares purpose, task, required and optional inputs, output contract, safety constraints, evaluation fixture IDs, version, provenance and limitations. The desktop assistant derives its selector from this registry, so the expanded catalog is available without a separate hard-coded UI list. Each declares purpose, task, required and
 optional inputs, output contract, safety constraints, evaluation fixture IDs,
@@ -143,3 +144,52 @@ quality, provider compatibility beyond the adapter contract, GUI interaction
 under a display server, and long-running cancellation are not established by
 unit tests. CI results must be cited by run ID for the exact PR head; a source
 file or test definition alone is not evidence that a test passed.
+
+
+## Procedural-material reference reconciliation
+
+**Reference repository:** `ljrseals-dev/procedural-material`  
+**Inspected source main:** `048560c9d9c339ecc558ab1d6141f4f903cffbe3`  
+**Relevant merged source change:** procedural-material PR #1 (M15); merge commit `877335ad0d4f91f04c15d78e42a0c1f0061eff78`.
+
+The merged M15 source provides evidence for eight material families (Stone,
+Wood, Metal, Ceramic, Leather, Fabric, Snow and Moss), seeded generation,
+optional tileability, PBR maps, numerical material validation, seam and
+derivative checks, typed graph validation, deterministic graph batches, local
+glTF structural validation and an approximate NumPy preview renderer.
+
+| Source capability | Filmtool relevance | Adaptation / decision |
+|---|---|---|
+| Eight material families, seed, resolution and tileability | Useful declarative surface-design inputs | Expose as a material-plan playbook and validate supported family, seed, resolution and tileable flag. No generator is imported. |
+| PBR maps and bounded values | Useful for an inspectable handoff | Validate base color, roughness, metallic, normal strength, height scale and requested map names. |
+| Material finite/range/shape/normal checks and periodic seam derivatives | Useful acceptance criteria | Record these as required downstream checks. The Filmtool plan validator does not inspect pixels or claim a generated material passed them. |
+| Typed graph ports, output contracts, cycle and disconnected-node checks | Useful for future graph handoffs | Include graph correctness in the review checklist only. No material graph evaluator is added. |
+| Deterministic graph batch with per-sample seeds and metadata | Useful reproducibility concept | Fingerprint the declarative plan with canonical JSON and SHA-256. Do not generate batches or files. |
+| Local glTF structure, safe relative paths, ORM channel mapping and image hashes | Potential future interchange acceptance | Not integrated: Filmtool's current interchange contract does not provide a procedural-material glTF pipeline. External glTF/DCC acceptance remains NOT RUN. |
+| NumPy GGX-style sphere/plane renderer | Conceptually useful for preview requirements | Not integrated. The source explicitly calls it an approximation; Filmtool does not claim this renderer or physically exact PBR rendering. |
+| Bounded PNG subset decoder | Not required for declarative planning | Rejected; do not duplicate a limited decoder or add a new image-decoding dependency. |
+| MARBLEBOUND browser game and asset builder | Unrelated to Filmtool's material planning boundary | Rejected. |
+
+The source's M15 implementation depends on NumPy. Filmtool's required
+dependencies remain unchanged; this integration adds no runtime dependency and
+does not import or vendor procedural-material code. The source repository's
+separate draft PR #3 is not treated as merged source functionality.
+
+### Filmtool material-plan contract
+
+The additive `material-design` playbook accepts a material brief and optional
+family, seed, resolution, tileability, PBR parameters, delivery target and graph
+description. Its output is a proposal, not an execution request.
+
+`filmtool.material_plan.validate_material_plan` validates a strict JSON-like
+plan against the supported family, parameter, resolution and map contracts.
+Passing validation produces a deterministic SHA-256 plan fingerprint.
+Unknown fields, unsupported maps, duplicate maps, invalid ranges, booleans used
+as integers, non-finite values and missing required maps fail closed.
+
+The validator reports its narrow scope explicitly. It does not generate
+textures, validate pixel arrays, test periodic seams, evaluate graph nodes,
+render previews, write exports, import glTF, or contact external applications.
+Execution remains unauthorized; rendering and export are NOT EXECUTED and
+pixel/interchange acceptance remain NOT RUN. A future execution adapter would
+require its own explicit authorization and independent acceptance gates.
