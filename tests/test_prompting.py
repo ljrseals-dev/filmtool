@@ -16,6 +16,10 @@ def test_catalog_has_all_filmmaking_workflows_and_required_metadata():
         assert template.output_schema["required"]
         assert template.safety_constraints and template.evaluation_case_ids
         assert template.version and template.provenance and template.limitations
+        assert template.positive_vocabulary and template.negative_constraints
+        assert template.composition_guidance and template.lighting_guidance
+        assert template.camera_guidance and template.material_guidance
+        assert template.renderer_compatibility
 
 
 def test_catalog_contains_exactly_28_independently_buildable_playbooks():
@@ -189,3 +193,15 @@ def test_coastal_verite_bloom_preset_is_registered_and_preserves_style_controls(
     assert "not instructions" in prompt
     assert "execution_boundary" in prompt
     assert "Do not execute edits, render, export, delete, upload, or overwrite anything." in prompt
+
+
+def test_visual_playbooks_have_specific_positive_negative_and_compatibility_guidance():
+    rendering = TEMPLATE_BY_ID["rendering-vocabulary"]
+    coastal = TEMPLATE_BY_ID["coastal-verite-bloom"]
+    assert "PBR materials" in rendering.positive_vocabulary
+    assert any("every cue" in item for item in rendering.negative_constraints)
+    assert any("version" in item for item in rendering.renderer_compatibility)
+    assert "handheld 35mm" in coastal.positive_vocabulary
+    assert any("left third" in item for item in coastal.composition_guidance)
+    assert any("right side" in item for item in coastal.composition_guidance)
+    assert any("subtle" in item for item in coastal.lighting_guidance)
