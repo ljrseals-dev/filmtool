@@ -73,6 +73,7 @@ jobs:
             ffmpeg-version-${{ matrix.python-version }}.txt
             ffprobe-version-${{ matrix.python-version }}.txt
             acceptance-evidence/
+            simulation-report/
           if-no-files-found: warn
       - name: Desktop workspace smoke test
         run: xvfb-run -a pytest -v tests/test_workspaces_ui.py tests/test_timeline_panel_session.py
