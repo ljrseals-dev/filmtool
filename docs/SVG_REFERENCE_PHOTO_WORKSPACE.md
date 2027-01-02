@@ -116,3 +116,8 @@ are allowed for intentional off-canvas placement.
 ## Explorer thumbnail preview
 
 The media inspector displays an existing generated thumbnail when available. Thumbnail generation remains explicit; missing files and unavailable optional Pillow support are shown as clear preview states rather than blocking asset browsing.
+
+
+## Media Explorer grid
+
+The Media workspace can switch between a searchable metadata list and a selectable three-column thumbnail grid. Grid tiles display generated thumbnails when present and a media-type fallback otherwise. Selecting a tile selects the same asset in the underlying media list and updates the inspector; the existing **Add selected to timeline** action remains the route for placing supported audio, video and image assets on the timeline. Documents remain library-only. Grid browsing does not create, rewrite or move source media.
