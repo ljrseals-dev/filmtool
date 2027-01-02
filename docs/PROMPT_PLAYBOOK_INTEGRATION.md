@@ -279,7 +279,7 @@ boundaries remain required for any later media action.
 
 See [Unreal rendering vocabulary compatibility](UNREAL_RENDERING_COMPATIBILITY.md) for the seven-concept reference covering Material Instances, Material Functions, Layered Materials, physically based inputs, Material Expressions, Substrate and Material Analyzer. It records version/project assumptions and concrete validation requirements; it does not imply Filmtool can inspect or execute Unreal assets.
 
-The separate offline semantic acceptance set lives in `tests/fixtures/rendering_vocabulary_scenarios.json` and is checked by `tests/test_rendering_vocabulary_scenarios.py`. It covers four distinct asset/shot intents and records required, conditional and avoided cues with a rationale per cue category. These fixtures validate the authored relevance rubric only; they are not model-output quality scores or renderer acceptance evidence.
+The separate offline semantic acceptance set lives in `tests/fixtures/rendering_vocabulary_scenarios.json` and is checked by `tests/test_rendering_vocabulary_scenarios.py`. It covers eight distinct asset/shot intents—industrial control panels, character close-ups, science-fiction environments, product visualization, documentary photography, coastal vérité, architecture, and natural landscapes—and records required, conditional and avoided cues with a rationale per cue category. These fixtures validate the authored relevance rubric only; they are not model-output quality scores or renderer acceptance evidence.
 
 
 ### Deterministic rendering cue planning
