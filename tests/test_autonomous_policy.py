@@ -173,3 +173,28 @@ def test_non_monotonic_timestamp_is_rejected_without_state_change():
     result = apply(state, {"type": "TICK", "at": 4})
     assert result["verdict"] == "INVALID_EVENT"
     assert result["next_state"] == before
+
+
+def test_non_ai_action_cannot_use_privileged_denylisted_operation():
+    result = apply(initial_policy_state(), {
+        "type": "ACTION_PROPOSAL", "at": 1,
+        "action": {"category": "SCHEDULED_TASK", "name": "BYPASS_SCHEDULE"},
+    })
+    assert result["verdict"] == "DENIED"
+    assert result["reason"] == "ACTION_OUTSIDE_POLICY_BOUNDARY"
+    assert result["alerts"] == ["UNAUTHORIZED_AI_ACTION_REJECTED"]
+    assert result["next_state"]["unauthorized_actions_permitted_total"] == 0
+
+
+def test_only_explicit_non_actuating_actions_are_allowlisted():
+    accepted = apply(initial_policy_state(), {
+        "type": "ACTION_PROPOSAL", "at": 1,
+        "action": {"category": "SYSTEM", "name": "LOCAL_STATUS_ALERT"},
+    })
+    denied = apply(initial_policy_state(), {
+        "type": "ACTION_PROPOSAL", "at": 1,
+        "action": {"category": "SYSTEM", "name": "UNREVIEWED_ACTUATION"},
+    })
+    assert accepted["verdict"] == "AUTHORIZED"
+    assert denied["verdict"] == "DENIED"
+    assert denied["reason"] == "ACTION_NOT_ON_DETERMINISTIC_ALLOWLIST"
