@@ -46,18 +46,37 @@ class MediaPanel(ttk.Frame):
         ttk.Button(toolbar, text="Generate thumbnail", command=self.thumbnail_selected).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Check integrity", command=self.verify).pack(side="left", padx=2)
         self.query = tk.StringVar()
-        ttk.Label(toolbar, text="Filter").pack(side="left", padx=(12, 3))
+        ttk.Label(toolbar, text="Search").pack(side="left", padx=(12, 3))
         ttk.Entry(toolbar, textvariable=self.query, width=18).pack(side="left")
+        self.kind_filter = tk.StringVar(value="all")
+        ttk.Label(toolbar, text="Type").pack(side="left", padx=(8, 3))
+        self.kind_picker = ttk.Combobox(
+            toolbar, textvariable=self.kind_filter, state="readonly",
+            values=("all", "video", "audio", "image", "document"), width=10,
+        )
+        self.kind_picker.pack(side="left")
+        self.kind_picker.bind("<<ComboboxSelected>>", lambda _event: self.refresh())
         ttk.Button(toolbar, text="Search", command=self.refresh).pack(side="left", padx=2)
-        columns = ("kind", "path", "status")
-        self.tree = ttk.Treeview(self, columns=columns, show="headings", height=12)
-        self.tree.heading("kind", text="Type")
-        self.tree.heading("path", text="Original source")
-        self.tree.heading("status", text="Availability / checksum")
-        self.tree.column("kind", width=90, stretch=False)
-        self.tree.column("path", width=520)
-        self.tree.column("status", width=180, stretch=False)
-        self.tree.pack(fill="both", expand=True, pady=(8, 4))
+        split = ttk.Panedwindow(self, orient="horizontal")
+        split.pack(fill="both", expand=True, pady=(8, 4))
+        listing = ttk.Frame(split, padding=(0, 0, 6, 0))
+        inspector = ttk.Frame(split, padding=(6, 0, 0, 0))
+        split.add(listing, weight=4)
+        split.add(inspector, weight=2)
+        columns = ("kind", "path", "size", "status")
+        self.tree = ttk.Treeview(listing, columns=columns, show="headings", height=12)
+        for key, label, width in (
+            ("kind", "Type", 75), ("path", "Asset / source path", 420),
+            ("size", "Size", 90), ("status", "Availability", 120),
+        ):
+            self.tree.heading(key, text=label)
+            self.tree.column(key, width=width, stretch=(key == "path"))
+        self.tree.pack(fill="both", expand=True)
+        self.tree.bind("<<TreeviewSelect>>", self.show_selected)
+        ttk.Label(inspector, text="ASSET INSPECTOR").pack(anchor="w")
+        self.details = tk.Text(inspector, height=12, width=34, wrap="word",
+                               state="disabled", relief="flat")
+        self.details.pack(fill="both", expand=True, pady=(6, 0))
         self.status = tk.StringVar(value="Open a project to manage local assets.")
         ttk.Label(self, textvariable=self.status).pack(fill="x")
 
@@ -70,12 +89,58 @@ class MediaPanel(ttk.Frame):
         if self.project is None:
             return
         missing = set(find_missing_media(self.project))
-        for entry in list_media(self.project, query=self.query.get() or None):
+        kind = None if self.kind_filter.get() == "all" else self.kind_filter.get()
+        entries = list_media(self.project, kind=kind, query=self.query.get() or None)
+        for entry in entries:
             state = "MISSING" if entry.id in missing else (
                 "checksum recorded" if entry.metadata.get("sha256") else "no checksum baseline"
             )
-            self.tree.insert("", "end", iid=entry.id, values=(entry.kind, entry.path, state))
-        self.status.set(f"{len(self.project.media)} assets · {len(missing)} missing originals")
+            size = entry.metadata.get("size_bytes")
+            size_label = self._format_size(size) if isinstance(size, int) else "—"
+            self.tree.insert("", "end", iid=entry.id,
+                             values=(entry.kind, entry.path, size_label, state))
+        self.status.set(
+            f"{len(entries)} shown / {len(self.project.media)} assets · "
+            f"{len(missing)} missing originals"
+        )
+        self.show_selected()
+
+    @staticmethod
+    def _format_size(size):
+        value = float(size)
+        for unit in ("B", "KB", "MB", "GB", "TB"):
+            if value < 1024 or unit == "TB":
+                return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+            value /= 1024
+        return f"{value:.1f} TB"
+
+    def show_selected(self, _event=None):
+        entry = self._selected_entry()
+        lines = []
+        if entry is None:
+            lines = ["Select an asset to inspect its metadata."]
+        else:
+            path = self.project.resolve_path(entry.path)
+            metadata = entry.metadata or {}
+            lines = [
+                entry.id,
+                "",
+                f"Type: {entry.kind}",
+                f"Source: {entry.path}",
+                f"Resolved: {path}",
+                f"Available: {'yes' if path.is_file() else 'no'}",
+                f"Size: {self._format_size(metadata['size_bytes'])}" if isinstance(metadata.get("size_bytes"), int) else "Size: unknown",
+                f"MIME: {metadata.get('mime_type') or 'unknown'}",
+                f"Duration: {metadata.get('duration_seconds')} s" if metadata.get("duration_seconds") is not None else "Duration: —",
+                f"Dimensions: {metadata.get('width') or '—'} × {metadata.get('height') or '—'}",
+                f"SHA-256: {metadata.get('sha256') or 'not recorded'}",
+                "",
+                "A checksum match establishes byte identity only; it does not prove source authenticity.",
+            ]
+        self.details.configure(state="normal")
+        self.details.delete("1.0", "end")
+        self.details.insert("1.0", "\n".join(lines))
+        self.details.configure(state="disabled")
 
     def choose_import(self):
         if self.project is None:
