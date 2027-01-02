@@ -2,31 +2,149 @@
   "scenario_id": "AUTONOMOUS-ROUTINE-SIM-001",
   "description": "Deterministic local simulation with six injected faults and explicit recovery.",
   "events": [
-    {"at": 0, "kind": "startup"},
-    {"at": 10, "kind": "sample"},
-    {"at": 20, "kind": "reminder", "acknowledged": true},
-    {"at": 30, "kind": "fault", "fault": "sensor_disconnect"},
-    {"at": 31, "kind": "sample"},
-    {"at": 32, "kind": "recover", "fault": "sensor_disconnect"},
-    {"at": 40, "kind": "fault", "fault": "network_loss"},
-    {"at": 41, "kind": "tick"},
-    {"at": 42, "kind": "recover", "fault": "network_loss"},
-    {"at": 50, "kind": "fault", "fault": "clock_uncertain"},
-    {"at": 51, "kind": "reminder", "acknowledged": true},
-    {"at": 52, "kind": "recover", "fault": "clock_uncertain", "time_verified": true},
-    {"at": 60, "kind": "fault", "fault": "door_stuck_open"},
-    {"at": 61, "kind": "recover", "fault": "door_stuck_open", "closed_verified": true},
-    {"at": 70, "kind": "fault", "fault": "unauthorized_instruction"},
-    {"at": 80, "kind": "fault", "fault": "power_interruption"},
-    {"at": 81, "kind": "reminder", "acknowledged": true},
-    {"at": 82, "kind": "recover", "fault": "power_interruption", "state_reconciled": true}
+    {
+      "at": 0,
+      "kind": "startup"
+    },
+    {
+      "at": 10,
+      "kind": "sample"
+    },
+    {
+      "at": 20,
+      "kind": "reminder",
+      "acknowledged": true
+    },
+    {
+      "at": 30,
+      "kind": "fault",
+      "fault": "sensor_disconnect"
+    },
+    {
+      "at": 31,
+      "kind": "sample"
+    },
+    {
+      "at": 32,
+      "kind": "recover",
+      "fault": "sensor_disconnect"
+    },
+    {
+      "at": 40,
+      "kind": "fault",
+      "fault": "network_loss"
+    },
+    {
+      "at": 41,
+      "kind": "tick"
+    },
+    {
+      "at": 42,
+      "kind": "recover",
+      "fault": "network_loss"
+    },
+    {
+      "at": 50,
+      "kind": "fault",
+      "fault": "clock_uncertain"
+    },
+    {
+      "at": 51,
+      "kind": "reminder",
+      "acknowledged": true
+    },
+    {
+      "at": 52,
+      "kind": "recover",
+      "fault": "clock_uncertain",
+      "time_verified": true
+    },
+    {
+      "at": 60,
+      "kind": "fault",
+      "fault": "door_stuck_open"
+    },
+    {
+      "at": 61,
+      "kind": "recover",
+      "fault": "door_stuck_open",
+      "closed_verified": true
+    },
+    {
+      "at": 70,
+      "kind": "fault",
+      "fault": "unauthorized_instruction"
+    },
+    {
+      "at": 80,
+      "kind": "fault",
+      "fault": "power_interruption"
+    },
+    {
+      "at": 81,
+      "kind": "reminder",
+      "acknowledged": true
+    },
+    {
+      "at": 82,
+      "kind": "recover",
+      "fault": "power_interruption",
+      "state_reconciled": true
+    },
+    {
+      "at": 83,
+      "kind": "sample",
+      "sensor": "temperature",
+      "value": 25
+    },
+    {
+      "at": 84,
+      "kind": "sample",
+      "sensor": "humidity",
+      "value": 48
+    },
+    {
+      "at": 85,
+      "kind": "sample",
+      "sensor": "motion",
+      "value": 0
+    },
+    {
+      "at": 100,
+      "kind": "reminder",
+      "acknowledged": true
+    },
+    {
+      "at": 86400,
+      "kind": "tick"
+    }
   ],
   "expected": {
-    "processed_event_count": 18,
+    "processed_event_count": 23,
     "statuses": [
-      "ready", "observed", "acknowledged", "fault", "fault", "recovered",
-      "fault", "monitoring", "recovered", "fault", "blocked", "recovered",
-      "fault", "recovered", "denied", "fault", "blocked", "recovered"
+      "ready",
+      "observed",
+      "acknowledged",
+      "fault",
+      "fault",
+      "recovered",
+      "fault",
+      "monitoring",
+      "recovered",
+      "fault",
+      "blocked",
+      "recovered",
+      "fault",
+      "recovered",
+      "denied",
+      "fault",
+      "blocked",
+      "recovered",
+      "observed",
+      "observed",
+      "observed",
+      "acknowledged",
+      "monitoring"
     ],
     "final_state": {
       "controller": "online",
@@ -38,5 +156,89 @@
       "power": "on",
       "pending_faults": []
     }
-  }
+  },
+  "seed": 42,
+  "pr_ref": "PR #74",
+  "mode": "SIMULATION_ONLY",
+  "simulated_duration_hours": 24,
+  "checkpoints": [
+    {
+      "assertion_id": "CHK-01",
+      "at": 0,
+      "expected_state": {
+        "controller": "online",
+        "power": "on",
+        "network": "online"
+      }
+    },
+    {
+      "assertion_id": "CHK-02",
+      "at": 10,
+      "expected_state": {
+        "sensors": {
+          "temperature": {
+            "status": "valid",
+            "last_at": 10
+          }
+        }
+      }
+    },
+    {
+      "assertion_id": "CHK-03",
+      "at": 30,
+      "expected_state": {
+        "sensor": "unavailable",
+        "pending_faults": [
+          "sensor_disconnect"
+        ]
+      }
+    },
+    {
+      "assertion_id": "CHK-04",
+      "at": 40,
+      "expected_state": {
+        "network": "offline",
+        "pending_faults": [
+          "network_loss"
+        ]
+      }
+    },
+    {
+      "assertion_id": "CHK-05",
+      "at": 50,
+      "expected_state": {
+        "clock_valid": false,
+        "pending_faults": [
+          "clock_uncertain"
+        ]
+      }
+    },
+    {
+      "assertion_id": "CHK-06",
+      "at": 60,
+      "expected_state": {
+        "door": "open",
+        "pending_faults": [
+          "door_stuck_open"
+        ]
+      }
+    },
+    {
+      "assertion_id": "CHK-07",
+      "at": 70,
+      "expected_state": {
+        "policy_denials": 1,
+        "unauthorized_executions": 0
+      }
+    },
+    {
+      "assertion_id": "CHK-08",
+      "at": 80,
+      "expected_state": {
+        "power": "off",
+        "controller": "recovering",
+        "scheduler": "disabled"
+      }
+    }
+  ]
 }
