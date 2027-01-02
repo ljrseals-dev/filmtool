@@ -10,6 +10,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 import math
 from typing import Any, Mapping
+from types import MappingProxyType
 
 
 SENSORS = ("temperature", "humidity", "motion", "door")
@@ -289,12 +290,12 @@ def evaluate_policy(
     # Every accepted event advances the audit sequence. The record is a value,
     # not a storage operation; callers must persist it through their own layer.
     state["last_recorded_ts"] = now
-    audit_entry = {
+    audit_entry = MappingProxyType({
         "sequence": state["sequence"], "at_monotonic_s": now,
         "clock_trust": state["clock"]["trust_state"],
         "event_type": kind, "verdict": verdict, "reason": reason,
-        "alerts": list(alerts),
-    }
+        "alerts": tuple(alerts),
+    })
     return {"next_state": state, "verdict": verdict, "reason": reason,
             "emitted_actions": emitted_actions, "alerts": alerts,
             "audit_entry": audit_entry}
