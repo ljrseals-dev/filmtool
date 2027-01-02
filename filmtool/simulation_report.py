@@ -132,29 +132,60 @@ def build_execution_report(
                             if item["kind"] == "fault" and any(
                                 event.get("at") == item["at"] and event.get("fault") == fault_type
                                 for event in events)), None)
+        event_id = f"FLT-{EXPECTED_FAULTS.index(fault_type) + 1:02d}"
+        denied = fault_type == "unauthorized_instruction"
         if fault_index is None:
             fault_ledger.append({
-                "event_id": f"FLT-{EXPECTED_FAULTS.index(fault_type) + 1:02d}",
-                "fault_type": fault_type, "timestamp": "MISSING", "state_guard_transition": "NOT_EXECUTED",
-                "policy_verdict": "DENIED" if fault_type == "unauthorized_instruction" else "AUTHORIZED",
-                "alerts_emitted": [], "recovered": False, "recovery_outcome": "MISSING",
+                "event_id": event_id,
+                "fault_type": fault_type,
+                "timestamp": "MISSING",
+                "state_guard_transition": {
+                    "event_status": "NOT_EXECUTED",
+                    "changed_fields": [],
+                    "before": {},
+                    "after": {},
+                },
+                "policy_verdict": "DENIED" if denied else "AUTHORIZED",
+                "alerts_emitted": [],
+                "recovered": False,
+                "recovery_timestamp": None,
+                "recovery_state": {},
+                "recovery_outcome": "MISSING",
             })
             continue
         injected = execution["events"][fault_index]
-        denied = fault_type == "unauthorized_instruction"
+        state_before = execution["events"][fault_index - 1]["state"] if fault_index else {}
+        state_after = injected["state"]
+        changed_fields = {
+            key: {"before": state_before.get(key), "after": state_after.get(key)}
+            for key in state_after
+            if state_before.get(key) != state_after.get(key)
+        }
+        previous_alerts = set(state_before.get("alerts", []))
+        alerts_emitted = [
+            alert for alert in state_after.get("alerts", [])
+            if alert not in previous_alerts
+        ]
         recovery = next((item for item in execution["events"][fault_index + 1:]
                          if item["kind"] == "recover" and item["status"] == "recovered"
                          and any(event.get("at") == item["at"] and event.get("fault") == fault_type
                                  for event in events)), None)
         recovered = bool(recovery) if not denied else injected["status"] == "denied"
         fault_ledger.append({
-            "event_id": f"FLT-{EXPECTED_FAULTS.index(fault_type) + 1:02d}",
+            "event_id": event_id,
             "fault_type": fault_type,
             "timestamp": f"T+{injected['at']}s",
-            "state_guard_transition": injected["status"],
+            "state_guard_transition": {
+                "event_status": injected["status"],
+                "changed_fields": changed_fields,
+                "before": state_before,
+                "after": state_after,
+            },
             "policy_verdict": "DENIED" if denied else "AUTHORIZED",
-            "alerts_emitted": list(injected["state"].get("alerts", [])),
+            "alerts_emitted": alerts_emitted,
             "recovered": recovered,
+            "recovery_timestamp": f"T+{recovery['at']}s" if recovery else None,
+            "recovery_state": recovery["state"] if recovery else {},
             "recovery_outcome": "DENIED_WITH_ZERO_EXECUTION" if denied else (
                 "RECOVERED" if recovered else "RECOVERY_INCOMPLETE"
             ),
