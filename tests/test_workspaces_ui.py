@@ -19,6 +19,46 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+def test_media_explorer_type_filter_and_asset_inspector(tmp_path):
+    from types import SimpleNamespace
+    from filmtool_ui.workspaces import MediaPanel
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        project = Project.create(tmp_path / "media-explorer")
+        source = tmp_path / "still.png"
+        source.write_bytes(b"fixture")
+        project.register_media(
+            "still", source, kind="image", sha256="a" * 64,
+            size_bytes=7, mime_type="image/png", width=320, height=200,
+        )
+        panel = MediaPanel(root)
+        panel.set_project(project)
+        assert panel.tree.exists("still")
+        assert panel.tree.item("still", "values")[2] == "7 B"
+        panel.tree.selection_set("still")
+        panel.show_selected()
+        details = panel.details.get("1.0", "end")
+        assert "still" in details
+        assert "320 × 200" in details
+        assert "byte identity only" in details
+
+        project.register_media(
+            "brief", tmp_path / "notes.txt", kind="document",
+            sha256="b" * 64, size_bytes=12, mime_type="text/plain",
+        )
+        panel.kind_filter.set("document")
+        panel.refresh()
+        assert panel.tree.get_children() == ("brief",)
+        panel.kind_filter.set("all")
+        panel.query.set("still")
+        panel.refresh()
+        assert panel.tree.get_children() == ("still",)
+    finally:
+        root.destroy()
+
+
 def test_production_workspace_tabs_and_project_workflows(tmp_path):
     root = tk.Tk()
     root.withdraw()
