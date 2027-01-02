@@ -287,3 +287,216 @@ def set_project_camera_setup(project: Any, setup: Mapping[str, Any]) -> None:
         raise ValueError("camera setup must be a mapping")
     encoded = json.dumps(dict(setup), sort_keys=True, allow_nan=False)
     project.metadata["camera_setup"] = json.loads(encoded)
+
+
+# ---------------------------------------------------------------------------
+# Virtual camera projection and coordinate transforms
+# ---------------------------------------------------------------------------
+
+def _finite_vector(name: str, values: Sequence[float], length: int) -> tuple[float, ...]:
+    if len(values) != length or any(
+        isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)
+        for v in values
+    ):
+        raise ValueError(f"{name} must contain {length} finite numbers")
+    return tuple(float(v) for v in values)
+
+
+def _quat_conjugate(q: Sequence[float]) -> tuple[float, float, float, float]:
+    w, x, y, z = _normalize_quaternion(q)
+    return (w, -x, -y, -z)
+
+
+def _quat_multiply(a: Sequence[float], b: Sequence[float]) -> tuple[float, float, float, float]:
+    aw, ax, ay, az = a
+    bw, bx, by, bz = b
+    return (
+        aw*bw - ax*bx - ay*by - az*bz,
+        aw*bx + ax*bw + ay*bz - az*by,
+        aw*by - ax*bz + ay*bw + az*bx,
+        aw*bz + ax*by - ay*bx + az*bw,
+    )
+
+
+def _rotate_vector(q: Sequence[float], v: Sequence[float]) -> tuple[float, float, float]:
+    qn = _normalize_quaternion(q)
+    p = (0.0, float(v[0]), float(v[1]), float(v[2]))
+    result = _quat_multiply(_quat_multiply(qn, p), _quat_conjugate(qn))
+    return (result[1], result[2], result[3])
+
+
+@dataclass(frozen=True)
+class CameraModel:
+    """Camera intrinsics and clipping planes. Local camera forward is negative Z."""
+
+    sensor_width_mm: float
+    sensor_height_mm: float
+    focal_length_mm: float
+    near: float = 0.1
+    far: float = 10000.0
+    projection: str = "perspective"
+    orthographic_height: float | None = None
+    squeeze: float = 1.0
+
+    def __post_init__(self):
+        for name in ("sensor_width_mm", "sensor_height_mm", "focal_length_mm", "near", "far", "squeeze"):
+            _positive(name, getattr(self, name))
+        if self.far <= self.near:
+            raise ValueError("far clipping plane must be greater than near")
+        if self.projection not in ("perspective", "orthographic"):
+            raise ValueError("projection must be perspective or orthographic")
+        if self.projection == "orthographic":
+            _positive("orthographic_height", self.orthographic_height)
+
+
+def camera_space_point(pose: CameraPose, world_point: Sequence[float]) -> tuple[float, float, float]:
+    """Transform a world point into camera coordinates (+X right, +Y up, -Z forward)."""
+    point = _finite_vector("world_point", world_point, 3)
+    delta = tuple(point[i] - pose.position[i] for i in range(3))
+    return _rotate_vector(_quat_conjugate(pose.orientation), delta)
+
+
+def view_matrix(pose: CameraPose) -> tuple[tuple[float, ...], ...]:
+    """Return a row-major 4x4 world-to-camera matrix."""
+    r = _rotate_vector(_quat_conjugate(pose.orientation), (1.0, 0.0, 0.0))
+    u = _rotate_vector(_quat_conjugate(pose.orientation), (0.0, 1.0, 0.0))
+    b = _rotate_vector(_quat_conjugate(pose.orientation), (0.0, 0.0, 1.0))
+    x, y, z = pose.position
+    return (
+        (r[0], r[1], r[2], -sum(r[i] * (x, y, z)[i] for i in range(3))),
+        (u[0], u[1], u[2], -sum(u[i] * (x, y, z)[i] for i in range(3))),
+        (b[0], b[1], b[2], -sum(b[i] * (x, y, z)[i] for i in range(3))),
+        (0.0, 0.0, 0.0, 1.0),
+    )
+
+
+def projection_matrix(camera: CameraModel, aspect_ratio: float | None = None) -> tuple[tuple[float, ...], ...]:
+    """Return an OpenGL-style row-major projection matrix (NDC Z in [-1, 1])."""
+    aspect = _positive("aspect_ratio", aspect_ratio if aspect_ratio is not None
+                       else camera.sensor_width_mm / camera.sensor_height_mm)
+    n, f = camera.near, camera.far
+    if camera.projection == "perspective":
+        # Sensor/focal geometry determines vertical FOV; anamorphic squeeze
+        # changes horizontal coverage, not vertical coverage.
+        fy = camera.focal_length_mm / (camera.sensor_height_mm / 2.0)
+        fx = fy / aspect
+        fx /= camera.squeeze
+        return (
+            (fx, 0.0, 0.0, 0.0),
+            (0.0, fy, 0.0, 0.0),
+            (0.0, 0.0, -(f+n)/(f-n), -(2*f*n)/(f-n)),
+            (0.0, 0.0, -1.0, 0.0),
+        )
+    height = _positive("orthographic_height", camera.orthographic_height)
+    width = height * aspect
+    return (
+        (2.0/width, 0.0, 0.0, 0.0),
+        (0.0, 2.0/height, 0.0, 0.0),
+        (0.0, 0.0, -2.0/(f-n), -(f+n)/(f-n)),
+        (0.0, 0.0, 0.0, 1.0),
+    )
+
+
+def project_point(camera: CameraModel, pose: CameraPose, world_point: Sequence[float],
+                  aspect_ratio: float | None = None) -> dict[str, float | bool]:
+    """Project a world point into normalized image coordinates and NDC depth."""
+    x, y, z = camera_space_point(pose, world_point)
+    depth = -z
+    if depth < camera.near or depth > camera.far:
+        return {"visible_in_frustum": False, "depth": depth}
+    aspect = _positive("aspect_ratio", aspect_ratio if aspect_ratio is not None
+                       else camera.sensor_width_mm / camera.sensor_height_mm)
+    if camera.projection == "perspective":
+        half_h = camera.sensor_height_mm / 2.0
+        half_w = camera.sensor_width_mm / 2.0 * camera.squeeze
+        nx = (x * camera.focal_length_mm / depth) / half_w
+        ny = (y * camera.focal_length_mm / depth) / half_h
+    else:
+        height = _positive("orthographic_height", camera.orthographic_height)
+        nx, ny = x / (height * aspect / 2.0), y / (height / 2.0)
+    visible = -1.0 <= nx <= 1.0 and -1.0 <= ny <= 1.0
+    return {"visible_in_frustum": visible, "x_ndc": nx, "y_ndc": ny,
+            "depth": depth, "u": (nx + 1.0) / 2.0, "v": (1.0 - ny) / 2.0}
+
+
+def look_at_pose(position: Sequence[float], target: Sequence[float],
+                 up: Sequence[float] = (0.0, 1.0, 0.0)) -> CameraPose:
+    """Construct a camera pose looking from position to target (-Z forward)."""
+    p = _finite_vector("position", position, 3)
+    target_v = _finite_vector("target", target, 3)
+    up_v = _finite_vector("up", up, 3)
+    forward = tuple(target_v[i] - p[i] for i in range(3))
+    length = math.sqrt(sum(v*v for v in forward))
+    if length <= 1e-12:
+        raise ValueError("camera position and target must differ")
+    forward = tuple(v / length for v in forward)
+    right = (forward[1]*up_v[2] - forward[2]*up_v[1],
+             forward[2]*up_v[0] - forward[0]*up_v[2],
+             forward[0]*up_v[1] - forward[1]*up_v[0])
+    rlen = math.sqrt(sum(v*v for v in right))
+    if rlen <= 1e-12:
+        raise ValueError("up vector must not be parallel to viewing direction")
+    right = tuple(v/rlen for v in right)
+    true_up = (right[1]*forward[2] - right[2]*forward[1],
+               right[2]*forward[0] - right[0]*forward[2],
+               right[0]*forward[1] - right[1]*forward[0])
+    # Rotation matrix columns are camera right, up and backward.
+    backward = tuple(-v for v in forward)
+    m00, m01, m02 = right[0], true_up[0], backward[0]
+    m10, m11, m12 = right[1], true_up[1], backward[1]
+    m20, m21, m22 = right[2], true_up[2], backward[2]
+    trace = m00 + m11 + m22
+    if trace > 0:
+        s = math.sqrt(trace + 1.0) * 2
+        q = (0.25*s, (m21-m12)/s, (m02-m20)/s, (m10-m01)/s)
+    elif m00 > m11 and m00 > m22:
+        s = math.sqrt(1.0+m00-m11-m22)*2
+        q = ((m21-m12)/s, 0.25*s, (m01+m10)/s, (m02+m20)/s)
+    elif m11 > m22:
+        s = math.sqrt(1.0+m11-m00-m22)*2
+        q = ((m02-m20)/s, (m01+m10)/s, 0.25*s, (m12+m21)/s)
+    else:
+        s = math.sqrt(1.0+m22-m00-m11)*2
+        q = ((m10-m01)/s, (m02+m20)/s, (m12+m21)/s, 0.25*s)
+    return CameraPose(p, _normalize_quaternion(q))
+
+
+def deterministic_handheld_pose(base: CameraPose, time_seconds: float, *,
+                                seed: int = 0, translation_amplitude: float = 0.015,
+                                rotation_amplitude_degrees: float = 0.35,
+                                frequency_hz: float = 8.0) -> CameraPose:
+    """Small deterministic procedural shake; same inputs always yield same pose."""
+    import random
+    t = _finite_vector("time_seconds", (time_seconds,), 1)[0]
+    if t < 0:
+        raise ValueError("time_seconds must be non-negative")
+    trans = _positive("translation_amplitude", translation_amplitude)
+    rot = _positive("rotation_amplitude_degrees", rotation_amplitude_degrees)
+    freq = _positive("frequency_hz", frequency_hz)
+    frame = int(round(t * freq))
+    rng = random.Random((int(seed) << 32) ^ frame)
+    offset = tuple(rng.uniform(-trans, trans) for _ in range(3))
+    angles = [math.radians(rng.uniform(-rot, rot)) for _ in range(3)]
+    # Small-angle quaternion composed around local X/Y/Z.
+    def axis_q(axis: int, angle: float):
+        v = [0.0, 0.0, 0.0]
+        v[axis] = math.sin(angle / 2.0)
+        return (math.cos(angle / 2.0), *v)
+    shake_q = _quat_multiply(_quat_multiply(axis_q(1, angles[1]), axis_q(0, angles[0])), axis_q(2, angles[2]))
+    position = tuple(base.position[i] + offset[i] for i in range(3))
+    orientation = _normalize_quaternion(_quat_multiply(base.orientation, shake_q))
+    return CameraPose(position, orientation)
+
+
+def attach_clip_camera_setup(clip: Any, setup: Mapping[str, Any]) -> None:
+    """Store JSON-safe camera metadata on an OTIO clip without changing timing."""
+    encoded = json.loads(json.dumps(dict(setup), sort_keys=True, allow_nan=False))
+    filmtool = dict(clip.metadata.get("filmtool", {}))
+    filmtool["camera_setup"] = encoded
+    clip.metadata["filmtool"] = filmtool
+
+
+def read_clip_camera_setup(clip: Any) -> dict[str, Any] | None:
+    """Return a detached camera setup from an OTIO clip, if present."""
+    value = clip.metadata.get("filmtool", {}).get("camera_setup")
+    return None if value is None else json.loads(json.dumps(value))
