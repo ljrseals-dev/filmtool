@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "description": "Offline semantic relevance oracles for rendering-vocabulary planning. These are authored acceptance expectations, not model-generated output or proof of renderer execution.",
+  "cases": [
+    {
+      "id": "film-render-industrial-control-panel-001",
+      "asset_type": "weathered industrial control panel",
+      "visual_intent": "A grounded hero insert of a brushed-metal industrial control panel with painted labels, handled edges and visible mechanical construction.",
+      "intent_dimensions": [
+        "metal_surface_identity",
+        "localized_age_and_handling",
+        "mechanical_construction",
+        "legible_hero_focus"
+      ],
+      "required_cues": {
+        "materials": [
+          "PBR materials",
+          "surface imperfections",
+          "normal maps",
+          "weathering",
+          "edge wear",
+          "decals"
+        ],
+        "lighting": [
+          "HDRI lighting",
+          "contact shadows"
+        ],
+        "geometry": [
+          "panel seams"
+        ],
+        "camera_post": [
+          "depth of field"
+        ]
+      },
+      "conditional_cues": {
+        "lighting": [
+          "ambient occlusion",
+          "bounce light"
+        ],
+        "camera_post": [
+          "ACES tone mapping"
+        ]
+      },
+      "avoid_cues": [
+        "subsurface scattering",
+        "volumetric light",
+        "procedural clutter",
+        "unmotivated bloom"
+      ],
+      "relevance_rationale": {
+        "materials": "Surface response, brushed grain, accumulated handling, worn edges and label graphics establish the panel's material history.",
+        "lighting": "Environment reflections reveal brushed metal while contact shadows ground switches and raised controls.",
+        "geometry": "Panel seams communicate assembly and mechanical construction.",
+        "camera_post": "A controlled focus plane isolates the control surface without hiding important labels."
+      },
+      "acceptance": [
+        "Cue choices serve the specified industrial material and construction intent.",
+        "Avoid cues are not added merely to increase visual complexity.",
+        "Renderer/version and HDRI availability are treated as capability checks."
+      ]
+    },
+    {
+      "id": "film-render-character-closeup-001",
+      "asset_type": "cinematic character close-up",
+      "visual_intent": "An intimate cinematic portrait with believable skin response, fine texture and clear facial separation from a subdued background.",
+      "intent_dimensions": [
+        "skin_light_transport",
+        "fine_skin_detail",
+        "subject_separation",
+        "restrained_cinematic_finish"
+      ],
+      "required_cues": {
+        "materials": [
+          "PBR materials",
+          "surface imperfections",
+          "normal maps"
+        ],
+        "lighting": [
+          "subsurface scattering",
+          "rim lighting"
+        ],
+        "geometry": [],
+        "camera_post": [
+          "subtle bloom",
+          "ACES tone mapping",
+          "depth of field"
+        ]
+      },
+      "conditional_cues": {
+        "lighting": [
+          "bounce light",
+          "HDRI lighting"
+        ],
+        "camera_post": []
+      },
+      "avoid_cues": [
+        "panel seams",
+        "procedural clutter",
+        "heavy weathering",
+        "excessive bloom",
+        "volumetric light"
+      ],
+      "relevance_rationale": {
+        "materials": "Fine skin variation and normal detail avoid plastic-looking surfaces without inventing damage.",
+        "lighting": "Subsurface response supports skin light transport; a restrained rim separates the face from the background.",
+        "geometry": "No additional geometry treatment is needed for this close-up unless a specific silhouette issue is identified.",
+        "camera_post": "Tone mapping, restrained bloom and focus support a controlled portrait finish."
+      },
+      "acceptance": [
+        "Skin-specific light transport is not generalized to unrelated materials.",
+        "Bloom remains restrained and must not obscure facial detail.",
+        "No ornamental geometry cues are forced into the portrait."
+      ]
+    },
+    {
+      "id": "film-render-scifi-environment-001",
+      "asset_type": "science-fiction environment",
+      "visual_intent": "A layered science-fiction industrial environment with readable large forms, varied surface materials, atmospheric depth and purposeful set dressing.",
+      "intent_dimensions": [
+        "surface_material_variation",
+        "large_form_readability",
+        "environmental_storytelling",
+        "atmospheric_depth"
+      ],
+      "required_cues": {
+        "materials": [
+          "PBR materials",
+          "normal maps",
+          "decals"
+        ],
+        "lighting": [
+          "ambient occlusion",
+          "rim lighting",
+          "volumetric light"
+        ],
+        "geometry": [
+          "micro-bevels",
+          "silhouette detail",
+          "procedural clutter"
+        ],
+        "camera_post": [
+          "depth fog"
+        ]
+      },
+      "conditional_cues": {
+        "materials": [
+          "Layered PBR materials",
+          "weathering"
+        ],
+        "lighting": [
+          "HDRI lighting",
+          "bounce light"
+        ],
+        "camera_post": [
+          "ACES tone mapping",
+          "depth of field"
+        ]
+      },
+      "avoid_cues": [
+        "subtle bloom as a mandatory effect",
+        "unmotivated edge wear",
+        "unreadable clutter"
+      ],
+      "relevance_rationale": {
+        "materials": "Distinct material families and decals support readable surface variation and environmental history.",
+        "lighting": "Volumetric depth and local occlusion help establish spatial layers; rim light can separate large forms.",
+        "geometry": "Micro-bevels catch highlights, silhouette detail improves scale/readability, and clutter supplies authored story cues.",
+        "camera_post": "Depth fog supports atmospheric perspective while retaining the key environmental read."
+      },
+      "acceptance": [
+        "Clutter is purposeful and does not obscure navigation or silhouette hierarchy.",
+        "Volumetrics and AO are checked against target-platform cost.",
+        "Layered material use is conditional on a real need for per-pixel blending."
+      ]
+    },
+    {
+      "id": "film-render-product-visualization-001",
+      "asset_type": "product visualization",
+      "visual_intent": "A clean, accurate studio product image that communicates material finish, shape and manufacturing quality without cinematic atmosphere.",
+      "intent_dimensions": [
+        "material_value_accuracy",
+        "reflection_control",
+        "manufactured_edge_readability",
+        "neutral_product_presentation"
+      ],
+      "required_cues": {
+        "materials": [
+          "PBR materials",
+          "normal maps"
+        ],
+        "lighting": [
+          "HDRI lighting",
+          "contact shadows"
+        ],
+        "geometry": [
+          "micro-bevels"
+        ],
+        "camera_post": [
+          "depth of field"
+        ]
+      },
+      "conditional_cues": {
+        "lighting": [
+          "bounce light"
+        ],
+        "camera_post": [
+          "ACES tone mapping"
+        ]
+      },
+      "avoid_cues": [
+        "volumetric light",
+        "depth fog",
+        "subtle bloom",
+        "procedural clutter",
+        "weathering",
+        "heavy ambient occlusion"
+      ],
+      "relevance_rationale": {
+        "materials": "Accurate base color, roughness and metallic response communicate the actual product finish.",
+        "lighting": "Clean environment reflections reveal surface curvature and contact shadows ground the object.",
+        "geometry": "Small edge radii create realistic highlight transitions on manufactured edges.",
+        "camera_post": "Focus should preserve the product's important features rather than create a dramatic blur."
+      },
+      "acceptance": [
+        "Material values are supplied from measurements or explicitly labeled as estimates.",
+        "Reflections are clean and reveal shape without hiding finish.",
+        "Atmospheric and decorative effects are excluded unless the brief changes."
+      ]
+    }
+  ]
+}
