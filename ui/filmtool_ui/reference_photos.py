@@ -346,10 +346,9 @@ class ReferencePhotoPanel(ttk.Frame):
         x1, y1, x2, y2 = rect
         self.canvas.create_rectangle(x1, y1, x2, y2, outline="#fbbf24",
                                      width=2, dash=(3, 2), tags=("selection", "crop-overlay"))
-        for x, y in ((x1, y1), (x2, y1), (x1, y2), (x2, y2)):
-            self.canvas.create_rectangle(x - 5, y - 5, x + 5, y + 5,
-                                         fill="#fbbf24", outline="#fff7ed",
-                                         tags=("selection", "crop-handle"))
+        self.canvas.create_rectangle(x2 - 6, y2 - 6, x2 + 6, y2 + 6,
+                                     fill="#fbbf24", outline="#fff7ed",
+                                     tags=("selection", "crop-handle"))
 
     def _draw_selection(self):
         try:
