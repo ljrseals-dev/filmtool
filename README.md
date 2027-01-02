@@ -10,7 +10,7 @@ renderer is pluggable; every stage reports honest capability status.
 - **Prompt Playbook Pro and reusable presets** — 28 playbooks, intent-aware rendering cue planning, independently inspectable visual prompt sections, and four validated presets: coastal vérité bloom, architectural daylight, studio product accuracy, and natural landscape morning. Presets are packaged and loadable offline; see [prompt integration](docs/PROMPT_PLAYBOOK_INTEGRATION.md) and [cue planner](docs/RENDERING_CUE_PLANNER.md).
 
 - **Visual Simulation workspace** — six synthetic scenarios, ten camera presets, renderer-neutral material/assembly metadata, deterministic animation tracks, and a desktop 2D schematic with play/pause/reset, speed selection and event timeline. It is not a live hardware twin or 3D/PBR viewport; see [visual simulation](docs/VISUAL_SIMULATION_SCENE_MODEL.md).
-- **OTIO canonical timeline** — clips, gaps, metadata, script-driven timing.
+- **Autonomous timed-system fault replay** — deterministic compound-fault priority, elapsed-time sensor/door/reminder guards, 28-compartment simulated inventory transitions, explicit recovery gates and execution report fingerprint. Simulation only; no HIL or physical actuation. See [advanced timed-system replay](docs/AUTONOMOUS_TIMED_SYSTEMS_ADVANCED.md).\n- **OTIO canonical timeline** — clips, gaps, metadata, script-driven timing.
 - **Multi-track rendering** — all video tracks flattened and composited (overlay);
   audio mixed with `amix`.
 - **Basic dissolve transitions** — `SMPTE_Dissolve` → `xfade` + `acrossfade`.
