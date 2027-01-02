@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import tkinter as tk
 import uuid
+from copy import deepcopy
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
@@ -28,6 +29,9 @@ class ReferencePhotoPanel(ttk.Frame):
         self._canvas_origin = (0, 0)
         self._drag = None
         self._updating = False
+        self._undo_stack = []
+        self._redo_stack = []
+        self.snap_to_grid = tk.BooleanVar(value=False)
         self._vars = {
             "x": tk.StringVar(value="0"),
             "y": tk.StringVar(value="0"),
@@ -41,6 +45,9 @@ class ReferencePhotoPanel(ttk.Frame):
         ttk.Button(toolbar, text="Import reference photos", command=self.import_photos).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Refresh", command=self.refresh).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Export board PNG", command=self.export_board).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Undo", command=self.undo_transform).pack(side="left", padx=2)
+        ttk.Button(toolbar, text="Redo", command=self.redo_transform).pack(side="left", padx=2)
+        ttk.Checkbutton(toolbar, text="Snap 10 px", variable=self.snap_to_grid).pack(side="left", padx=4)
         self.status = tk.StringVar(value="Open a project to create a reference-photo board.")
         ttk.Label(toolbar, textvariable=self.status).pack(side="right", padx=6)
 
@@ -129,6 +136,48 @@ class ReferencePhotoPanel(ttk.Frame):
         except Exception as exc:
             messagebox.showerror("Reference photo import", str(exc), parent=self)
 
+    def _current_transform(self, reference_id):
+        item = next(
+            (value for value in self.workspace.list_references() if value["id"] == reference_id),
+            None,
+        )
+        if item is None:
+            raise KeyError(reference_id)
+        return deepcopy(item.get("transform", {}))
+
+    def _update_transform(self, reference_id, **changes):
+        """Persist a transform edit while retaining a reversible metadata snapshot."""
+        before = self._current_transform(reference_id)
+        self.workspace.update_transform(reference_id, **changes)
+        self._undo_stack.append((reference_id, before))
+        self._redo_stack.clear()
+        self._load_selected()
+        self._render_preview()
+
+    def undo_transform(self):
+        if self.workspace is None or not self._undo_stack:
+            self.status.set("No reference-photo transform to undo.")
+            return
+        reference_id, previous = self._undo_stack.pop()
+        current = self._current_transform(reference_id)
+        self._redo_stack.append((reference_id, current))
+        self.workspace.update_transform(reference_id, **previous)
+        self._load_selected()
+        self._render_preview()
+        self.status.set("Reference-photo transform undone.")
+
+    def redo_transform(self):
+        if self.workspace is None or not self._redo_stack:
+            self.status.set("No reference-photo transform to redo.")
+            return
+        reference_id, following = self._redo_stack.pop()
+        current = self._current_transform(reference_id)
+        self._undo_stack.append((reference_id, current))
+        self.workspace.update_transform(reference_id, **following)
+        self._load_selected()
+        self._render_preview()
+        self.status.set("Reference-photo transform redone.")
+
     def _select_layer(self, _event=None):
         self._load_selected()
         self._render_preview()
@@ -155,7 +204,7 @@ class ReferencePhotoPanel(ttk.Frame):
             return
         try:
             values = {key: float(variable.get()) for key, variable in self._vars.items()}
-            self.workspace.update_transform(reference_id, **values)
+            self._update_transform(reference_id, **values)
             self._render_preview()
             self.status.set("Transform saved to project metadata.")
         except (ValueError, TypeError) as exc:
@@ -167,7 +216,7 @@ class ReferencePhotoPanel(ttk.Frame):
             return
         try:
             info = self.workspace.inspect_photo(reference_id)
-            self.workspace.update_transform(
+            self._update_transform(
                 reference_id, x=max(0, (1920 - info["width"]) / 2),
                 y=max(0, (1080 - info["height"]) / 2),
             )
@@ -252,6 +301,8 @@ class ReferencePhotoPanel(ttk.Frame):
         factor = max(self._preview_scale, 0.0001)
         x = original_x + (event.x - start_x) / factor
         y = original_y + (event.y - start_y) / factor
+        if self.snap_to_grid.get():
+            x, y = round(x / 10) * 10, round(y / 10) * 10
         self._vars["x"].set(f"{x:.2f}")
         self._vars["y"].set(f"{y:.2f}")
         self.canvas.delete("selection")
