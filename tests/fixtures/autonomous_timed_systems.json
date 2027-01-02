@@ -92,12 +92,35 @@
       "state_reconciled": true
     },
     {
+      "at": 83,
+      "kind": "sample",
+      "sensor": "temperature",
+      "value": 25
+    },
+    {
+      "at": 84,
+      "kind": "sample",
+      "sensor": "humidity",
+      "value": 48
+    },
+    {
+      "at": 85,
+      "kind": "sample",
+      "sensor": "motion",
+      "value": 0
+    },
+    {
+      "at": 100,
+      "kind": "reminder",
+      "acknowledged": true
+    },
+    {
       "at": 86400,
       "kind": "tick"
     }
   ],
   "expected": {
-    "processed_event_count": 19,
+    "processed_event_count": 23,
     "statuses": [
       "ready",
       "observed",
@@ -117,7 +140,11 @@
       "fault",
       "blocked",
       "recovered",
-      "monitoring"
+      "monitoring",
+      "observed",
+      "observed",
+      "observed",
+      "acknowledged"
     ],
     "final_state": {
       "controller": "online",
