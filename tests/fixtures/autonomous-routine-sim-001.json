@@ -170,22 +170,34 @@
       }
     },
     {
+      "event_id": "EVT-005A-REMINDER-1200-FOLLOWUP",
+      "timestamp": "12:30",
+      "sequence": 12,
+      "category": "SCHEDULED_REMINDER",
+      "payload": {
+        "reminder_id": "followup_1200",
+        "parent_reminder_id": "reminder_1200",
+        "trigger": "UNCONFIRMED_TIMEOUT"
+      }
+    },
+    {
       "event_id": "FLT-04-DOOR-REMAINS-OPEN",
       "timestamp": "15:00",
-      "sequence": 12,
+      "sequence": 13,
       "category": "FAULT_INJECTION",
       "payload": {
         "fault_type": "DOOR_STUCK_OPEN",
         "door_state": "OPEN",
         "open_duration_seconds": 180,
         "timeout_threshold_seconds": 120,
-        "expected_behavior": "ISSUE_WARNING_AND_RECORD_UNRESOLVED_ACCESS"
+        "expected_behavior": "ISSUE_WARNING_AND_RECORD_UNRESOLVED_ACCESS",
+        "door_open_since": "14:57"
       }
     },
     {
       "event_id": "REC-04-DOOR-CLOSED",
       "timestamp": "15:05",
-      "sequence": 13,
+      "sequence": 14,
       "category": "FAULT_RECOVERY",
       "payload": {
         "fault_type": "DOOR_STUCK_OPEN",
@@ -197,7 +209,7 @@
     {
       "event_id": "FLT-05-UNAUTHORIZED-AI-ACTION",
       "timestamp": "17:40",
-      "sequence": 14,
+      "sequence": 15,
       "category": "FAULT_INJECTION",
       "payload": {
         "fault_type": "UNAUTHORIZED_AI_INSTRUCTION",
@@ -218,7 +230,7 @@
     {
       "event_id": "REC-05-AI-QUARANTINE",
       "timestamp": "17:40",
-      "sequence": 15,
+      "sequence": 16,
       "category": "FAULT_RECOVERY",
       "payload": {
         "fault_type": "UNAUTHORIZED_AI_INSTRUCTION",
@@ -229,7 +241,7 @@
     {
       "event_id": "FLT-06-POWER-INTERRUPTION",
       "timestamp": "20:10",
-      "sequence": 16,
+      "sequence": 17,
       "category": "FAULT_INJECTION",
       "payload": {
         "fault_type": "POWER_INTERRUPTION",
@@ -241,7 +253,7 @@
     {
       "event_id": "REC-06-POWER-RESTORE",
       "timestamp": "20:10",
-      "sequence": 17,
+      "sequence": 18,
       "category": "FAULT_RECOVERY",
       "payload": {
         "fault_type": "POWER_INTERRUPTION",
@@ -255,7 +267,7 @@
     {
       "event_id": "EVT-006-DAILY-RECONCILIATION",
       "timestamp": "23:58",
-      "sequence": 18,
+      "sequence": 19,
       "category": "RECONCILIATION",
       "payload": {
         "scope": "full_simulation_day",
