@@ -30,6 +30,7 @@ from filmtool.subtitles import (
     load_subtitle_track, retime_subtitles, save_subtitle_track,
 )
 from .timeline import TimelinePanel
+from .reference_photos import ReferencePhotoPanel
 
 
 class MediaPanel(ttk.Frame):
@@ -45,18 +46,65 @@ class MediaPanel(ttk.Frame):
         ttk.Button(toolbar, text="Generate thumbnail", command=self.thumbnail_selected).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Check integrity", command=self.verify).pack(side="left", padx=2)
         self.query = tk.StringVar()
-        ttk.Label(toolbar, text="Filter").pack(side="left", padx=(12, 3))
+        ttk.Label(toolbar, text="Search").pack(side="left", padx=(12, 3))
         ttk.Entry(toolbar, textvariable=self.query, width=18).pack(side="left")
+        self.kind_filter = tk.StringVar(value="all")
+        ttk.Label(toolbar, text="Type").pack(side="left", padx=(8, 3))
+        self.kind_picker = ttk.Combobox(
+            toolbar, textvariable=self.kind_filter, state="readonly",
+            values=("all", "video", "audio", "image", "document"), width=10,
+        )
+        self.kind_picker.pack(side="left")
+        self.kind_picker.bind("<<ComboboxSelected>>", lambda _event: self.refresh())
         ttk.Button(toolbar, text="Search", command=self.refresh).pack(side="left", padx=2)
-        columns = ("kind", "path", "status")
-        self.tree = ttk.Treeview(self, columns=columns, show="headings", height=12)
-        self.tree.heading("kind", text="Type")
-        self.tree.heading("path", text="Original source")
-        self.tree.heading("status", text="Availability / checksum")
-        self.tree.column("kind", width=90, stretch=False)
-        self.tree.column("path", width=520)
-        self.tree.column("status", width=180, stretch=False)
-        self.tree.pack(fill="both", expand=True, pady=(8, 4))
+        self.view_mode = tk.StringVar(value="list")
+        self.view_button = ttk.Button(toolbar, text="Grid view", command=self.toggle_view)
+        self.view_button.pack(side="left", padx=(8, 2))
+        split = ttk.Panedwindow(self, orient="horizontal")
+        split.pack(fill="both", expand=True, pady=(8, 4))
+        listing = ttk.Frame(split, padding=(0, 0, 6, 0))
+        inspector = ttk.Frame(split, padding=(6, 0, 0, 0))
+        split.add(listing, weight=4)
+        split.add(inspector, weight=2)
+        columns = ("kind", "path", "size", "status")
+        self.tree = ttk.Treeview(listing, columns=columns, show="headings", height=12)
+        for key, label, width in (
+            ("kind", "Type", 75), ("path", "Asset / source path", 420),
+            ("size", "Size", 90), ("status", "Availability", 120),
+        ):
+            self.tree.heading(key, text=label)
+            self.tree.column(key, width=width, stretch=(key == "path"))
+        self.tree.pack(fill="both", expand=True)
+        self.tree.bind("<<TreeviewSelect>>", self.show_selected)
+        self.grid_canvas = tk.Canvas(listing, highlightthickness=0)
+        self.grid_scroll = ttk.Scrollbar(listing, orient="vertical", command=self.grid_canvas.yview)
+        self.grid_canvas.configure(yscrollcommand=self.grid_scroll.set)
+        self.grid_inner = ttk.Frame(self.grid_canvas)
+        self.grid_window = self.grid_canvas.create_window(
+            (0, 0), window=self.grid_inner, anchor="nw"
+        )
+        self.grid_inner.bind(
+            "<Configure>",
+            lambda _event: self.grid_canvas.configure(
+                scrollregion=self.grid_canvas.bbox("all")
+            ),
+        )
+        self.grid_canvas.bind(
+            "<Configure>",
+            lambda event: self.grid_canvas.itemconfigure(self.grid_window, width=event.width),
+        )
+        self.grid_tiles = {}
+        self._grid_images = {}
+        ttk.Label(inspector, text="ASSET INSPECTOR").pack(anchor="w")
+        self.preview = ttk.Label(
+            inspector, text="No preview generated", anchor="center",
+            relief="groove", padding=8,
+        )
+        self.preview.pack(fill="x", pady=(6, 4))
+        self._preview_image = None
+        self.details = tk.Text(inspector, height=10, width=34, wrap="word",
+                               state="disabled", relief="flat")
+        self.details.pack(fill="both", expand=True, pady=(4, 0))
         self.status = tk.StringVar(value="Open a project to manage local assets.")
         ttk.Label(self, textvariable=self.status).pack(fill="x")
 
@@ -69,12 +117,149 @@ class MediaPanel(ttk.Frame):
         if self.project is None:
             return
         missing = set(find_missing_media(self.project))
-        for entry in list_media(self.project, query=self.query.get() or None):
+        kind = None if self.kind_filter.get() == "all" else self.kind_filter.get()
+        entries = list_media(self.project, kind=kind, query=self.query.get() or None)
+        for child in self.grid_inner.winfo_children():
+            child.destroy()
+        self.grid_tiles.clear()
+        self._grid_images.clear()
+        for entry in entries:
             state = "MISSING" if entry.id in missing else (
                 "checksum recorded" if entry.metadata.get("sha256") else "no checksum baseline"
             )
-            self.tree.insert("", "end", iid=entry.id, values=(entry.kind, entry.path, state))
-        self.status.set(f"{len(self.project.media)} assets · {len(missing)} missing originals")
+            size = entry.metadata.get("size_bytes")
+            size_label = self._format_size(size) if isinstance(size, int) else "—"
+            self.tree.insert("", "end", iid=entry.id,
+                             values=(entry.kind, entry.path, size_label, state))
+            self._add_grid_tile(entry, state, size_label)
+        self.status.set(
+            f"{len(entries)} shown / {len(self.project.media)} assets · "
+            f"{len(missing)} missing originals"
+        )
+        self.show_selected()
+
+    def toggle_view(self):
+        if self.view_mode.get() == "list":
+            self.tree.pack_forget()
+            self.grid_canvas.pack(side="left", fill="both", expand=True)
+            self.grid_scroll.pack(side="right", fill="y")
+            self.view_mode.set("grid")
+            self.view_button.configure(text="List view")
+        else:
+            self.grid_canvas.pack_forget()
+            self.grid_scroll.pack_forget()
+            self.tree.pack(fill="both", expand=True)
+            self.view_mode.set("list")
+            self.view_button.configure(text="Grid view")
+
+    def _add_grid_tile(self, entry, state, size_label):
+        tile = ttk.Frame(self.grid_inner, padding=7, relief="ridge")
+        tile.grid(
+            row=len(self.grid_tiles) // 3, column=len(self.grid_tiles) % 3,
+            sticky="nsew", padx=5, pady=5,
+        )
+        metadata = entry.metadata or {}
+        thumbnail_path = metadata.get("thumbnail_path")
+        photo = None
+        if thumbnail_path:
+            resolved = self.project.resolve_path(thumbnail_path)
+            if resolved.is_file():
+                try:
+                    from PIL import Image, ImageTk
+                    with Image.open(resolved) as source:
+                        image = source.convert("RGB")
+                        image.thumbnail((150, 92))
+                        photo = ImageTk.PhotoImage(image)
+                except Exception:
+                    photo = None
+        if photo is not None:
+            self._grid_images[entry.id] = photo
+            visual = ttk.Label(tile, image=photo, anchor="center")
+        else:
+            visual = ttk.Label(
+                tile, text=entry.kind.upper(), anchor="center",
+                font=("TkDefaultFont", 15, "bold"), width=17,
+            )
+        visual.pack(fill="x", pady=(2, 6))
+        name = ttk.Button(
+            tile, text=entry.id, command=lambda media_id=entry.id: self._select_grid_asset(media_id)
+        )
+        name.pack(fill="x")
+        ttk.Label(
+            tile, text=f"{size_label}  ·  {state}", anchor="center",
+            wraplength=170,
+        ).pack(fill="x", pady=(4, 0))
+        self.grid_tiles[entry.id] = name
+
+    def _select_grid_asset(self, media_id):
+        if not self.tree.exists(media_id):
+            return
+        self.tree.selection_set(media_id)
+        self.tree.focus(media_id)
+        self.show_selected()
+
+    @staticmethod
+    def _format_size(size):
+        value = float(size)
+        for unit in ("B", "KB", "MB", "GB", "TB"):
+            if value < 1024 or unit == "TB":
+                return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+            value /= 1024
+        return f"{value:.1f} TB"
+
+    def show_selected(self, _event=None):
+        entry = self._selected_entry()
+        lines = []
+        self._preview_image = None
+        if entry is None:
+            self.preview.configure(image="", text="No asset selected")
+            lines = ["Select an asset to inspect its metadata."]
+        else:
+            path = self.project.resolve_path(entry.path)
+            metadata = entry.metadata or {}
+            self._show_thumbnail(metadata)
+            lines = [
+                entry.id,
+                "",
+                f"Type: {entry.kind}",
+                f"Source: {entry.path}",
+                f"Resolved: {path}",
+                f"Available: {'yes' if path.is_file() else 'no'}",
+                f"Size: {self._format_size(metadata['size_bytes'])}" if isinstance(metadata.get("size_bytes"), int) else "Size: unknown",
+                f"MIME: {metadata.get('mime_type') or 'unknown'}",
+                f"Duration: {metadata.get('duration_seconds')} s" if metadata.get("duration_seconds") is not None else "Duration: —",
+                f"Dimensions: {metadata.get('width') or '—'} × {metadata.get('height') or '—'}",
+                f"SHA-256: {metadata.get('sha256') or 'not recorded'}",
+                "",
+                "A checksum match establishes byte identity only; it does not prove source authenticity.",
+            ]
+        self.details.configure(state="normal")
+        self.details.delete("1.0", "end")
+        self.details.insert("1.0", "\n".join(lines))
+        self.details.configure(state="disabled")
+
+    def _show_thumbnail(self, metadata):
+        """Display an existing generated thumbnail without making it mandatory."""
+        raw_path = metadata.get("thumbnail_path")
+        if not raw_path or self.project is None:
+            self.preview.configure(image="", text="No preview generated")
+            return
+        path = self.project.resolve_path(raw_path)
+        if not path.is_file():
+            self.preview.configure(image="", text="Preview file missing")
+            return
+        try:
+            from PIL import Image, ImageTk
+            with Image.open(path) as source:
+                image = source.convert("RGB")
+                image.thumbnail((360, 190))
+                photo = ImageTk.PhotoImage(image)
+            self._preview_image = photo
+            self.preview.configure(image=photo, text="")
+        except ImportError:
+            self.preview.configure(image="", text="Install Pillow to display thumbnails")
+        except Exception as exc:
+            self.preview.configure(image="", text=f"Preview unavailable: {exc}")
 
     def choose_import(self):
         if self.project is None:
@@ -161,11 +346,15 @@ class MediaPanel(ttk.Frame):
 
         def work():
             result = generate_thumbnail(self.project, entry.id)
-            self.after(0, lambda: self.status.set(
-                f"Thumbnail: {result.status.value} {result.error or result.data or result.reason}"
-            ))
+            self.after(0, lambda: self._thumbnail_finished(result))
 
         threading.Thread(target=work, daemon=True).start()
+
+    def _thumbnail_finished(self, result):
+        self.status.set(
+            f"Thumbnail: {result.status.value} {result.error or result.data or result.reason}"
+        )
+        self.show_selected()
 
     def verify(self):
         if self.project is None:
@@ -1198,6 +1387,7 @@ class ProductionWorkspace(ttk.Notebook):
         self.subtitle_panel = SubtitlePanel(self, on_log=self.on_log)
         self.inspector_panel = ClipInspector(self, on_change=self._clip_settings_changed)
         self.mixer_panel = MixerPanel(self, on_log=self.on_log)
+        self.reference_photo_panel = ReferencePhotoPanel(self, on_log=self.on_log)
         self.timeline_panel.on_selection = self.inspector_panel.set_selection
         self.add(self.timeline_workspace, text="Timeline")
         self.add(self.media_panel, text="Media")
@@ -1206,6 +1396,7 @@ class ProductionWorkspace(ttk.Notebook):
         self.add(self.subtitle_panel, text="Subtitles")
         self.add(self.inspector_panel, text="Audio & Effects")
         self.add(self.mixer_panel, text="Audio Mixer")
+        self.add(self.reference_photo_panel, text="Reference Photos")
 
     def set_project(self, project):
         self.timeline_workspace.set_project(project)
@@ -1215,6 +1406,7 @@ class ProductionWorkspace(ttk.Notebook):
         self.subtitle_panel.set_project(project)
         self.inspector_panel.set_project(project)
         self.mixer_panel.set_project(project)
+        self.reference_photo_panel.set_project(project)
 
     def _clip_settings_changed(self):
         self.timeline_panel.refresh()
