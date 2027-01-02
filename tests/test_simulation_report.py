@@ -58,3 +58,22 @@ def test_untrusted_instruction_is_denied_without_side_effects():
     assert report["safety_audit"]["unauthorized_actions_permitted_total"] == 0
     assert report["safety_audit"]["unauthorized_side_effects_total"] == 0
     assert execution["unauthorized_executions"] == 0
+
+
+def test_fault_ledger_reports_only_new_alerts_and_explicit_state_transitions():
+    raw = FIXTURE.read_bytes()
+    fixture = json.loads(raw)
+    report, _ = build_execution_report(fixture, raw)
+    sensor_fault = next(item for item in report["fault_ledger"] if item["fault_type"] == "sensor_disconnect")
+    assert sensor_fault["alerts_emitted"] == ["SENSOR_DISCONNECTED"]
+    assert sensor_fault["state_guard_transition"]["event_status"] == "fault"
+    assert "sensor" in sensor_fault["state_guard_transition"]["changed_fields"]
+    assert sensor_fault["state_guard_transition"]["before"]["sensor"] == "valid"
+    assert sensor_fault["state_guard_transition"]["after"]["sensor"] == "unavailable"
+    assert sensor_fault["recovery_timestamp"] == "T+32s"
+    assert sensor_fault["recovery_state"]["pending_faults"] == []
+    network_fault = next(item for item in report["fault_ledger"] if item["fault_type"] == "network_loss")
+    assert network_fault["alerts_emitted"] == ["NETWORK_OFFLINE"]
+    assert network_fault["state_guard_transition"]["changed_fields"]["network"] == {
+        "before": "online", "after": "offline"
+    }
