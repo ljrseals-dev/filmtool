@@ -1,8 +1,11 @@
 """Explicit backend adapter boundary; this package does not pretend to run gsplat."""
 from __future__ import annotations
+
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
+
+
 @dataclass(frozen=True)
 class ReconstructionRequest:
     source_image: Path
@@ -12,33 +15,66 @@ class ReconstructionRequest:
     actor_id: str
     subject_id: str
     purpose: str
+
+
 @dataclass(frozen=True)
 class ReconstructionResult:
-    artifact_paths: tuple[Path,...]
+    artifact_paths: tuple[Path, ...]
     backend_id: str
     backend_version: str
     model_sha256: str | None
-    warnings: tuple[str,...]=()
+    warnings: tuple[str, ...] = ()
+
+
 class ReconstructionBackend(Protocol):
     backend_id: str
     backend_version: str
+
     def reconstruct(self, request: ReconstructionRequest) -> ReconstructionResult: ...
+
+
+def _regular_file_without_symlink(path: Path, *, label: str) -> Path:
+    candidate = Path(path).expanduser()
+    if candidate.is_symlink():
+        raise ValueError(f"{label} must not be a symlink")
+    resolved = candidate.resolve(strict=True)
+    if not resolved.is_file() or resolved.is_symlink():
+        raise ValueError(f"{label} must be a regular file")
+    return resolved
+
+
 def run_backend(backend: ReconstructionBackend, request: ReconstructionRequest) -> ReconstructionResult:
-    if not all((request.consent_id,request.actor_id,request.subject_id,request.purpose)):
+    """Run only a caller-supplied backend after validating consent and path boundaries."""
+    if not all((request.consent_id, request.actor_id, request.subject_id, request.purpose)):
         raise PermissionError("explicit reconstruction consent context is required")
-    candidate=Path(request.source_image).expanduser()
-    if candidate.is_symlink(): raise ValueError("source image must not be a symlink")
-    source=candidate.resolve(strict=True)
-    output=Path(request.output_directory).expanduser().resolve()
-    if not source.is_file(): raise ValueError("source image must be a regular file")
-    if output==source or source.is_relative_to(output):
+
+    source = _regular_file_without_symlink(request.source_image, label="source image")
+    output_candidate = Path(request.output_directory).expanduser()
+    if output_candidate.exists() and output_candidate.is_symlink():
+        raise ValueError("output directory must not be a symlink")
+    output = output_candidate.resolve()
+    if output == source or output in source.parents:
         raise ValueError("output directory must not contain or overwrite the source image")
-    result=backend.reconstruct(request)
-    if not isinstance(result,ReconstructionResult) or not result.artifact_paths:
+    if output.exists() and not output.is_dir():
+        raise ValueError("output destination must be a directory")
+
+    result = backend.reconstruct(request)
+    if not isinstance(result, ReconstructionResult) or not result.artifact_paths:
         raise RuntimeError("backend returned no reconstruction artifacts")
-    for artifact in result.artifact_paths:
-        candidate=Path(artifact)
-        if candidate.is_symlink(): raise RuntimeError("backend artifact must not be a symlink")
-        resolved=candidate.resolve(strict=True)
-        if not resolved.is_file() or resolved==source: raise RuntimeError("backend artifact is invalid or replaces source image")
+    if not result.backend_id or not result.backend_version:
+        raise RuntimeError("backend identity and version are required")
+    if result.model_sha256 is not None and (
+        len(result.model_sha256) != 64
+        or any(c not in "0123456789abcdef" for c in result.model_sha256)
+    ):
+        raise RuntimeError("backend model digest must be lowercase SHA-256")
+
+    seen: set[Path] = set()
+    for artifact_path in result.artifact_paths:
+        artifact = _regular_file_without_symlink(artifact_path, label="backend artifact")
+        if artifact == source:
+            raise RuntimeError("backend must not replace the original image")
+        if artifact in seen:
+            raise RuntimeError("backend returned duplicate artifact paths")
+        seen.add(artifact)
     return result
