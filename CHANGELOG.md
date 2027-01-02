@@ -3,6 +3,7 @@
 ## 0.12.0 (unreleased)
 
 - Added a deterministic renderer-neutral visual simulation scene model with six synthetic scenarios, ten camera presets, illustrative material/assembly metadata, animation sampling and a pure playback clock. Added scenario, camera, playback and safety-boundary regression tests. This is not a live hardware connection, interactive renderer or generated visual output.
+- Added a desktop Visual Simulation tab with a 2D device schematic, scenario/camera selection, play/pause/reset, playback speed and synthetic event timeline. Added UI transport and scenario-control regression coverage; this is not a 3D renderer or hardware monitor.
 
 
 - Added the `coastal_verite_bloom` documentary-photo preset and registered `coastal-verite-bloom` playbook, including the supplied positive/negative prompts, 35mm optics, off-center composition, advisory slider ranges, offline fixture and execution-boundary regression test. The reference image is not copied into the repository; provider controls remain capability-checked and media execution remains opt-in.
