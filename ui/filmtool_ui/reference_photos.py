@@ -388,8 +388,9 @@ class ReferencePhotoPanel(ttk.Frame):
             item = next(value for value in self.workspace.list_references() if value["id"] == reference_id)
             info = self.workspace.inspect_photo(reference_id)
             factor = self._preview_scale
-            width = info["width"] * float(item["transform"].get("scale", 1)) * factor
-            height = info["height"] * float(item["transform"].get("scale", 1)) * factor
+            preview_scale = float(self._vars["scale"].get() or item["transform"].get("scale", 1))
+            width = info["width"] * preview_scale * factor
+            height = info["height"] * preview_scale * factor
             left = self._canvas_origin[0] + x * factor
             top = self._canvas_origin[1] + y * factor
             self.canvas.create_rectangle(left, top, left + width, top + height,
