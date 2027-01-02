@@ -22,6 +22,7 @@ DEFAULT_MAX_BYTES = 100 * 1024 * 1024
 SUPPORTED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"}
 SVG_NS = "http://www.w3.org/2000/svg"
 MAX_IMAGE_PIXELS = 40_000_000
+MAX_TRACE_PIXELS = 1_000_000
 
 
 def _sha256(path: Path) -> str:
@@ -227,7 +228,8 @@ class ReferencePhotoWorkspace:
         except ImportError as exc:
             raise RuntimeError("silhouette tracing requires the optional 'materials' extra (Pillow)") from exc
         with _open_validated_image(path) as source:
-            scale = min(1.0, max_width / source.width)
+            scale = min(1.0, max_width / source.width,
+                        math.sqrt(MAX_TRACE_PIXELS / (source.width * source.height)))
             width = max(1, round(source.width * scale))
             height = max(1, round(source.height * scale))
             rgba = source.convert("RGBA")
@@ -243,6 +245,8 @@ class ReferencePhotoWorkspace:
                         while x < width and pixels[x, y] < threshold:
                             x += 1
                         commands.append(f"M{start} {y}h{x-start}v1h-{x-start}z")
+                        if len(commands) > 100_000:
+                            raise ValueError("trace complexity exceeds 100000 path segments")
                     else:
                         x += 1
             if len(commands) > 100_000:
