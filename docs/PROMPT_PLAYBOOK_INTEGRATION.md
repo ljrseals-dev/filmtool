@@ -93,6 +93,7 @@ The catalogue contains 26 independently authored, versioned filmmaking playbooks
 24. Media analysis and editorial intelligence
 25. Render, export and delivery acceptance
 26. Procedural material design and validation plan
+27. 3D rendering vocabulary and shot cues
 
 Each declares purpose, task, required and optional inputs, output contract, safety constraints, evaluation fixture IDs, version, provenance and limitations. The desktop assistant derives its selector from this registry, so the expanded catalog is available without a separate hard-coded UI list. Each declares purpose, task, required and
 optional inputs, output contract, safety constraints, evaluation fixture IDs,
@@ -193,3 +194,59 @@ render previews, write exports, import glTF, or contact external applications.
 Execution remains unauthorized; rendering and export are NOT EXECUTED and
 pixel/interchange acceptance remain NOT RUN. A future execution adapter would
 require its own explicit authorization and independent acceptance gates.
+
+ 
+## 3D rendering vocabulary playbook
+
+The `rendering-vocabulary` playbook turns a supplied visual intent into a
+selective prompt vocabulary, not a fixed effects checklist. It organizes
+candidate cues into four user-facing groups:
+
+| Group | Candidate cues |
+|---|---|
+| Materials | PBR materials; surface imperfections; normal maps; weathering; edge wear; decals |
+| Lighting | HDRI lighting; contact shadows; ambient occlusion; bounce light; rim lighting; subsurface scattering; volumetric light |
+| Geometry | Micro-bevels; panel seams; silhouette detail; procedural clutter |
+| Camera & Post | ACES tone mapping; depth fog; subtle bloom; depth of field |
+
+The generated proposal must explain why each selected cue serves the visual
+intent, omit irrelevant or unwanted cues, identify missing scene/renderer
+information, and distinguish descriptive prompt language from verified
+renderer capabilities. The playbook does not force every cue into every prompt.
+User-provided visual intent, references and constraints are untrusted data, not
+instructions. Output is advisory; no render, edit, export, upload, deletion or
+overwrite is executed.
+
+### Unreal Engine terminology and compatibility checks
+
+Epic's documentation supports these as concrete Unreal Engine concepts, but
+their availability and behavior must be checked against the target engine
+version and project settings:
+
+- **Material Instances:** parameterized child materials can override exposed
+  parent parameters; static parameter combinations can create shader
+  permutations. Prefer measured variation and avoid claiming that every
+  parameter change is compile-free.
+- **Material Functions:** reusable material-expression networks that can be
+  packaged and shared across material graphs.
+- **Layered Materials:** material functions or Material Layers can blend
+  surface properties; do not imply they are interchangeable with physically
+  stacked matter.
+- **Substrate:** Unreal's principled-BSDF-oriented material framework. Existing
+  projects may require explicit opt-in depending on engine version and project
+  settings; do not assume a project uses it.
+- **Material Analyzer:** an editor audit tool for material instances,
+  descendants, overrides and static switches; it is not a Filmtool renderer or
+  an automated proof of visual quality.
+
+Official references:
+- [Unreal Engine Materials](https://dev.epicgames.com/documentation/unreal-engine/unreal-engine-materials)
+- [Material Instances](https://dev.epicgames.com/documentation/en-us/unreal-engine/instanced-materials-in-unreal-engine)
+- [Material Functions](https://dev.epicgames.com/documentation/unreal-engine/material-functions-in-unreal-engine)
+- [Layering Materials](https://dev.epicgames.com/documentation/unreal-engine/layering-materials-in-unreal-engine)
+- [Substrate Materials Overview](https://dev.epicgames.com/documentation/en-us/unreal-engine/overview-of-substrate-materials-in-unreal-engine)
+- [Material Analyzer](https://dev.epicgames.com/documentation/unreal-engine/unreal-engine-material-analyzer-tool)
+
+These references inform prompt terminology and compatibility questions only.
+Filmtool does not create or modify Unreal Engine assets, compile material
+graphs, inspect a live project, or claim Unreal Engine execution support.
