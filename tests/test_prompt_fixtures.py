@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from filmtool.prompting import TEMPLATE_BY_ID, validate_template_output
+from filmtool.prompting import TEMPLATE_BY_ID, TEMPLATES, validate_template_output
 
 
 FIXTURES = json.loads(
@@ -17,9 +17,15 @@ def test_fixture_catalog_is_complete_and_reproducible():
     ids = [case["id"] for case in cases]
     assert len(ids) == len(set(ids))
     assert len(cases) == 27
-    assert {case['template_id'] for case in cases} == set(TEMPLATE_BY_ID)
+    assert {case["template_id"] for case in cases} == set(TEMPLATE_BY_ID)
     assert len(TEMPLATE_BY_ID) == 25
+    fixture_ids = {case["id"] for case in cases}
+    declared_fixture_ids = {
+        case_id for template in TEMPLATES for case_id in template.evaluation_case_ids
+    }
+    assert declared_fixture_ids == fixture_ids
     for case in cases:
+        assert case["id"] in TEMPLATE_BY_ID[case["template_id"]].evaluation_case_ids
         assert case["template_id"] in TEMPLATE_BY_ID
         assert case["expected_properties"]
         prompt = TEMPLATE_BY_ID[case["template_id"]].build(case["inputs"])
