@@ -80,7 +80,7 @@ def run_timed_system_replay(events: Iterable[Mapping[str, Any]]) -> dict[str, An
                        "Door open; access event logged." if opened else "Door closure recorded.")
         elif kind == "fault":
             fault = event["fault"]
-            if fault not in state["pending_faults"]:
+            if fault != "unauthorized_instruction" and fault not in state["pending_faults"]:
                 state["pending_faults"].append(fault)
             if fault == "sensor_disconnect":
                 state["sensor"] = "unavailable"
