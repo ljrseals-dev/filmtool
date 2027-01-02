@@ -441,14 +441,14 @@ class ReferencePhotoPanel(ttk.Frame):
                 ow, oh = info["width"] * other_scale, info["height"] * other_scale
                 x_targets.extend((ox, ox + ow / 2, ox + ow))
                 y_targets.extend((oy, oy + oh / 2, oy + oh))
-            x_delta = min((target - anchor, target)
-                          for anchor in x_anchors for target in x_targets
-                          if abs(target - anchor) <= tolerance,
-                          key=lambda pair: abs(pair[0]), default=None)
-            y_delta = min((target - anchor, target)
-                          for anchor in y_anchors for target in y_targets
-                          if abs(target - anchor) <= tolerance,
-                          key=lambda pair: abs(pair[0]), default=None)
+            x_matches = [(target - anchor, target)
+                         for anchor in x_anchors for target in x_targets
+                         if abs(target - anchor) <= tolerance]
+            y_matches = [(target - anchor, target)
+                         for anchor in y_anchors for target in y_targets
+                         if abs(target - anchor) <= tolerance]
+            x_delta = min(x_matches, key=lambda pair: abs(pair[0]), default=None)
+            y_delta = min(y_matches, key=lambda pair: abs(pair[0]), default=None)
             guide_x = None if x_delta is None else self._canvas_origin[0] + x_delta[1] * self._preview_scale
             guide_y = None if y_delta is None else self._canvas_origin[1] + y_delta[1] * self._preview_scale
             self._alignment_guides = (guide_x, guide_y)
