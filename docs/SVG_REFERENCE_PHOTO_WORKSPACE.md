@@ -14,7 +14,7 @@ The original bytes are never rewritten by transform updates.
 - Enforce a configurable byte-size ceiling.
 - Persist label, original filename, SHA-256, stored path and editable transform
   metadata (position, scale, rotation, opacity and crop).
-- Create project-relative editable SVG annotation documents.
+- Create project-relative editable SVG annotation documents.\n- Inspect decoded image dimensions, format and color mode (optional Pillow).\n- Extract a bounded dominant-color palette (optional Pillow).\n- Generate an editable row-run silhouette SVG approximation with threshold and width controls (optional Pillow).
 - Reject DTD/entity declarations, active SVG elements, event handlers and
   external resource URLs in annotation SVG.
 
