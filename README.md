@@ -42,6 +42,7 @@ renderer is pluggable; every stage reports honest capability status.
 - **Structured StageResult** on every stage.
 - **Hollywood template discovery** — bounded variable-driven search plans, a versioned local catalog with validation and provenance/rights evidence, deterministic multi-filter search, favorites and collections, and an integrated desktop discovery gallery; discovery only, with no asset downloads or timeline changes.
 - **Reference-photo workspace** — content-addressed, non-destructive still imports, project-local transforms, a headless layered PNG compositor, and a desktop Reference Photos board with drag positioning, transform controls, preview and PNG export. See [SVG reference-photo workspace](docs/SVG_REFERENCE_PHOTO_WORKSPACE.md).
+- **Explorer media library** — searchable project asset browser with type filters, availability and checksum indicators, file-size display, and a selected-asset inspector for resolved path, MIME type, duration, dimensions and SHA-256 provenance. Integrity metadata is presented as byte identity evidence, not source authenticity.
 - **CI** — GitHub Actions runs pytest on Python 3.10–3.12 with FFmpeg.
 
 ## Optional language and LLM assistance
