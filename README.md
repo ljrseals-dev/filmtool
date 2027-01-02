@@ -145,3 +145,9 @@ milestone roadmap (M1–M9), acceptance criteria, and the autonomous-agent maste
 ## License
 
 MIT
+
+
+The Visual Simulation workspace includes a deterministic software 3D preview
+for synthetic assemblies, with selectable camera presets and timeline-driven
+motion. It is an illustrative flat-shaded preview, not a physically based
+renderer or hardware monitor.
