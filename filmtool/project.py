@@ -397,6 +397,21 @@ class Project:
                 self.register_media(media_id, path)
                 known.add(path)
 
+    def set_camera_setup(self, setup: dict[str, Any]) -> None:
+        """Store a JSON-safe camera setup in additive project metadata.
+
+        Call save() explicitly to persist the updated project snapshot.
+        """
+        if not isinstance(setup, dict):
+            raise ValueError("camera setup must be a dictionary")
+        encoded = json.dumps(setup, sort_keys=True, allow_nan=False)
+        self.metadata["camera_setup"] = json.loads(encoded)
+
+    def get_camera_setup(self) -> dict[str, Any] | None:
+        """Return a detached camera setup, or None for legacy projects."""
+        value = self.metadata.get("camera_setup")
+        return None if value is None else json.loads(json.dumps(value))
+
     # ------------------------------------------------------------------
     # Status helpers
     # ------------------------------------------------------------------
