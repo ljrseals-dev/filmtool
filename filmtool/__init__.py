@@ -35,6 +35,7 @@ from .colorization_adapter import ColorizationAdapter, CallableColorizerAdapter,
 from .neural_lut_predictor import FrameAnalysis, Prediction, PredictorAdapter, NeuralLutPredictor, CubeLUT, analyze_frame, generate_lut
 from .neural_lut_adapter import NeuralLutAdapter, NeuralLutTrainingResult, TrainingPair
 from .neural_bokeh_adapter import NeuralBokehAdapter, BokehSettings, BokehSequenceResult
+from .pbr import PBRMaterial, PBRQualityProfile, RendererCapabilities, TextureAllocation, quality_profile, allocate_texture_resolution, resolve_render_features, build_pbr_prompt, select_material_lod, PBR_PRESET_ID
 
 __all__ = [
     "CuSolverRGBFitter",
@@ -44,6 +45,8 @@ __all__ = [
     "NeuralLutPredictor", "CubeLUT", "analyze_frame", "generate_lut",
     "NeuralLutAdapter", "NeuralLutTrainingResult", "TrainingPair",
     "NeuralBokehAdapter", "BokehSettings", "BokehSequenceResult",
+    "PBRMaterial", "PBRQualityProfile", "RendererCapabilities", "TextureAllocation",
+    "quality_profile", "allocate_texture_resolution", "resolve_render_features", "build_pbr_prompt", "select_material_lod", "PBR_PRESET_ID",
     "set_timeline_lut", "clear_timeline_lut", "timeline_lut",
     "StageStatus", "StageResult", "Keyframe", "KeyframeTrack", "cubic_bezier",
     "ScriptLine", "build_timeline_from_script", "timeline_hash", "timeline_duration_seconds",
