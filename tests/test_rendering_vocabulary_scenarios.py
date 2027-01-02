@@ -89,3 +89,14 @@ def test_authored_scenario_tiers_match_deterministic_cue_plan():
         optional = {cue for values in case["conditional_cues"].values() for cue in values}
         assert required <= selected, case["id"]
         assert optional <= conditional, case["id"]
+
+
+def test_coastal_verite_has_distinct_composition_cues_without_forcing_bloom():
+    case = next(item for item in SCENARIOS if item["id"] == "film-render-coastal-verite-001")
+    plan = build_rendering_cue_plan(case["visual_intent"])
+    selected = {item["cue"] for item in plan["selected_cues"]}
+    conditional = {item["cue"] for item in plan["conditional_cues"]}
+    assert plan["intent_classification"]["label"] == "coastal_verite"
+    assert "off-center composition" in selected
+    assert "depth of field" in selected
+    assert "subtle bloom" in conditional
