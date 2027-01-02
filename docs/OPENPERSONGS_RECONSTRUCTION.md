@@ -1,36 +1,27 @@
 # OpenPersonGS reconstruction integration
 
-## Scope and implementation status
+## Implemented capability
 
-This feature adds a Python 3 validation/evidence core and explicit backend protocol. It does NOT bundle OpenPersonGS, download model weights, run a turnaround generator, run CUDA/gsplat, calibrate cameras from pixels, refine a Gaussian scene, or render a WebGL viewer. Those capabilities require a separately pinned and authorized backend. CPU support currently covers image validation (when Pillow is installed), PLY parsing, geometry checks, camera projection/reprojection arithmetic, feature-vector validation and evidence hashing. CPU 3D reconstruction is not claimed.
+Filmtool provides a Python 3, offline-first validation and evidence foundation plus a caller-supplied reconstruction backend protocol. It does not yet bundle or execute OpenPersonGS or generative model weights. The current implemented components are image validation, SHA-256, binary little-endian Gaussian PLY structural validation (SH0-SH3), geometry bounds, camera reprojection arithmetic, landmark-coordinate validation, multi-view indexed 3D correspondence consistency, camera-frustum attribution, canonical provenance and fail-closed QA.
 
-OpenPersonGS source was inspected: its MIT-licensed v0.2.0 repository includes a project state machine, binary little-endian SH0-SH3 PLY validator, camera turnaround auditor, multi-view QA and offline viewer. Filmtool adapts validation and evidence boundaries rather than copying its project workflow. If substantial upstream code is ever copied, retain its copyright and MIT license notice. This initial implementation contains independently authored validation primitives; no OpenPersonGS source files are vendored.
+The frustum attribution module reports whether a Gaussian center projects inside a calibrated camera frame. It does not perform rasterization, depth testing, alpha compositing or occlusion reasoning; do not describe this result as rendered visibility. Multi-view correspondence consistency assumes caller-supplied corresponding 3D points and does not estimate camera poses or solve correspondence.
 
-## Filmtool integration
+## Explicit non-goals
 
-The package is isolated under filmtool.reconstruction. Existing timeline, renderer and project persistence are not replaced. The current main branch does not include the open draft biometric PR #79; this feature therefore exposes a narrow consent-gated 1:1 feature comparison primitive and does not import from that unmerged branch.
+This package does not implement facial recognition, biometric feature extraction or matching, person re-identification, identity inference, automated threat/intent judgments or autonomous consequential actions. Landmark coordinates are generic geometric annotations only. All consequential interpretation remains human-reviewed.
 
-## Security and privacy
+## OpenPersonGS and references
 
-- Original photographs are read-only inputs; no automatic upload or telemetry.
-- Callers supply actor, subject, purpose and consent identifier before invoking a backend or feature comparison.
-- Biometric comparison is explicitly 1:1 only. No unknown-person identification, 1:N search, watchlists or automatic identity claims are implemented.
-- Model identity and SHA-256 are required for feature vectors; scores are NOT_CALIBRATED and are not probabilities or proof of identity.
-- PLY parsing is bounded and rejects unsupported encodings, malformed headers, unexpected payload sizes, missing/duplicate properties and non-finite values.
-- Hashes establish byte integrity only. They do not establish source identity, authorship, trusted time or factual truth.
-- Backend artifacts must be regular files and must not replace the source image.
-- No model weights are downloaded. Backend/model licensing and hash pinning remain the integrator's responsibility.
+OpenPersonGS source and its MIT license were inspected. No upstream source files are vendored. Its project orchestration, camera auditing, Gaussian PLY validation and offline viewer informed the adapter boundaries. Rust3D was reviewed for rendering and geometry concepts; no Rust source is copied and it is not a runtime dependency. Prompt-Playbook-Pro patterns informed evidence-first validation.
 
-## Provenance
+## Backend boundary
 
-Evidence schema version 1 binds source digest, dimensions, pipeline version, optional model identity/hash, dependency versions, configuration digest, artifact digests, camera/QA data, warnings/errors and timestamp in canonical JSON. record_sha256 hashes the complete canonical record excluding itself. This is tamper-evident integrity metadata, not a digital signature. Authenticity requires separately managed signing keys and trusted identity/time services.
+A caller-supplied backend must be separately pinned, licensed and explicitly authorized. The adapter requires actor/subject/purpose/consent context, validates source and output boundaries, requires backend identity/version, checks optional model digest format and confines artifacts to the requested output directory. This contract is not an OpenPersonGS adapter implementation. No model weights are downloaded.
 
-## Dependencies and runtime
+## Provenance and trust
 
-Python >=3.10. Core validators use the standard library. Install the optional reconstruction extra for Pillow-backed image decoding. CUDA, gsplat, NumPy, PyTorch and any generative model are not mandatory dependencies and are not installed or downloaded by this package.
+Evidence schema version 1 records source digest, dimensions, pipeline version, optional model identity/hash, dependency versions, configuration digest, artifact digests, camera/QA data, warnings/errors and timestamp. Canonical JSON and SHA-256 detect changes to the record. Hash integrity is not authenticity, authorship, trusted time or factual truth; signatures and trust roots require separate key management.
 
-## QA and limitations
+## Dependencies and validation
 
-QA aggregation fails closed when any caller-supplied check fails. It does not fabricate camera, geometry, visual, multi-view or resource measurements. Camera reprojection evaluates provided camera-space points and observations; it is not a camera calibration solver. Landmark validation validates coordinates only; it does not detect landmarks. Gaussian PLY inspection validates structure and numeric fields; it does not certify visual quality or authenticity.
-
-No performance benchmark, GPU test, full reconstruction, WebGL export or visual QA is claimed until a pinned backend and real test hardware are supplied.
+Python >=3.10. Core validators use the standard library. Pillow is an optional dependency for image decoding. CUDA, gsplat, PyTorch and generative models are not mandatory dependencies. Synthetic test fixtures only. No CPU 3D reconstruction, full OpenPersonGS run, GPU test, visual benchmark, automatic camera calibration, landmark detector or offline WebGL viewer is claimed until implemented and verified.
