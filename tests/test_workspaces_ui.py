@@ -136,6 +136,40 @@ def test_production_workspace_tabs_and_project_workflows(tmp_path):
         root.destroy()
 
 
+def test_media_explorer_grid_view_selects_asset_and_returns_to_list(tmp_path):
+    from filmtool_ui.workspaces import MediaPanel
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        project = Project.create(tmp_path / "media-grid")
+        image_source = tmp_path / "grid-still.png"
+        image_source.write_bytes(b"fixture")
+        project.register_media(
+            "grid-still", image_source, kind="image",
+            sha256="c" * 64, size_bytes=7, mime_type="image/png",
+        )
+        project.register_media(
+            "grid-notes", tmp_path / "grid-notes.txt", kind="document",
+            sha256="d" * 64, size_bytes=12, mime_type="text/plain",
+        )
+        panel = MediaPanel(root)
+        panel.set_project(project)
+        assert set(panel.grid_tiles) == {"grid-still", "grid-notes"}
+
+        panel.toggle_view()
+        assert panel.view_mode.get() == "grid"
+        panel.grid_tiles["grid-still"].invoke()
+        assert panel.tree.selection() == ("grid-still",)
+        assert "grid-still" in panel.details.get("1.0", "end")
+
+        panel.toggle_view()
+        assert panel.view_mode.get() == "list"
+        assert panel.tree.winfo_manager() == "pack"
+    finally:
+        root.destroy()
+
+
 def test_media_explorer_thumbnail_preview_fallbacks(tmp_path):
     from filmtool_ui.workspaces import MediaPanel
 
