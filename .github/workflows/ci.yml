@@ -33,7 +33,7 @@ jobs:
         run: python -m compileall -q filmtool tests
       - name: Run all tests and acceptance suite with coverage
         run: FILMTOOL_EVIDENCE_DIR=acceptance-evidence python -m pytest tests/ -v -rs --tb=short --junitxml=acceptance-results-${{ matrix.python-version }}.xml --cov=filmtool --cov-report=term-missing
-      - name: Record and validate renderer capability inventory
+      - name: Generate and validate autonomous routine execution report\n        if: always()\n        run: python -m filmtool.simulation_report --fixture tests/fixtures/autonomous_timed_systems.json --output-dir simulation-report\n      - name: Record and validate renderer capability inventory
         if: always()
         run: |
           renderer_file="renderer-capabilities-${{ matrix.python-version }}.json"
