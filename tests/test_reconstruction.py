@@ -87,3 +87,31 @@ def test_backend_requires_identity_and_valid_model_digest(tmp_path):
         def reconstruct(self,request): return ReconstructionResult((artifact,),"","1",None)
     request=ReconstructionRequest(source,tmp_path/"out",{},"c","a","s","preview")
     with pytest.raises(RuntimeError,match="identity"): run_backend(Backend(),request)
+
+
+def test_backend_rejects_artifact_outside_output_directory(tmp_path):
+    from filmtool.reconstruction.pipeline import ReconstructionRequest, ReconstructionResult, run_backend
+    source=tmp_path/"source.png"; source.write_bytes(b"fixture")
+    output=tmp_path/"out"; output.mkdir()
+    outside=tmp_path/"outside.ply"; outside.write_bytes(b"artifact")
+    class Backend:
+        def reconstruct(self,request):
+            return ReconstructionResult((outside,),"test","1",None)
+    request=ReconstructionRequest(source,output,{},"c","a","s","preview")
+    with pytest.raises(RuntimeError,match="inside the requested output"):
+        run_backend(Backend(),request)
+
+
+def test_backend_accepts_artifact_inside_output_directory(tmp_path):
+    from filmtool.reconstruction.pipeline import ReconstructionRequest, ReconstructionResult, run_backend
+    source=tmp_path/"source.png"; source.write_bytes(b"fixture")
+    output=tmp_path/"out"
+    class Backend:
+        def reconstruct(self,request):
+            request.output_directory.mkdir()
+            artifact=request.output_directory/"avatar.ply"
+            artifact.write_bytes(b"artifact")
+            return ReconstructionResult((artifact,),"test","1",None)
+    request=ReconstructionRequest(source,output,{},"c","a","s","preview")
+    result=run_backend(Backend(),request)
+    assert result.artifact_paths==(output/"avatar.ply",)
