@@ -67,9 +67,13 @@ class CameraCatalog:
                 # Model-dependent and historical formats may intentionally have no gate.
                 if fmt not in ("model_dependent",):
                     raise ValueError(f"unknown sensor format for {camera['id']}: {fmt}")
-        for collection in ("sources", "lens_profiles", "filters", "accessories", "periods", "look_profiles"):
+        for collection in ("sources", "lens_profiles", "filters", "accessories", "periods"):
             if not isinstance(d.get(collection, []), list):
                 raise ValueError(f"{collection} must be a list")
+        # The upstream catalog intentionally models look_profiles as a keyed
+        # mapping so preset identity is stable and direct lookup is O(1).
+        if not isinstance(d.get("look_profiles", {}), dict):
+            raise ValueError("look_profiles must be a mapping")
 
     def cameras(self, *, medium: str | None = None, use: str | None = None, year: int | None = None) -> list[dict[str, Any]]:
         out = []
