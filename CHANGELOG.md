@@ -2,6 +2,8 @@
 
 ## 0.12.0 (unreleased)
 
+- Added a renderer-aware 3D rendering-vocabulary playbook covering materials, lighting, geometry, and camera/post cues, with an offline evaluation fixture and Unreal Engine terminology/compatibility documentation. Cue selection is selective and advisory; no renderer execution is added.
+
 - Added a declarative procedural-material design playbook and strict, deterministic, non-executing PBR material-plan validation; no renderer or export execution is introduced.
 
 - Expanded Filmtool's existing Prompt Playbook Pro catalogue from 13 to 25 independently authored filmmaking playbooks, covering production planning, shot design, asset management, multicamera editing, color pipelines, VFX, compositing, animation, FFmpeg workflows, media analysis, and delivery QA.
