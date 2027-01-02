@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0.0",
+  "id": "natural_landscape_morning",
+  "display_name": "Natural Landscape Morning",
+  "template_id": "rendering-vocabulary",
+  "intent": "Natural landscape photography with layered landforms, realistic vegetation, early-morning directional light and restrained atmospheric perspective.",
+  "positive_prompt": "Natural landscape photography, believable terrain and vegetation material response, layered distant ridgelines, broad environmental illumination, soft early-morning directional light, natural color separation, atmospheric perspective matched to stated haze and visibility, readable foreground-to-background scale, restrained depth fog only when supported by visible atmosphere, documentary color, balanced exposure.",
+  "negative_prompt": "industrial panel seams, decals, manufactured edge wear, procedural clutter, artificial volumetric beams without visible mist, heavy bloom, oversaturated foliage, crushed shadows, excessive clarity, invented weather or visibility conditions.",
+  "camera_optics": {
+    "lens": "24-50mm landscape-photography equivalent",
+    "aperture": "f/8-f/11 equivalent where appropriate",
+    "camera_angle": "eye-level or elevated viewpoint as specified",
+    "note": "Do not infer weather, lens metadata or exposure from an unverified reference."
+  },
+  "composition": {
+    "method": "foreground, middle-distance and distant ridge layering",
+    "subject_placement": "landform silhouette hierarchy with clear visual anchor",
+    "negative_space": "retain sky and atmospheric separation where composition requires",
+    "behavior": "preserve natural scale and avoid decorative set dressing"
+  },
+  "look_controls": {
+    "atmospheric_perspective": "conditional_on_visibility",
+    "vegetation_detail": "natural_and_varied",
+    "bloom": "disabled_by_default",
+    "color": "restrained_natural"
+  },
+  "control_mapping": "Atmosphere and post effects remain conditional on target renderer declarations and the stated scene conditions.",
+  "execution_boundary": {
+    "generate": false,
+    "edit": false,
+    "render": false,
+    "export": false,
+    "upload": false,
+    "delete": false,
+    "overwrite": false,
+    "requires_explicit_user_approval": true
+  },
+  "provenance": "Filmtool original preset for natural landscape scenes; no weather or renderer capability is inferred."
+}
