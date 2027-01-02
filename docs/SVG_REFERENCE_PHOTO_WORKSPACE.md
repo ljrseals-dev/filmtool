@@ -44,7 +44,11 @@ before replacing an existing export. The export is first rendered to a
 project-local temporary path and published only after the copy succeeds.
 
 The board preview is a fixed 1280×720 composition. **Snap 10 px** applies to
-drag positioning. **Undo** and **Redo** restore transform and crop metadata.
+drag positioning. With grid snapping disabled, dragging automatically aligns
+the selected layer's left/center/right and top/middle/bottom anchors to the
+board edges/center and peer-layer anchors when they come within an 8-screen-pixel
+tolerance. Cyan guide lines show the active alignment axes during the drag.
+**Undo** and **Redo** restore transform and crop metadata.
 The proportional bottom-right resize grip changes scale while preserving the
 source aspect ratio. Enable **Edit crop** to show the current normalized crop
 and drag its bottom-right handle inward to reduce the visible crop; crop edits
@@ -53,8 +57,7 @@ interaction is intentionally limited to the trailing corner because the
 preview displays the already-cropped raster anchored at the layer origin; it
 does not pretend to expose hidden pixels outside the current crop. Use **Reset
 crop** to restore the full source image before defining a larger crop.
-Perspective registration, alignment guides and interactive SVG annotation
-remain future work. The UI is a Tkinter desktop component, not a browser editor.
+Perspective registration and interactive SVG annotation remain future work. The UI is a Tkinter desktop component, not a browser editor.
 
 ## svgpp2 evaluation
 
