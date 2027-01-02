@@ -35,10 +35,10 @@ from .colorization_adapter import ColorizationAdapter, CallableColorizerAdapter,
 from .neural_lut_predictor import FrameAnalysis, Prediction, PredictorAdapter, NeuralLutPredictor, CubeLUT, analyze_frame, generate_lut
 from .neural_lut_adapter import NeuralLutAdapter, NeuralLutTrainingResult, TrainingPair
 from .neural_bokeh_adapter import NeuralBokehAdapter, BokehSettings, BokehSequenceResult
-from .cinematography import (CameraCatalog, CameraPose, CameraPath, CameraModel, field_of_view, camera_fov, depth_of_field, hyperfocal_distance, nd_exposure_factor, build_rig, plan_shot, get_look_preset, set_project_camera_setup, camera_space_point, view_matrix, projection_matrix, project_point, look_at_pose, deterministic_handheld_pose, attach_clip_camera_setup, read_clip_camera_setup, dolly_pose, orbit_pose, camera_plan_stage_result)
+from .cinematography import (CameraCatalog, CameraPose, CameraPath, CameraModel, field_of_view, camera_fov, depth_of_field, hyperfocal_distance, nd_exposure_factor, build_rig, plan_shot, get_look_preset, set_project_camera_setup, camera_space_point, view_matrix, projection_matrix, project_point, look_at_pose, deterministic_handheld_pose, attach_clip_camera_setup, read_clip_camera_setup, dolly_pose, orbit_pose, camera_plan_stage_result, CameraRendererAdapter)
 
 __all__ = [
-    "CameraCatalog", "CameraPose", "CameraPath", "CameraModel", "field_of_view", "camera_fov", "depth_of_field", "hyperfocal_distance", "nd_exposure_factor", "build_rig", "plan_shot", "get_look_preset", "set_project_camera_setup", "camera_space_point", "view_matrix", "projection_matrix", "project_point", "look_at_pose", "deterministic_handheld_pose", "attach_clip_camera_setup", "read_clip_camera_setup", "dolly_pose", "orbit_pose", "camera_plan_stage_result",
+    "CameraCatalog", "CameraPose", "CameraPath", "CameraModel", "field_of_view", "camera_fov", "depth_of_field", "hyperfocal_distance", "nd_exposure_factor", "build_rig", "plan_shot", "get_look_preset", "set_project_camera_setup", "camera_space_point", "view_matrix", "projection_matrix", "project_point", "look_at_pose", "deterministic_handheld_pose", "attach_clip_camera_setup", "read_clip_camera_setup", "dolly_pose", "orbit_pose", "camera_plan_stage_result", "CameraRendererAdapter",
     "CuSolverRGBFitter",
     "FrameAnalysis", "Prediction", "PredictorAdapter",
     "GradeSettings", "grading_preset", "set_timeline_grade", "clear_timeline_grade", "timeline_grade", "suggest_scene_grade",
