@@ -254,6 +254,23 @@ def test_reference_photo_panel_transform_undo_redo_and_grid_snap(tmp_path):
         assert panel.workspace.list_references()[0]["transform"]["perspective_quad"] is None
         panel.redo_transform()
         assert panel.workspace.list_references()[0]["transform"]["perspective_quad"] == quad
+
+        # Interactive P1 drag maps canvas coordinates to normalized destination
+        # coordinates and persists a reversible metadata edit.
+        panel.reset_crop()
+        panel._selection_bounds = lambda: (10, 10, 160, 85, {
+            "width": 100, "height": 50
+        })
+        panel._drag_start(SimpleNamespace(x=25, y=10))
+        assert panel._perspective_drag is not None
+        panel._drag_motion(SimpleNamespace(x=40, y=17.5))
+        panel._drag_end(SimpleNamespace(x=40, y=17.5))
+        moved_quad = panel.workspace.list_references()[0]["transform"]["perspective_quad"]
+        assert moved_quad[0] == pytest.approx([0.2, 0.1])
+        panel.undo_transform()
+        assert panel.workspace.list_references()[0]["transform"]["perspective_quad"] == quad
+        panel.redo_transform()
+        assert panel.workspace.list_references()[0]["transform"]["perspective_quad"] == moved_quad
     finally:
         root.destroy()
 
