@@ -292,3 +292,13 @@ It also reports declared-capability gaps, contradictory constraints and
 unresolved assumptions. These authored relevance priors are not model scores
 or renderer verification. See [Rendering cue planner](RENDERING_CUE_PLANNER.md)
 for the API contract and independently inspectable prompt sections.
+
+
+## Continuation work orders
+
+The current engineering breakdown is recorded in separate files under
+[`docs/work-orders/`](work-orders/FILMTOOL-PRO-ARCHITECTURE-AUDIT-01.md):
+architecture audit, prompt composition, rendering cue relevance, preset
+catalogue, evaluation fixtures, Python regression, documentation/packaging,
+and independent review. The independent review work order remains pending;
+this implementation's own checks are not a substitute for an external review.
