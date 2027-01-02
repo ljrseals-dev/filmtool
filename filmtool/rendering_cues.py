@@ -15,7 +15,7 @@ CATEGORIES = ("materials", "lighting", "geometry", "camera_post")
 _PROFILES = {
     "industrial": {
         "terms": ("industrial", "control panel", "machine", "mechanical", "metal", "factory", "equipment", "weathered", "brushed"),
-        "scores": {"PBR materials": 96, "surface imperfections": 91, "normal maps": 78, "weathering": 90, "edge wear": 94, "decals": 86, "HDRI lighting": 78, "contact shadows": 92, "ambient occlusion": 72, "bounce light": 55, "rim lighting": 38, "subsurface scattering": 0, "volumetric light": 5, "micro-bevels": 65, "panel seams": 96, "silhouette detail": 48, "procedural clutter": 22, "ACES tone mapping": 45, "depth fog": 5, "subtle bloom": 12, "depth of field": 58},
+        "scores": {"PBR materials": 96, "surface imperfections": 91, "normal maps": 78, "weathering": 90, "edge wear": 94, "decals": 86, "HDRI lighting": 78, "contact shadows": 92, "ambient occlusion": 68, "bounce light": 55, "rim lighting": 38, "subsurface scattering": 0, "volumetric light": 5, "micro-bevels": 65, "panel seams": 96, "silhouette detail": 48, "procedural clutter": 22, "ACES tone mapping": 45, "depth fog": 5, "subtle bloom": 12, "depth of field": 58},
     },
     "portrait": {
         "terms": ("portrait", "character", "face", "skin", "close-up", "closeup", "cinematic character", "human"),
@@ -35,7 +35,7 @@ _PROFILES = {
     },
     "landscape": {
         "terms": ("landscape", "nature", "forest", "mountain", "coast", "ocean", "desert", "meadow", "natural environment"),
-        "scores": {"PBR materials": 76, "surface imperfections": 55, "normal maps": 72, "weathering": 22, "edge wear": 0, "decals": 0, "HDRI lighting": 84, "contact shadows": 52, "ambient occlusion": 48, "bounce light": 72, "rim lighting": 42, "subsurface scattering": 36, "volumetric light": 52, "micro-bevels": 0, "panel seams": 0, "silhouette detail": 48, "procedural clutter": 12, "ACES tone mapping": 62, "depth fog": 78, "subtle bloom": 12, "depth of field": 32},
+        "scores": {"PBR materials": 76, "surface imperfections": 55, "normal maps": 72, "weathering": 22, "edge wear": 0, "decals": 0, "HDRI lighting": 84, "contact shadows": 52, "ambient occlusion": 48, "bounce light": 68, "rim lighting": 42, "subsurface scattering": 36, "volumetric light": 52, "micro-bevels": 0, "panel seams": 0, "silhouette detail": 48, "procedural clutter": 12, "ACES tone mapping": 62, "depth fog": 78, "subtle bloom": 12, "depth of field": 32},
     },
     "documentary": {
         "terms": ("documentary", "verite", "vérité", "candid", "handheld", "photojournalism", "observational"),
@@ -46,8 +46,17 @@ _PROFILES = {
         "scores": {"PBR materials": 76, "surface imperfections": 48, "normal maps": 52, "weathering": 30, "edge wear": 38, "decals": 25, "HDRI lighting": 72, "contact shadows": 66, "ambient occlusion": 55, "bounce light": 62, "rim lighting": 52, "subsurface scattering": 20, "volumetric light": 12, "micro-bevels": 88, "panel seams": 24, "silhouette detail": 94, "procedural clutter": 18, "ACES tone mapping": 45, "depth fog": 8, "subtle bloom": 12, "depth of field": 38},
     },
 }
+# Layered materials are a distinct, conditional extension of the PBR vocabulary.
+_LAYERED_PBR_SCORES = {
+    "industrial": 18, "portrait": 5, "product": 10, "science_fiction": 52,
+    "architecture": 42, "landscape": 12, "documentary": 0, "stylized_3d": 48,
+}
+for _profile_name, _score in _LAYERED_PBR_SCORES.items():
+    _PROFILES[_profile_name]["scores"]["Layered PBR materials"] = _score
+_GENERIC["Layered PBR materials"] = 15
+
 _CUE_CATEGORY = {
-    "PBR materials": "materials", "surface imperfections": "materials", "normal maps": "materials",
+    "PBR materials": "materials", "Layered PBR materials": "materials", "surface imperfections": "materials", "normal maps": "materials",
     "weathering": "materials", "edge wear": "materials", "decals": "materials",
     "HDRI lighting": "lighting", "contact shadows": "lighting", "ambient occlusion": "lighting",
     "bounce light": "lighting", "rim lighting": "lighting", "subsurface scattering": "lighting",
