@@ -30,6 +30,7 @@ from filmtool.subtitles import (
     load_subtitle_track, retime_subtitles, save_subtitle_track,
 )
 from .timeline import TimelinePanel
+from .visual_simulation import VisualSimulationPanel
 
 
 class MediaPanel(ttk.Frame):
@@ -1198,6 +1199,7 @@ class ProductionWorkspace(ttk.Notebook):
         self.subtitle_panel = SubtitlePanel(self, on_log=self.on_log)
         self.inspector_panel = ClipInspector(self, on_change=self._clip_settings_changed)
         self.mixer_panel = MixerPanel(self, on_log=self.on_log)
+        self.visual_simulation_panel = VisualSimulationPanel(self, on_log=self.on_log)
         self.timeline_panel.on_selection = self.inspector_panel.set_selection
         self.add(self.timeline_workspace, text="Timeline")
         self.add(self.media_panel, text="Media")
@@ -1206,6 +1208,7 @@ class ProductionWorkspace(ttk.Notebook):
         self.add(self.subtitle_panel, text="Subtitles")
         self.add(self.inspector_panel, text="Audio & Effects")
         self.add(self.mixer_panel, text="Audio Mixer")
+        self.add(self.visual_simulation_panel, text="Visual Simulation")
 
     def set_project(self, project):
         self.timeline_workspace.set_project(project)
@@ -1230,3 +1233,4 @@ class ProductionWorkspace(ttk.Notebook):
 
     def stop_playback(self):
         self.timeline_workspace.stop_playback()
+        self.visual_simulation_panel.pause()
