@@ -176,4 +176,3 @@ def validate_material_plan(plan: Any) -> dict[str, Any]:
         "generated_pixel_validation": "NOT RUN",
         "external_interchange_validation": "NOT RUN",
     }
-}
