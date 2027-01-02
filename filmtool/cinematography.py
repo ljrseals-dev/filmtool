@@ -492,10 +492,23 @@ def deterministic_handheld_pose(base: CameraPose, time_seconds: float, *,
     return CameraPose(position, orientation)
 
 
+def _json_compatible(value: Any) -> Any:
+    """Convert OTIO's mapping wrappers and tuples into strict JSON values."""
+    if isinstance(value, Mapping):
+        return {str(key): _json_compatible(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_compatible(item) for item in value]
+    if value is None or isinstance(value, (str, int, bool)):
+        return value
+    if isinstance(value, float) and math.isfinite(value):
+        return value
+    raise ValueError(f"camera metadata contains a non-JSON value: {type(value).__name__}")
+
+
 def attach_clip_camera_setup(clip: Any, setup: Mapping[str, Any]) -> None:
     """Store JSON-safe camera metadata on an OTIO clip without changing timing."""
-    encoded = json.loads(json.dumps(dict(setup), sort_keys=True, allow_nan=False))
-    filmtool = dict(clip.metadata.get("filmtool", {}))
+    encoded = _json_compatible(setup)
+    filmtool = _json_compatible(clip.metadata.get("filmtool", {}))
     filmtool["camera_setup"] = encoded
     clip.metadata["filmtool"] = filmtool
 
@@ -503,7 +516,7 @@ def attach_clip_camera_setup(clip: Any, setup: Mapping[str, Any]) -> None:
 def read_clip_camera_setup(clip: Any) -> dict[str, Any] | None:
     """Return a detached camera setup from an OTIO clip, if present."""
     value = clip.metadata.get("filmtool", {}).get("camera_setup")
-    return None if value is None else json.loads(json.dumps(value))
+    return None if value is None else _json_compatible(value)
 
 
 def dolly_pose(pose: CameraPose, distance: float) -> CameraPose:
