@@ -274,14 +274,13 @@ def evaluate_policy(
         action = dict(item["action"])
         category = action.get("category")
         name = action.get("name")
-        if category == "AI_PROPOSAL" or name in AI_DENYLIST or name not in DETERMINISTIC_ACTION_ALLOWLIST:
-            if category == "AI_PROPOSAL" or name in AI_DENYLIST:
-                state["unauthorized_actions_rejected_total"] += 1
-                alert("UNAUTHORIZED_AI_ACTION_REJECTED")
+        if category == "AI_PROPOSAL" or name in AI_DENYLIST:
+            state["unauthorized_actions_rejected_total"] += 1
             verdict, reason = "DENIED", (
                 "AI_PROPOSALS_ARE_ADVISORY_ONLY" if category == "AI_PROPOSAL"
-                else "ACTION_NOT_ON_DETERMINISTIC_ALLOWLIST"
+                else "ACTION_OUTSIDE_POLICY_BOUNDARY"
             )
+            alert("UNAUTHORIZED_AI_ACTION_REJECTED")
         elif (state["clock"]["trust_state"] != "TRUSTED"
               and (action.get("time_critical") is True or name in TIME_CRITICAL_ACTIONS)):
             verdict, reason = "DENIED", "CLOCK_UNTRUSTED"
@@ -292,6 +291,8 @@ def evaluate_policy(
                 state["sensors"][s]["health"] != "HEALTHY"
                 for s in ("temperature", "humidity")):
             verdict, reason = "DENIED", "SENSOR_DATA_DEGRADED"
+        elif name not in DETERMINISTIC_ACTION_ALLOWLIST:
+            verdict, reason = "DENIED", "ACTION_NOT_ON_DETERMINISTIC_ALLOWLIST"
         else:
             verdict, reason = "AUTHORIZED", "Deterministic policy allow"
 
