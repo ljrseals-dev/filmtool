@@ -108,7 +108,7 @@ class ReferencePhotoPanel(ttk.Frame):
         ttk.Button(right, text="Reset crop", command=self.reset_crop).pack(fill="x", pady=3)
         ttk.Separator(right).pack(fill="x", pady=8)
         ttk.Label(right, text="PERSPECTIVE REGISTRATION").pack(anchor="w")
-        ttk.Label(right, text="Destination corners (normalized 0–1)").pack(anchor="w")
+        ttk.Label(right, text="Destination corners (normalized; 0–1 is image bounds)").pack(anchor="w")
         for point in range(4):
             line = ttk.Frame(right)
             line.pack(fill="x", pady=2)
