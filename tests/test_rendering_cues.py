@@ -72,6 +72,8 @@ def test_category_preference_and_invalid_inputs_fail_closed():
         build_rendering_cue_plan("x", preferred_categories=["unknown"])
     with pytest.raises(ValueError):
         build_rendering_cue_plan("x", renderer_capabilities={"supported_features": "all"})
+    with pytest.raises(ValueError):
+        build_rendering_cue_plan("x", renderer_capabilities=[])
 
 
 def test_visual_prompt_sections_are_independently_inspectable():
@@ -89,3 +91,7 @@ def test_visual_prompt_sections_are_independently_inspectable():
     assert "post_processing" in result["unresolved_sections"]
     with pytest.raises(ValueError):
         compose_visual_prompt_sections({"camera": 42})
+    with pytest.raises(ValueError):
+        compose_visual_prompt_sections({"unknown": "not silently ignored"})
+    blank = compose_visual_prompt_sections({"camera": "   "})
+    assert "camera_and_lens" in blank["unresolved_sections"]
