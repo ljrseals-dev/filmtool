@@ -268,6 +268,12 @@ def plan_shot(shot_type: str, *, subject: str, framing: str | None = None,
         raise ValueError(f"unknown composition constraints: {sorted(unknown)}")
     return {"shot_type": shot_type, "subject": subject, "framing": framing or shot_type,
             "movement": movement, "duration_seconds": duration, "composition": comp,
+            "composition_guide": composition_guide(
+                rule_of_thirds=bool(comp.get("rule_of_thirds", True)),
+                negative_space=comp.get("negative_space") if isinstance(comp.get("negative_space"), str) else None,
+                headroom=comp.get("headroom") if isinstance(comp.get("headroom"), (int, float)) else None,
+                lead_room=comp.get("lead_room") if isinstance(comp.get("lead_room"), str) else None,
+            ),
             "capability": "SHOT_PLAN_ONLY: no scene geometry, visibility query or renderer was executed."}
 
 
@@ -608,3 +614,67 @@ class CameraRendererAdapter:
         result.metadata.setdefault("camera_backend", caps["backend"])
         result.metadata.setdefault("capability_evidence", caps["evidence"])
         return result
+
+
+def translate_camera(pose: CameraPose, *, right: float = 0.0, up: float = 0.0,
+                     forward: float = 0.0) -> CameraPose:
+    """Truck/pedestal/dolly in camera-local axes."""
+    offsets = _finite_vector("camera translation", (right, up, forward), 3)
+    axes = (
+        _rotate_vector(pose.orientation, (1.0, 0.0, 0.0)),
+        _rotate_vector(pose.orientation, (0.0, 1.0, 0.0)),
+        _rotate_vector(pose.orientation, (0.0, 0.0, -1.0)),
+    )
+    position = tuple(pose.position[i] + sum(offsets[j] * axes[j][i] for j in range(3))
+                     for i in range(3))
+    return CameraPose(position, pose.orientation)
+
+
+def pan_tilt_roll(pose: CameraPose, *, pan_degrees: float = 0.0,
+                  tilt_degrees: float = 0.0, roll_degrees: float = 0.0) -> CameraPose:
+    """Apply local yaw, pitch and roll in a stable, documented order."""
+    pan, tilt, roll = [math.radians(v) for v in _finite_vector(
+        "pan_tilt_roll", (pan_degrees, tilt_degrees, roll_degrees), 3)]
+    def axis_q(axis: int, angle: float):
+        values = [0.0, 0.0, 0.0]
+        values[axis] = math.sin(angle / 2.0)
+        return (math.cos(angle / 2.0), *values)
+    rotation = _quat_multiply(
+        _quat_multiply(axis_q(1, pan), axis_q(0, tilt)), axis_q(2, roll)
+    )
+    return CameraPose(pose.position, _normalize_quaternion(
+        _quat_multiply(pose.orientation, rotation)
+    ))
+
+
+def composition_guide(*, rule_of_thirds: bool = True,
+                      negative_space: str | None = None,
+                      subject_side: str | None = None,
+                      vertical_anchor: str = "center",
+                      headroom: float | None = None,
+                      lead_room: str | None = None) -> dict[str, Any]:
+    """Return normalized framing guidance; does not inspect or render a scene."""
+    if negative_space not in (None, "left", "right", "top", "bottom"):
+        raise ValueError("negative_space must be left, right, top, bottom or None")
+    if subject_side not in (None, "left", "center", "right"):
+        raise ValueError("subject_side must be left, center or right")
+    if vertical_anchor not in ("upper", "center", "lower"):
+        raise ValueError("vertical_anchor must be upper, center or lower")
+    if lead_room not in (None, "left", "right"):
+        raise ValueError("lead_room must be left, right or None")
+    if headroom is not None and (
+        isinstance(headroom, bool) or not isinstance(headroom, (int, float))
+        or not math.isfinite(headroom) or not 0 <= headroom <= 0.5
+    ):
+        raise ValueError("headroom must be between 0 and 0.5 of image height")
+    if subject_side is None:
+        subject_side = "right" if negative_space == "left" else "left" if negative_space == "right" else "center"
+    x = {"left": 1/3, "center": 0.5, "right": 2/3}[subject_side] if rule_of_thirds else {"left": 0.25, "center": 0.5, "right": 0.75}[subject_side]
+    y = {"upper": 1/3, "center": 0.5, "lower": 2/3}[vertical_anchor] if rule_of_thirds else {"upper": 0.25, "center": 0.5, "lower": 0.75}[vertical_anchor]
+    return {
+        "subject_anchor": {"u": x, "v": y},
+        "negative_space": negative_space,
+        "headroom_fraction": headroom,
+        "lead_room": lead_room,
+        "interpretation": "normalized framing recommendation only; subject bounds and scene visibility were not measured",
+    }
