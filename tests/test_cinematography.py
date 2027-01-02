@@ -99,3 +99,65 @@ def test_project_camera_setup_uses_existing_metadata():
     project = Project()
     set_project_camera_setup(project, {"camera_id": "arri_alexa35", "focal_length_mm": 35})
     assert project.metadata["camera_setup"]["camera_id"] == "arri_alexa35"
+
+
+def test_perspective_camera_projection_and_frustum():
+    from filmtool.cinematography import CameraModel, project_point, projection_matrix
+    camera = CameraModel(36, 24, 50, near=0.1, far=100)
+    center = project_point(camera, CameraPose((0, 0, 0)), (0, 0, -10))
+    edge = project_point(camera, CameraPose((0, 0, 0)), (3.6, 0, -10))
+    outside = project_point(camera, CameraPose((0, 0, 0)), (10, 0, -10))
+    assert center["visible_in_frustum"] is True
+    assert center["u"] == pytest.approx(0.5)
+    assert edge["x_ndc"] == pytest.approx(1.0)
+    assert outside["visible_in_frustum"] is False
+    assert len(projection_matrix(camera)) == 4
+
+
+def test_orthographic_projection_does_not_depend_on_depth():
+    from filmtool.cinematography import CameraModel, project_point
+    camera = CameraModel(36, 24, 50, near=0.1, far=100,
+                         projection="orthographic", orthographic_height=10)
+    a = project_point(camera, CameraPose((0, 0, 0)), (2.5, 0, -2))
+    b = project_point(camera, CameraPose((0, 0, 0)), (2.5, 0, -20))
+    assert a["x_ndc"] == pytest.approx(b["x_ndc"])
+    assert a["visible_in_frustum"] is True
+
+
+def test_camera_space_and_view_matrix():
+    from filmtool.cinematography import camera_space_point, view_matrix
+    pose = CameraPose((1, 2, 3))
+    assert camera_space_point(pose, (1, 2, -7)) == pytest.approx((0, 0, -10))
+    matrix = view_matrix(pose)
+    assert len(matrix) == 4 and matrix[0][3] == pytest.approx(-1)
+
+
+def test_look_at_pose_points_camera_forward_to_target():
+    from filmtool.cinematography import look_at_pose, camera_space_point
+    pose = look_at_pose((0, 0, 0), (0, 0, -5))
+    assert camera_space_point(pose, (0, 0, -5)) == pytest.approx((0, 0, -5))
+
+
+def test_handheld_pose_is_seeded_and_bounded():
+    from filmtool.cinematography import deterministic_handheld_pose
+    base = CameraPose((0, 0, 0))
+    a = deterministic_handheld_pose(base, 1.25, seed=42)
+    b = deterministic_handheld_pose(base, 1.25, seed=42)
+    assert a == b
+    assert all(abs(v) <= 0.015 for v in a.position)
+
+
+def test_camera_setup_otio_metadata_round_trip():
+    import opentimelineio as otio
+    from filmtool.cinematography import attach_clip_camera_setup, read_clip_camera_setup
+    clip = otio.schema.Clip(name="shot")
+    attach_clip_camera_setup(clip, {"camera_id": "arri_alexa35", "focal_length_mm": 35})
+    text = otio.adapters.write_to_string(clip, "otio_json")
+    loaded = otio.adapters.read_from_string(text, "otio_json")
+    assert read_clip_camera_setup(loaded)["focal_length_mm"] == 35
+
+
+def test_camera_model_rejects_invalid_projection():
+    from filmtool.cinematography import CameraModel
+    with pytest.raises(ValueError):
+        CameraModel(36, 24, 50, projection="fisheye")
