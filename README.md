@@ -7,7 +7,10 @@ renderer is pluggable; every stage reports honest capability status.
 
 ## What's implemented
 
-- **OTIO canonical timeline** — clips, gaps, metadata, script-driven timing.
+- **Prompt Playbook Pro and reusable presets** — 28 playbooks, intent-aware rendering cue planning, independently inspectable visual prompt sections, and four validated presets: coastal vérité bloom, architectural daylight, studio product accuracy, and natural landscape morning. Presets are packaged and loadable offline; see [prompt integration](docs/PROMPT_PLAYBOOK_INTEGRATION.md) and [cue planner](docs/RENDERING_CUE_PLANNER.md).
+
+- **Visual Simulation workspace** — six synthetic scenarios, ten camera presets, renderer-neutral material/assembly metadata, deterministic animation tracks, and a desktop 2D schematic with play/pause/reset, speed selection and event timeline. It is not a live hardware twin or 3D/PBR viewport; see [visual simulation](docs/VISUAL_SIMULATION_SCENE_MODEL.md).
+- **Autonomous timed-system fault replay** — deterministic compound-fault priority, elapsed-time sensor/door/reminder guards, 28-compartment simulated inventory transitions, explicit recovery gates and execution report fingerprint. Simulation only; no HIL or physical actuation. See [advanced timed-system replay](docs/AUTONOMOUS_TIMED_SYSTEMS_ADVANCED.md).\n- **OTIO canonical timeline** — clips, gaps, metadata, script-driven timing.
 - **Multi-track rendering** — all video tracks flattened and composited (overlay);
   audio mixed with `amix`.
 - **Basic dissolve transitions** — `SMPTE_Dissolve` → `xfade` + `acrossfade`.
@@ -47,7 +50,7 @@ renderer is pluggable; every stage reports honest capability status.
 
 Language preferences and OpenAI-compatible LLM assistance are opt-in and disabled by default. Local Ollama/LM Studio endpoints and explicitly authorized remote HTTPS endpoints are supported. No media is attached automatically.
 
-The desktop assistant includes filmmaking prompt templates, evaluation records, prompt version history, hygiene checks, five-question diagnostics, defensive patch audits, structured edit-plan validation, preview, explicit apply and undo. See [docs/PROMPT_PLAYBOOK_INTEGRATION.md](docs/PROMPT_PLAYBOOK_INTEGRATION.md) and [docs/LLM_AND_LANGUAGE.md](docs/LLM_AND_LANGUAGE.md).
+The desktop assistant includes 28 filmmaking playbooks, evaluation records, prompt version history, hygiene checks, five-question diagnostics, defensive patch audits, structured edit-plan validation, preview, explicit apply and undo. The catalogue includes a dedicated 3D rendering-vocabulary playbook for selectable materials, lighting, geometry and camera/post cues. See [docs/PROMPT_PLAYBOOK_INTEGRATION.md](docs/PROMPT_PLAYBOOK_INTEGRATION.md) and [docs/LLM_AND_LANGUAGE.md](docs/LLM_AND_LANGUAGE.md).
 
 
 ## Hollywood template discovery
@@ -142,3 +145,9 @@ milestone roadmap (M1–M9), acceptance criteria, and the autonomous-agent maste
 ## License
 
 MIT
+
+
+The Visual Simulation workspace includes a deterministic software 3D preview
+for synthetic assemblies, with selectable camera presets and timeline-driven
+motion. It is an illustrative flat-shaded preview, not a physically based
+renderer or hardware monitor.

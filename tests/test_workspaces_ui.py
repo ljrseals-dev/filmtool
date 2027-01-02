@@ -38,7 +38,7 @@ def test_production_workspace_tabs_and_project_workflows(tmp_path):
         workspace = app.workspace
         workspace.set_project(project)
         root.update_idletasks()
-        assert len(workspace.tabs()) == 7
+        assert len(workspace.tabs()) == 8
         assert any(workspace.tab(tab_id, "text") == "Audio Mixer" for tab_id in workspace.tabs())
         assert workspace.preview_panel is not None
 
@@ -138,6 +138,39 @@ def test_filmtool_branding_and_dark_theme_are_applied(tmp_path):
         assert root.cget("background") == FILMTOOL_COLORS["background"]
         assert app.style.theme_use() == "clam" if "clam" in app.style.theme_names() else True
         assert isinstance(app.workspace, ttk.Notebook)
-        assert len(app.workspace.tabs()) == 7
+        assert len(app.workspace.tabs()) == 8
+    finally:
+        root.destroy()
+
+
+
+def test_visual_simulation_workspace_has_functional_transport_and_scenario_controls():
+    from filmtool_ui.visual_simulation import VisualSimulationPanel
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        panel = VisualSimulationPanel(root)
+        panel.pack()
+        root.update_idletasks()
+        assert panel.scene["scenario"] == "normal_operation"
+        panel.scenario.set("sensor_failure")
+        panel._scenario_changed()
+        assert panel.scene["scenario"] == "sensor_failure"
+        panel.camera.set("top_down")
+        panel._camera_changed()
+        assert panel.scene["camera"]["name"] == "top_down"
+        panel.speed_var.set("2×")
+        panel._speed_changed()
+        assert panel.speed == 2.0
+        panel.toggle_play()
+        assert panel.playing is True
+        panel.pause()
+        assert panel.playing is False
+        panel.position = 3.0
+        panel.reset()
+        assert panel.position == 0.0
+        assert panel.play_button.cget("text") == "Play"
+        panel.destroy()
     finally:
         root.destroy()

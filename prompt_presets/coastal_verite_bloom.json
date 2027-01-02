@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "coastal_verite_bloom",
+  "display_name": "Coastal Vérité Bloom",
+  "template_id": "coastal-verite-bloom",
+  "intent": "Cinema-vérité coastal documentary still; handheld 35mm snapshot character, off-center composition, gentle halation and shallow depth of field.",
+  "positive_prompt": "Cinema verite documentary photograph, handheld 35mm, off-center rule-of-thirds composition, subject and soda cart on left third, open beach/sea/haze filling right negative space, candid mid-action gesture, natural midday coastal light, gentle halation and light bloom, shallow depth of field with soft falloff, slight film grain, imperfect snapshot framing, subtle motion in background beachgoers, muted sun-bleached color, authentic street-vendor atmosphere, no centered portrait staging",
+  "negative_prompt": "centered composition, studio portrait, beauty shot, perfect symmetry, posed model, clean commercial lighting, heavy bokeh, artificial HDR, plastic skin, over-sharpened, symmetrical umbrella frame, static catalog photo, glamour retouching, oversaturated colors",
+  "camera_optics": {
+    "lens": "35mm",
+    "aperture": "f/2.8-f/4",
+    "shutter_speed": "1/125s",
+    "iso": 400,
+    "stabilization": "handheld",
+    "camera_angle": "slight tilt",
+    "diffusion_filter": "Pro-Mist 1/4",
+    "film_reference": "Kodak Portra 400 daylight palette",
+    "grain": "fine"
+  },
+  "composition": {
+    "method": "off-center rule of thirds",
+    "subject_placement": "left third",
+    "negative_space": "open beach, sea and haze on right",
+    "behavior": "candid mid-action; imperfect snapshot framing",
+    "centered_portrait_bias": "low or disabled"
+  },
+  "look_controls": {
+    "style_strength": {
+      "min": 0.65,
+      "max": 0.8
+    },
+    "composition_off_center": "high",
+    "centered_portrait_bias": "low_or_disabled",
+    "bloom_halation": {
+      "min": 0.35,
+      "max": 0.5
+    },
+    "depth_of_field": {
+      "min": 0.5,
+      "max": 0.65
+    },
+    "film_grain": {
+      "min": 0.2,
+      "max": 0.3
+    },
+    "verite_candid": "high"
+  },
+  "control_mapping": "Slider values are advisory normalized targets. Map only to controls the selected provider actually exposes; report unsupported controls rather than silently substituting.",
+  "reference_image_policy": "The source photograph is a user-supplied visual reference. Do not copy it into the repository, infer identity/location, or claim its camera metadata is verified.",
+  "execution_boundary": {
+    "generate": false,
+    "edit": false,
+    "render": false,
+    "export": false,
+    "upload": false,
+    "delete": false,
+    "overwrite": false,
+    "requires_explicit_user_approval": true
+  },
+  "provenance": "User-supplied photo-style specification and reference image; adapted as a declarative Filmtool preset."
+}

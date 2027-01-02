@@ -1,6 +1,20 @@
 # Changelog
 
-## 0.12.0 (unreleased)
+## 0.12.0 (unreleased)\n\n- Added an advanced offline timed-system replay for compound faults, ordered reminder guards, 60-second sensor TTL, 120-second door-open timeout, 300-second reminder escalation, and explicit 28-compartment verify/access/reconcile states. Added compound-fault fixture and regression tests. No hardware, medication dispensing, or HIL validation is implemented.\n\n- Replaced the Visual Simulation tab's 2D-only schematic with a deterministic software 3D preview: projected and depth-sorted assembly polygons, flat-shaded lighting, animated compartment disc, access lid, scenario beacon and camera-specific framing. Added dependency-free renderer regression tests. This remains an illustrative preview, not physically based rendering or hardware monitoring.\n
+
+- Added a deterministic renderer-neutral visual simulation scene model with six synthetic scenarios, ten camera presets, illustrative material/assembly metadata, animation sampling and a pure playback clock. Added scenario, camera, playback and safety-boundary regression tests. This is not a live hardware connection, interactive renderer or generated visual output.
+- Added a desktop Visual Simulation tab with a 2D device schematic, scenario/camera selection, play/pause/reset, playback speed and synthetic event timeline. Added UI transport and scenario-control regression coverage; this is not a 3D renderer or hardware monitor.
+
+
+- Added the `coastal_verite_bloom` documentary-photo preset and registered `coastal-verite-bloom` playbook, including the supplied positive/negative prompts, 35mm optics, off-center composition, advisory slider ranges, offline fixture and execution-boundary regression test. The reference image is not copied into the repository; provider controls remain capability-checked and media execution remains opt-in.
+
+- Added a renderer-aware 3D rendering-vocabulary playbook covering materials, lighting, geometry, and camera/post cues, with an offline evaluation fixture and Unreal Engine terminology/compatibility documentation. Added a seven-concept Unreal compatibility guide and eight separate semantic relevance scenarios (industrial control panel, character close-up, science-fiction environment, product visualization, documentary photography, coastal vérité, architecture, and natural landscape). Added a deterministic cue planner with eight visual-intent profiles, per-cue relevance rationale, selected/rejected/conditional recommendations, capability warnings, contradiction suppression, and inspectable prompt sections. Cue selection is selective and advisory; no renderer execution is added.
+
+- Added a declarative procedural-material design playbook and strict, deterministic, non-executing PBR material-plan validation; no renderer or export execution is introduced.
+- Added a strict local prompt-preset loader and three additional distinct presets for architectural daylight, studio product accuracy, and natural landscape morning. Packaged preset resources are validated in a clean wheel-install CI smoke test; all preset execution flags remain disabled and explicit approval remains required.
+
+- Expanded Filmtool's existing Prompt Playbook Pro catalogue from 13 to 25 independently authored filmmaking playbooks, covering production planning, shot design, asset management, multicamera editing, color pipelines, VFX, compositing, animation, FFmpeg workflows, media analysis, and delivery QA.
+- Added deterministic offline fixtures and catalog-wide construction/contract tests for all 25 playbooks.
 
 - Added a validated OTIO-persisted mixer state model for channel strips, sends, routing DAGs, constant-power pan, mute/solo/solo-safe, and frame-addressed automation lanes.
 - Added deterministic routing feedback-loop rejection and metadata round-trip tests. This is the mixer control/state foundation only; it is not yet wired into FFmpeg audio rendering or the desktop console.

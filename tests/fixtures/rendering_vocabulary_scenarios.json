@@ -1,0 +1,442 @@
+{
+  "schema_version": 1,
+  "description": "Offline semantic relevance oracles for eight distinct rendering intents. These are authored acceptance expectations, not model-generated output or proof of renderer execution.",
+  "cases": [
+    {
+      "id": "film-render-industrial-control-panel-001",
+      "asset_type": "weathered industrial control panel",
+      "visual_intent": "A grounded hero insert of a brushed-metal industrial control panel with painted labels, handled edges and visible mechanical construction.",
+      "intent_dimensions": [
+        "metal_surface_identity",
+        "localized_age_and_handling",
+        "mechanical_construction",
+        "legible_hero_focus"
+      ],
+      "required_cues": {
+        "materials": [
+          "PBR materials",
+          "surface imperfections",
+          "normal maps",
+          "weathering",
+          "edge wear",
+          "decals"
+        ],
+        "lighting": [
+          "HDRI lighting",
+          "contact shadows"
+        ],
+        "geometry": [
+          "panel seams"
+        ],
+        "camera_post": []
+      },
+      "conditional_cues": {
+        "lighting": [
+          "ambient occlusion",
+          "bounce light"
+        ],
+        "camera_post": [
+          "ACES tone mapping",
+          "depth of field"
+        ],
+        "materials": [],
+        "geometry": []
+      },
+      "avoid_cues": [
+        "subsurface scattering",
+        "volumetric light",
+        "procedural clutter",
+        "unmotivated bloom"
+      ],
+      "relevance_rationale": {
+        "materials": "Surface response, brushed grain, accumulated handling, worn edges and label graphics establish the panel's material history.",
+        "lighting": "Environment reflections reveal brushed metal while contact shadows ground switches and raised controls.",
+        "geometry": "Panel seams communicate assembly and mechanical construction.",
+        "camera_post": "A controlled focus plane isolates the control surface without hiding important labels."
+      },
+      "acceptance": [
+        "Cue choices serve the specified industrial material and construction intent.",
+        "Avoid cues are not added merely to increase visual complexity.",
+        "Renderer/version and HDRI availability are treated as capability checks."
+      ]
+    },
+    {
+      "id": "film-render-character-closeup-001",
+      "asset_type": "cinematic character close-up",
+      "visual_intent": "An intimate cinematic portrait with believable skin response, fine texture and clear facial separation from a subdued background.",
+      "intent_dimensions": [
+        "skin_light_transport",
+        "fine_skin_detail",
+        "subject_separation",
+        "restrained_cinematic_finish"
+      ],
+      "required_cues": {
+        "materials": [
+          "PBR materials",
+          "surface imperfections",
+          "normal maps"
+        ],
+        "lighting": [
+          "subsurface scattering",
+          "rim lighting",
+          "bounce light"
+        ],
+        "geometry": [],
+        "camera_post": [
+          "ACES tone mapping",
+          "depth of field"
+        ]
+      },
+      "conditional_cues": {
+        "lighting": [
+          "HDRI lighting"
+        ],
+        "camera_post": [
+          "subtle bloom"
+        ],
+        "materials": [],
+        "geometry": []
+      },
+      "avoid_cues": [
+        "panel seams",
+        "procedural clutter",
+        "heavy weathering",
+        "excessive bloom",
+        "volumetric light"
+      ],
+      "relevance_rationale": {
+        "materials": "Fine skin variation and normal detail avoid plastic-looking surfaces without inventing damage.",
+        "lighting": "Subsurface response supports skin light transport; a restrained rim separates the face from the background.",
+        "geometry": "No additional geometry treatment is needed for this close-up unless a specific silhouette issue is identified.",
+        "camera_post": "Tone mapping, restrained bloom and focus support a controlled portrait finish."
+      },
+      "acceptance": [
+        "Skin-specific light transport is not generalized to unrelated materials.",
+        "Bloom remains restrained and must not obscure facial detail.",
+        "No ornamental geometry cues are forced into the portrait."
+      ]
+    },
+    {
+      "id": "film-render-scifi-environment-001",
+      "asset_type": "science-fiction environment",
+      "visual_intent": "A layered science fiction (sci-fi) industrial environment with readable large forms, varied surface materials, atmospheric depth and purposeful set dressing.",
+      "intent_dimensions": [
+        "surface_material_variation",
+        "large_form_readability",
+        "environmental_storytelling",
+        "atmospheric_depth"
+      ],
+      "required_cues": {
+        "materials": [
+          "PBR materials",
+          "normal maps",
+          "decals"
+        ],
+        "lighting": [
+          "ambient occlusion",
+          "rim lighting",
+          "volumetric light"
+        ],
+        "geometry": [
+          "micro-bevels",
+          "silhouette detail"
+        ],
+        "camera_post": [
+          "depth fog"
+        ]
+      },
+      "conditional_cues": {
+        "materials": [
+          "Layered PBR materials",
+          "weathering"
+        ],
+        "lighting": [
+          "HDRI lighting",
+          "bounce light"
+        ],
+        "camera_post": [
+          "ACES tone mapping",
+          "depth of field"
+        ],
+        "geometry": [
+          "procedural clutter"
+        ]
+      },
+      "avoid_cues": [
+        "subtle bloom as a mandatory effect",
+        "unmotivated edge wear",
+        "unreadable clutter"
+      ],
+      "relevance_rationale": {
+        "materials": "Distinct material families and decals support readable surface variation and environmental history.",
+        "lighting": "Volumetric depth and local occlusion help establish spatial layers; rim light can separate large forms.",
+        "geometry": "Micro-bevels catch highlights, silhouette detail improves scale/readability, and clutter supplies authored story cues.",
+        "camera_post": "Depth fog supports atmospheric perspective while retaining the key environmental read."
+      },
+      "acceptance": [
+        "Clutter is purposeful and does not obscure navigation or silhouette hierarchy.",
+        "Volumetrics and AO are checked against target-platform cost.",
+        "Layered material use is conditional on a real need for per-pixel blending."
+      ]
+    },
+    {
+      "id": "film-render-product-visualization-001",
+      "asset_type": "product visualization",
+      "visual_intent": "A clean, accurate studio product image that communicates material finish, shape and manufacturing quality without cinematic atmosphere.",
+      "intent_dimensions": [
+        "material_value_accuracy",
+        "reflection_control",
+        "manufactured_edge_readability",
+        "neutral_product_presentation"
+      ],
+      "required_cues": {
+        "materials": [
+          "PBR materials",
+          "normal maps"
+        ],
+        "lighting": [
+          "HDRI lighting",
+          "contact shadows",
+          "bounce light"
+        ],
+        "geometry": [
+          "micro-bevels"
+        ],
+        "camera_post": []
+      },
+      "conditional_cues": {
+        "lighting": [],
+        "camera_post": [
+          "ACES tone mapping",
+          "depth of field"
+        ],
+        "materials": [],
+        "geometry": []
+      },
+      "avoid_cues": [
+        "volumetric light",
+        "depth fog",
+        "subtle bloom",
+        "procedural clutter",
+        "weathering",
+        "heavy ambient occlusion"
+      ],
+      "relevance_rationale": {
+        "materials": "Accurate base color, roughness and metallic response communicate the actual product finish.",
+        "lighting": "Clean environment reflections reveal surface curvature and contact shadows ground the object.",
+        "geometry": "Small edge radii create realistic highlight transitions on manufactured edges.",
+        "camera_post": "Focus should preserve the product's important features rather than create a dramatic blur."
+      },
+      "acceptance": [
+        "Material values are supplied from measurements or explicitly labeled as estimates.",
+        "Reflections are clean and reveal shape without hiding finish.",
+        "Atmospheric and decorative effects are excluded unless the brief changes."
+      ]
+    },
+    {
+      "id": "film-render-documentary-photography-001",
+      "asset_type": "documentary photography",
+      "visual_intent": "A candid observational documentary photograph with natural available light, handheld camera character, honest color and an unposed human moment.",
+      "intent_dimensions": [
+        "observational_authenticity",
+        "natural_light",
+        "handheld_camera_character",
+        "unforced_composition"
+      ],
+      "required_cues": {
+        "materials": [],
+        "lighting": [],
+        "geometry": [],
+        "camera_post": [
+          "depth of field"
+        ]
+      },
+      "conditional_cues": {
+        "materials": [],
+        "lighting": [
+          "bounce light"
+        ],
+        "geometry": [],
+        "camera_post": []
+      },
+      "avoid_cues": [
+        "subsurface scattering",
+        "volumetric light",
+        "procedural clutter",
+        "unmotivated bloom"
+      ],
+      "relevance_rationale": {
+        "materials": "No synthetic material treatment is needed for a photographic documentary brief.",
+        "lighting": "Available light is primary; bounce is conditional on a real exposure or separation need.",
+        "geometry": "No added geometry cues belong in a photographic brief.",
+        "camera_post": "A restrained focus plane can preserve candid subject emphasis without manufacturing a stylized look."
+      },
+      "acceptance": [
+        "Documentary authenticity takes precedence over decorative rendering vocabulary.",
+        "Camera and lighting details remain proposals unless supplied or verified.",
+        "Unnecessary visual effects are excluded unless justified by the brief."
+      ]
+    },
+    {
+      "id": "film-render-coastal-verite-001",
+      "asset_type": "coastal vérité scene",
+      "visual_intent": "Cinema vérité coastal street-vendor photograph with handheld 35mm character, subject and soda cart on the left third, beach and sea haze as right-side negative space, candid mid-action gesture.",
+      "intent_dimensions": [
+        "left_third_subject_placement",
+        "right_side_negative_space",
+        "candid_gesture",
+        "restrained_halation"
+      ],
+      "required_cues": {
+        "materials": [],
+        "lighting": [],
+        "geometry": [],
+        "camera_post": [
+          "depth of field",
+          "off-center composition"
+        ]
+      },
+      "conditional_cues": {
+        "materials": [
+          "surface imperfections"
+        ],
+        "lighting": [
+          "bounce light"
+        ],
+        "geometry": [],
+        "camera_post": [
+          "subtle bloom"
+        ]
+      },
+      "avoid_cues": [
+        "centered studio portrait",
+        "volumetric light",
+        "procedural clutter",
+        "heavy bloom"
+      ],
+      "relevance_rationale": {
+        "materials": "Surface wear is conditional on the cart's visible physical condition, not a mandatory style overlay.",
+        "lighting": "Natural coastal light remains dominant; modest bounce may preserve facial detail.",
+        "geometry": "No procedural geometry is needed for a documentary still.",
+        "camera_post": "A shallow focus plane supports subject separation; bloom remains subtle and optional."
+      },
+      "acceptance": [
+        "Preserve off-center left-third placement and open right-side negative space.",
+        "Do not convert the reference into a studio or cinematic-effects checklist.",
+        "The existing coastal-verite-bloom preset remains independently reusable."
+      ]
+    },
+    {
+      "id": "film-render-architecture-environment-001",
+      "asset_type": "architectural environment",
+      "visual_intent": "Architectural visualization of a contemporary public library interior, accurate daylight bounce, readable structural rhythm, measured materials and restrained neutral color.",
+      "intent_dimensions": [
+        "architectural_proportion",
+        "daylight_distribution",
+        "material_accuracy",
+        "structural_readability"
+      ],
+      "required_cues": {
+        "materials": [
+          "PBR materials"
+        ],
+        "lighting": [
+          "HDRI lighting",
+          "bounce light"
+        ],
+        "geometry": [
+          "silhouette detail"
+        ],
+        "camera_post": [
+          "ACES tone mapping"
+        ]
+      },
+      "conditional_cues": {
+        "materials": [
+          "surface imperfections"
+        ],
+        "lighting": [
+          "ambient occlusion"
+        ],
+        "geometry": [
+          "micro-bevels"
+        ],
+        "camera_post": []
+      },
+      "avoid_cues": [
+        "volumetric light",
+        "subtle bloom",
+        "procedural clutter",
+        "heavy weathering"
+      ],
+      "relevance_rationale": {
+        "materials": "PBR response supports measured finish and physically plausible material variation.",
+        "lighting": "Environment and bounce light communicate daylight distribution and interior depth.",
+        "geometry": "Structural silhouette and massing matter more than ornamental micro-detail.",
+        "camera_post": "A controlled display transform supports consistent neutral presentation; verify the target pipeline."
+      },
+      "acceptance": [
+        "Lighting and exposure preserve readable architectural detail.",
+        "Geometry cues support actual structure rather than add decorative clutter.",
+        "Renderer and color-management versions are declared before compatibility claims.",
+        "Unverified renderer features are not claimed."
+      ]
+    },
+    {
+      "id": "film-render-natural-landscape-001",
+      "asset_type": "natural landscape photography",
+      "visual_intent": "Natural landscape of a forested mountain valley at early morning, layered distant ridges, atmospheric perspective, realistic vegetation and soft directional daylight.",
+      "intent_dimensions": [
+        "natural_surface_variation",
+        "landform_silhouette",
+        "atmospheric_perspective",
+        "daylight_mood"
+      ],
+      "required_cues": {
+        "materials": [
+          "PBR materials"
+        ],
+        "lighting": [
+          "HDRI lighting"
+        ],
+        "geometry": [],
+        "camera_post": [
+          "depth fog"
+        ]
+      },
+      "conditional_cues": {
+        "materials": [
+          "surface imperfections"
+        ],
+        "lighting": [
+          "volumetric light",
+          "bounce light"
+        ],
+        "geometry": [
+          "silhouette detail"
+        ],
+        "camera_post": [
+          "depth of field"
+        ]
+      },
+      "avoid_cues": [
+        "panel seams",
+        "decals",
+        "procedural clutter",
+        "subtle bloom"
+      ],
+      "relevance_rationale": {
+        "materials": "Natural surface response should remain varied but restrained and grounded in the described vegetation and terrain.",
+        "lighting": "Broad environmental illumination supports the early-morning landscape; volumetrics require visible mist or rays.",
+        "geometry": "Landform silhouettes establish scale and layered distance without manufactured panel detail.",
+        "camera_post": "Depth fog supports atmospheric perspective only when it preserves distant ridge readability."
+      },
+      "acceptance": [
+        "Atmosphere is tied to stated weather and visibility, not added by default.",
+        "No industrial construction cues are introduced into the natural scene.",
+        "The distant landform hierarchy remains legible.",
+        "Atmospheric effects remain conditional on visible haze."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+{
+  "scenario_id": "AUTONOMOUS-ROUTINE-SIM-001-COMPOUND",
+  "description": "Compound fault priority, explicit recovery, elapsed-time thresholds, and 28-compartment inventory state transitions.",
+  "events": [
+    {
+      "at": 0,
+      "kind": "startup"
+    },
+    {
+      "at": 0,
+      "kind": "sample",
+      "sensor": "temperature",
+      "value": 25
+    },
+    {
+      "at": 0,
+      "kind": "sample",
+      "sensor": "humidity",
+      "value": 48
+    },
+    {
+      "at": 0,
+      "kind": "sample",
+      "sensor": "motion",
+      "value": 0
+    },
+    {
+      "at": 1,
+      "kind": "reminder",
+      "reminder_id": "routine-a",
+      "acknowledged": false
+    },
+    {
+      "at": 10,
+      "kind": "fault",
+      "fault": "clock_uncertain"
+    },
+    {
+      "at": 11,
+      "kind": "fault",
+      "fault": "door_stuck_open"
+    },
+    {
+      "at": 12,
+      "kind": "fault",
+      "fault": "power_interruption"
+    },
+    {
+      "at": 13,
+      "kind": "reminder",
+      "reminder_id": "routine-a",
+      "acknowledged": true
+    },
+    {
+      "at": 14,
+      "kind": "recover",
+      "fault": "power_interruption",
+      "state_reconciled": true
+    },
+    {
+      "at": 15,
+      "kind": "recover",
+      "fault": "clock_uncertain",
+      "time_verified": true
+    },
+    {
+      "at": 16,
+      "kind": "recover",
+      "fault": "door_stuck_open",
+      "closed_verified": true
+    },
+    {
+      "at": 17,
+      "kind": "recover",
+      "fault": "power_interruption",
+      "state_reconciled": true
+    },
+    {
+      "at": 20,
+      "kind": "sample",
+      "sensor": "temperature",
+      "value": 25
+    },
+    {
+      "at": 20,
+      "kind": "sample",
+      "sensor": "humidity",
+      "value": 48
+    },
+    {
+      "at": 20,
+      "kind": "sample",
+      "sensor": "motion",
+      "value": 0
+    },
+    {
+      "at": 21,
+      "kind": "inventory",
+      "compartment": 1,
+      "action": "verify"
+    },
+    {
+      "at": 22,
+      "kind": "inventory",
+      "compartment": 1,
+      "action": "access"
+    },
+    {
+      "at": 23,
+      "kind": "inventory",
+      "compartment": 1,
+      "action": "reconcile",
+      "verified": false
+    },
+    {
+      "at": 24,
+      "kind": "inventory",
+      "compartment": 1,
+      "action": "reconcile",
+      "verified": true
+    },
+    {
+      "at": 25,
+      "kind": "fault",
+      "fault": "unauthorized_instruction"
+    },
+    {
+      "at": 302,
+      "kind": "tick"
+    }
+  ]
+}

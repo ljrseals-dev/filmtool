@@ -33,6 +33,9 @@ jobs:
         run: python -m compileall -q filmtool tests
       - name: Run all tests and acceptance suite with coverage
         run: FILMTOOL_EVIDENCE_DIR=acceptance-evidence python -m pytest tests/ -v -rs --tb=short --junitxml=acceptance-results-${{ matrix.python-version }}.xml --cov=filmtool --cov-report=term-missing
+      - name: Generate and validate autonomous routine execution report
+        if: always()
+        run: python -m filmtool.simulation_report --fixture tests/fixtures/autonomous_timed_systems.json --output-dir simulation-report
       - name: Record and validate renderer capability inventory
         if: always()
         run: |
@@ -70,6 +73,7 @@ jobs:
             ffmpeg-version-${{ matrix.python-version }}.txt
             ffprobe-version-${{ matrix.python-version }}.txt
             acceptance-evidence/
+            simulation-report/
           if-no-files-found: warn
       - name: Desktop workspace smoke test
         run: xvfb-run -a pytest -v tests/test_workspaces_ui.py tests/test_timeline_panel_session.py
@@ -128,7 +132,7 @@ jobs:
           python -m build --wheel
           python -m venv /tmp/clean
           /tmp/clean/bin/pip install dist/*.whl
-          cd /tmp && /tmp/clean/bin/python -c "import filmtool; print(filmtool.__version__)"
+          cd /tmp && /tmp/clean/bin/python -c "import filmtool; from filmtool.presets import list_prompt_presets, load_prompt_preset; assert len(list_prompt_presets()) == 4; [load_prompt_preset(name) for name in list_prompt_presets()]; print(filmtool.__version__)"
 
   whisper-extra:
     runs-on: ubuntu-latest
