@@ -7,9 +7,7 @@ name = "filmtool"
 version = "0.11.0"
 description = "Agnostic, local-first filmmaking toolkit"
 requires-python = ">=3.10"
-dependencies = [
-    "opentimelineio>=0.15",
-]
+dependencies = ["opentimelineio>=0.15"]
 readme = "README.md"
 license = {text = "MIT"}
 authors = [{name = "ljrseals-dev"}]
@@ -29,6 +27,7 @@ classifiers = [
 whisper = ["faster-whisper>=1.0"]
 interchange = ["otio-fcpx-xml-adapter", "otio-cmx3600-adapter"]
 materials = ["Pillow>=9"]
+reconstruction = ["Pillow>=9"]
 dev = ["pytest>=7", "otio-fcpx-xml-adapter", "otio-cmx3600-adapter"]
 
 [project.scripts]
