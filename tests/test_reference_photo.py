@@ -122,3 +122,33 @@ def test_transparent_black_pixels_do_not_become_silhouette(tmp_path):
     output = workspace.trace_silhouette(entry["id"], "vectors/empty.svg")
     svg = output.read_text(encoding="utf-8")
     assert 'd=""' in svg
+
+
+def test_canvas_composites_transformed_reference_without_mutating_source(tmp_path):
+    image_module = pytest.importorskip("PIL.Image")
+    source = tmp_path / "layer.png"
+    image_module.new("RGBA", (8, 8), (240, 20, 10, 255)).save(source)
+    project = tmp_path / "project"
+    workspace = ReferencePhotoWorkspace(project)
+    entry = workspace.import_photo(source)
+    workspace.update_transform(entry["id"], x=2, y=1, scale=2, opacity=0.5, crop=[0.5, 0, 0.5, 1])
+    original = source.read_bytes()
+    output = workspace.render_canvas("previews/board.png", width=32, height=24)
+    with image_module.open(output) as rendered:
+        assert rendered.mode == "RGBA"
+        assert rendered.getpixel((5, 3))[0] > 200
+        assert 120 <= rendered.getpixel((5, 3))[3] <= 136
+        assert rendered.getpixel((1, 1))[3] == 0
+    assert source.read_bytes() == original
+    assert (project / entry["stored_path"]).read_bytes() == original
+    with pytest.raises(FileExistsError):
+        workspace.render_canvas("previews/board.png", width=32, height=24)
+
+
+def test_canvas_rejects_invalid_dimensions_and_background(tmp_path):
+    pytest.importorskip("PIL.Image")
+    workspace = ReferencePhotoWorkspace(tmp_path / "project")
+    with pytest.raises(ValueError):
+        workspace.render_canvas("board.png", width=0, height=20)
+    with pytest.raises(ValueError):
+        workspace.render_canvas("board.png", width=20, height=20, background=(0, 0, 0, 999))
