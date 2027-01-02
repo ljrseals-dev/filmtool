@@ -256,6 +256,93 @@ class ReferencePhotoWorkspace:
                    f'd="{"".join(commands)}"/></svg>')
         return self.create_svg_annotation(reference_id, svg, destination)
 
+    def render_canvas(self, destination: str | Path, *, width: int, height: int,
+                      reference_ids: list[str] | None = None,
+                      background: tuple[int, int, int, int] = (0, 0, 0, 0)) -> Path:
+        """Composite transformed reference photos into a PNG preview.
+
+        x/y are canvas-space top-left coordinates in pixels. Scale is relative
+        to the source crop; rotation is clockwise in degrees. Originals and
+        manifest transforms are not modified. Rendering requires Pillow.
+        """
+        if type(width) is not int or type(height) is not int or not (1 <= width <= 8192 and 1 <= height <= 8192):
+            raise ValueError("canvas dimensions must be integers from 1 to 8192")
+        if width * height > MAX_IMAGE_PIXELS:
+            raise ValueError("canvas exceeds the pixel safety limit")
+        if (not isinstance(background, tuple) or len(background) != 4 or
+                any(type(channel) is not int or not 0 <= channel <= 255 for channel in background)):
+            raise ValueError("background must be an RGBA tuple of four byte values")
+        try:
+            from PIL import Image
+        except ImportError as exc:
+            raise RuntimeError("canvas rendering requires the optional 'materials' extra (Pillow)") from exc
+        manifest = self._load()["references"]
+        selected = list(manifest) if reference_ids is None else list(reference_ids)
+        if len(selected) > 256 or len(set(selected)) != len(selected):
+            raise ValueError("canvas accepts at most 256 unique reference IDs")
+        canvas = Image.new("RGBA", (width, height), background)
+        for reference_id in selected:
+            entry = manifest.get(reference_id)
+            if not isinstance(entry, dict):
+                raise KeyError(reference_id)
+            transform = entry.get("transform")
+            if not isinstance(transform, dict):
+                raise ValueError("reference transform metadata is malformed")
+            image_path = self._stored_photo_path(reference_id)
+            with _open_validated_image(image_path) as source:
+                layer = source.convert("RGBA")
+            crop = transform.get("crop")
+            if crop is not None:
+                if (not isinstance(crop, list) or len(crop) != 4 or
+                        any(type(v) not in (int, float) or not math.isfinite(v) for v in crop)):
+                    raise ValueError("reference crop metadata is malformed")
+                cx, cy, cw, ch = crop
+                if cx < 0 or cy < 0 or cw <= 0 or ch <= 0 or cx + cw > 1 or cy + ch > 1:
+                    raise ValueError("reference crop metadata is outside normalized bounds")
+                left, top = round(cx * layer.width), round(cy * layer.height)
+                right, bottom = round((cx + cw) * layer.width), round((cy + ch) * layer.height)
+                layer = layer.crop((left, top, max(left + 1, right), max(top + 1, bottom)))
+            scale = transform.get("scale", 1.0)
+            opacity = transform.get("opacity", 1.0)
+            rotation = transform.get("rotation_degrees", 0.0)
+            x, y = transform.get("x", 0.0), transform.get("y", 0.0)
+            values = (scale, opacity, rotation, x, y)
+            if any(type(v) not in (int, float) or not math.isfinite(v) for v in values):
+                raise ValueError("reference transform contains non-finite values")
+            if not 0.001 <= scale <= 1000 or not 0 <= opacity <= 1:
+                raise ValueError("reference scale or opacity is outside supported bounds")
+            new_width, new_height = max(1, round(layer.width * scale)), max(1, round(layer.height * scale))
+            if new_width * new_height > MAX_IMAGE_PIXELS:
+                raise ValueError("transformed reference exceeds the pixel safety limit")
+            if (new_width, new_height) != layer.size:
+                layer = layer.resize((new_width, new_height), Image.Resampling.LANCZOS)
+            if rotation % 360:
+                layer = layer.rotate(-rotation, resample=Image.Resampling.BICUBIC, expand=True)
+            if opacity < 1:
+                alpha = layer.getchannel("A").point(lambda value: round(value * opacity))
+                layer.putalpha(alpha)
+            canvas.alpha_composite(layer, dest=(round(x), round(y)))
+        target = Path(destination)
+        if target.is_absolute() or ".." in target.parts or target.suffix.lower() != ".png":
+            raise ValueError("canvas output must be a project-relative .png path")
+        output = (self.root / target).resolve()
+        if not output.is_relative_to(self.root) or output == self.root:
+            raise ValueError("canvas output escapes project root")
+        if output.exists() or output.is_symlink():
+            raise FileExistsError(output)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        if not output.parent.resolve().is_relative_to(self.root):
+            raise ValueError("canvas output parent escapes project root")
+        temporary = output.with_name(f".{output.name}.tmp")
+        if temporary.exists() or temporary.is_symlink():
+            raise FileExistsError(temporary)
+        try:
+            canvas.save(temporary, format="PNG", optimize=False)
+            os.replace(temporary, output)
+        except Exception:
+            temporary.unlink(missing_ok=True)
+            raise
+        return output
     def list_references(self) -> list[dict[str, Any]]:
         return [dict(item) for item in self._load()["references"].values()]
 
