@@ -292,7 +292,8 @@
         "lighting": [],
         "geometry": [],
         "camera_post": [
-          "depth of field"
+          "depth of field",
+          "off-center composition"
         ]
       },
       "conditional_cues": {
