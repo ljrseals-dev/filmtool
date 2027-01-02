@@ -18,9 +18,9 @@ def test_catalog_has_all_filmmaking_workflows_and_required_metadata():
         assert template.version and template.provenance and template.limitations
 
 
-def test_catalog_contains_exactly_27_independently_buildable_playbooks():
+def test_catalog_contains_exactly_28_independently_buildable_playbooks():
     assert len(TEMPLATES) == 28
-    assert len({template.id for template in TEMPLATES}) == 27
+    assert len({template.id for template in TEMPLATES}) == 28
     for template in TEMPLATES:
         values = {key: "fixture input" for key in template.required_inputs}
         prompt = template.build(values)
