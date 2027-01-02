@@ -144,3 +144,6 @@ milestone roadmap (M1–M9), acceptance criteria, and the autonomous-agent maste
 ## License
 
 MIT
+
+
+Explorer media browser: searchable list and selectable thumbnail grid, type filters, availability and checksum indicators, file-size display, and a selected-asset inspector. Integrity metadata establishes byte identity only, not source authenticity.
