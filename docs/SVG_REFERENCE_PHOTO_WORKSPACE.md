@@ -61,3 +61,22 @@ alpha handling, bounded imports,
 SVG active-content rejection, transparent-pixel silhouette handling and
 project-relative annotation paths. GitHub Actions is the authoritative CI
 record; local test execution must be reported separately.
+
+## Python API
+
+```python
+from filmtool import ReferencePhotoWorkspace
+
+workspace = ReferencePhotoWorkspace("./my-film")
+photo = workspace.import_photo("./stills/location-reference.jpg", label="Coastal location")
+workspace.update_transform(photo["id"], x=120, y=80, scale=0.75, opacity=0.9)
+preview = workspace.render_canvas(
+    "previews/location-board.png", width=1920, height=1080,
+    background=(24, 24, 28, 255),
+)
+```
+
+Install the optional image dependency with `pip install -e '.[materials]'`.
+The renderer exports PNG only, refuses to overwrite existing files, and clips
+layers to the canvas bounds. Coordinates are pixel-based; negative positions
+are allowed for intentional off-canvas placement.
