@@ -390,6 +390,25 @@
         "no rendering or export execution"
       ],
       "category": "procedural-material"
+    },
+    {
+      "id": "film-render-vocabulary-001",
+      "template_id": "rendering-vocabulary",
+      "inputs": {
+        "visual_intent": "Create a grounded cinematic close-up of a weathered industrial control panel.",
+        "asset_or_shot": "Hero insert, medium close-up, brushed metal housing and painted controls.",
+        "renderer_target": "Unreal Engine; exact engine version and project feature configuration must be confirmed.",
+        "preferred_categories": ["materials", "lighting", "geometry", "camera_post"],
+        "avoid_cues": ["unmotivated bloom", "excessive volumetrics", "generic photorealistic-only wording"],
+        "available_features": ["PBR materials", "normal maps", "HDRI lighting", "depth of field"]
+      },
+      "expected_properties": [
+        "selective material, lighting, geometry and camera/post cues",
+        "cue rationale tied to the visual intent",
+        "renderer capability and version checks",
+        "no unsupported renderer claims or execution"
+      ],
+      "category": "rendering-vocabulary"
     }
   ]
 }
