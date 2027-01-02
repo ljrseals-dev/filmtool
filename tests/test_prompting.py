@@ -205,3 +205,9 @@ def test_visual_playbooks_have_specific_positive_negative_and_compatibility_guid
     assert any("left third" in item for item in coastal.composition_guidance)
     assert any("right side" in item for item in coastal.composition_guidance)
     assert any("subtle" in item for item in coastal.lighting_guidance)
+    render_prompt = rendering.build({"visual_intent": "industrial control panel"})
+    coastal_prompt = coastal.build({"visual_intent": "coastal documentary still"})
+    assert "PBR materials" in render_prompt
+    assert "renderer_compatibility" in render_prompt
+    assert "handheld 35mm" in coastal_prompt
+    assert "left-third subject" in coastal_prompt
