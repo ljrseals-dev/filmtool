@@ -136,6 +136,27 @@ def test_production_workspace_tabs_and_project_workflows(tmp_path):
         root.destroy()
 
 
+def test_media_explorer_thumbnail_preview_fallbacks(tmp_path):
+    from filmtool_ui.workspaces import MediaPanel
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        project = Project.create(tmp_path / "thumbnail-inspector")
+        panel = MediaPanel(root)
+        panel.set_project(project)
+        panel._show_thumbnail({})
+        assert panel.preview.cget("text") == "No preview generated"
+
+        panel._show_thumbnail({"thumbnail_path": ".filmtool/thumbnails/not-created.jpg"})
+        assert panel.preview.cget("text") == "Preview file missing"
+
+        panel._show_thumbnail({"thumbnail_path": "../outside.jpg"})
+        assert panel.preview.cget("text") == "Preview file missing"
+    finally:
+        root.destroy()
+
+
 def test_template_discovery_gallery_is_available_and_read_only(tmp_path):
     from filmtool.template_discovery import TemplateRecord
 
