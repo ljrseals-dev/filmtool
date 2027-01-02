@@ -191,3 +191,27 @@ def test_synthetic_and_non_synthetic_evidence_cannot_be_mixed(tmp_path):
                        capture_source="sensor", captured_at="2027-01-02T00:01:00Z",
                        synthetic=False)
     assert ledger.verify()["verified_records"] == before
+
+def test_ed25519_checkpoint_signature_and_tamper_detection():
+    pytest.importorskip("cryptography")
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from filmtool.biometrics.signing import Ed25519CheckpointSigner, verify_checkpoint
+
+    seed = bytes(range(32))
+    private = Ed25519PrivateKey.from_private_bytes(seed)
+    public = private.public_key().public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    )
+    ledger = EvidenceLedger("unused-test-ledger.jsonl")
+    # Use a temporary path rather than any user evidence.
+    import tempfile
+    with tempfile.TemporaryDirectory() as directory:
+        ledger = EvidenceLedger(__import__("pathlib").Path(directory) / "events.jsonl")
+        ledger.append({"event_type": "synthetic.test", "synthetic": True})
+        checkpoint = Ed25519CheckpointSigner(seed, key_id="ci-test-key").create_checkpoint(ledger)
+        assert verify_checkpoint(checkpoint, trusted_public_key=public, expected_key_id="ci-test-key")
+        modified = {**checkpoint, "last_hash": "f" * 64}
+        assert not verify_checkpoint(modified, trusted_public_key=public, expected_key_id="ci-test-key")
+        assert not verify_checkpoint(checkpoint, trusted_public_key=public, expected_key_id="wrong-key")

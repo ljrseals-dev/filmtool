@@ -8,10 +8,12 @@ from .core import (
 )
 from .provenance import EvidenceLedger, IntegrityStatus
 from .storage import AesGcmCipher, SQLiteBiometricStore, TemplateCipher
+from .signing import Ed25519CheckpointSigner, verify_checkpoint
 
 __all__ = [
     "AesGcmCipher", "BiometricProvider", "ConsentRecord", "EnrollmentRecord",
     "EvidenceLedger", "IntegrityStatus", "MatchThresholds", "ResultState",
     "SQLiteBiometricStore", "TemplateCipher", "VerificationRecord",
+    "Ed25519CheckpointSigner", "verify_checkpoint",
     "VerificationService", "VerificationStatus",
 ]

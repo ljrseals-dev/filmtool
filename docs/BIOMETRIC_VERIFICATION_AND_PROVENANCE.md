@@ -36,7 +36,7 @@ A production provider must be independently evaluated, pinned by version and art
 
 Every persisted operation records the consent/enrollment references, capture source/time, source sample hash, provider/version, template hash at enrollment, thresholds, result, uncertainty and synthetic marker. The evidence ledger records schema version, sequence, unique event ID, previous hash and current hash. Incomplete trailing writes are reported as `INCOMPLETE`; tampering or broken links are `INVALID`. The implementation never repairs a broken chain.
 
-A hash chain alone is not a signature. Signing checkpoints requires a separately managed signing key and a reviewed signer adapter; no private key is embedded in Filmtool. Integrity verification must not be described as proof of authenticity or truth.
+A hash chain alone is not a signature. The optional `Ed25519CheckpointSigner` signs a valid ledger checkpoint using a caller-managed 32-byte private key. Verification requires a separately pinned 32-byte public key and expected key ID; a key carried in a checkpoint is never trusted as its own trust anchor. Signing requires the `cryptography` package from `filmtool[biometrics]`. No private key is embedded in Filmtool. A valid signature attributes the checkpoint to the holder of the pinned key, but does not establish trusted time or factual truth.
 
 ## Human review and appeals
 
