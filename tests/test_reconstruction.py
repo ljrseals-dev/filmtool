@@ -34,7 +34,7 @@ def test_evidence_tampering_detected():
     altered=record.__class__(**{**record.__dict__,"input_width":64})
     assert verify_evidence(altered) is EvidenceStatus.INVALID
 def test_evidence_rejects_unpinned_model_hash():
-    with pytest.raises(ValueError, match="model_id"):
+    with pytest.raises(ValueError, match="model digest"):
         create_evidence(source_sha256=hashlib.sha256(b"image").hexdigest(),input_width=32,input_height=32,
             pipeline_version="test",configuration={},model_id="model",model_sha256="bad",created_at="2027-01-02T00:00:00Z")
 def test_qa_fails_closed():
