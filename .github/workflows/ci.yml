@@ -128,7 +128,7 @@ jobs:
           python -m build --wheel
           python -m venv /tmp/clean
           /tmp/clean/bin/pip install dist/*.whl
-          cd /tmp && /tmp/clean/bin/python -c "import filmtool; print(filmtool.__version__)"
+          cd /tmp && /tmp/clean/bin/python -c "import filmtool; from filmtool.presets import list_prompt_presets, load_prompt_preset; assert len(list_prompt_presets()) == 4; [load_prompt_preset(name) for name in list_prompt_presets()]; print(filmtool.__version__)"
 
   whisper-extra:
     runs-on: ubuntu-latest
