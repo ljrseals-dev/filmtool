@@ -20,6 +20,8 @@ The service accepts a provider explicitly. No default production matcher is bund
 
 ## Data and security model
 
+Enrollment and verification are bound to the exact provider ID and version. A provider change requires an explicit migration or re-enrollment path; a different provider cannot silently interpret an existing template. Capture timestamps must be valid timezone-aware ISO-8601 values.
+
 Raw samples are passed transiently to the provider and are not written to SQLite or ordinary logs. The synthetic flag is caller-supplied metadata, not a trusted sensor attestation; deployments must bind it to a trusted fixture/capture source. The service rejects mixing synthetic enrollments with non-synthetic verification and vice versa. The provider-generated template is encrypted before persistence. AES-GCM is optional and requires the `cryptography` package and an externally managed 32-byte key. The test-only cipher is intentionally insecure and must never be used with real data.
 
 Template hashes are integrity checks, not protection against template inversion or proof of authenticity. Backups, replicas, filesystem snapshots and SSD wear-leveling may retain deleted ciphertext; host backup lifecycle and key destruction must be addressed separately. Key rotation and hardware-backed key storage are host responsibilities. Database permissions are set to owner-only where supported.
