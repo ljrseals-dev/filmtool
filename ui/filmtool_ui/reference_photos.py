@@ -55,6 +55,8 @@ class ReferencePhotoPanel(ttk.Frame):
         ttk.Button(toolbar, text="Undo", command=self.undo_transform).pack(side="left", padx=2)
         ttk.Button(toolbar, text="Redo", command=self.redo_transform).pack(side="left", padx=2)
         ttk.Checkbutton(toolbar, text="Snap 10 px", variable=self.snap_to_grid).pack(side="left", padx=4)
+        ttk.Checkbutton(toolbar, text="Edit crop", variable=self.edit_crop,
+                        command=self._render_preview).pack(side="left", padx=4)
         self.status = tk.StringVar(value="Open a project to create a reference-photo board.")
         ttk.Label(toolbar, textvariable=self.status).pack(side="right", padx=6)
 
@@ -320,8 +322,38 @@ class ReferencePhotoPanel(ttk.Frame):
         height = info["height"] * float(transform.get("scale", 1)) * factor
         return x, y, x + width, y + height, info
 
+    def _crop_rectangle(self, crop=None):
+        bounds = self._selection_bounds()
+        if bounds is None:
+            return None
+        x1, y1, _x2, _y2, info = bounds
+        item = next(value for value in self.workspace.list_references()
+                    if value["id"] == self._selected_id())
+        transform = item["transform"]
+        current = crop if crop is not None else (transform.get("crop") or (0.0, 0.0, 1.0, 1.0))
+        scale = float(transform.get("scale", 1.0)) * self._preview_scale
+        return (x1 + current[0] * info["width"] * scale,
+                y1 + current[1] * info["height"] * scale,
+                x1 + (current[0] + current[2]) * info["width"] * scale,
+                y1 + (current[1] + current[3]) * info["height"] * scale)
+
+    def _draw_crop_overlay(self, crop=None):
+        rect = self._crop_rectangle(crop)
+        if rect is None:
+            return
+        x1, y1, x2, y2 = rect
+        self.canvas.create_rectangle(x1, y1, x2, y2, outline="#fbbf24",
+                                     width=2, dash=(3, 2), tags=("selection", "crop-overlay"))
+        for x, y in ((x1, y1), (x2, y1), (x1, y2), (x2, y2)):
+            self.canvas.create_rectangle(x - 5, y - 5, x + 5, y + 5,
+                                         fill="#fbbf24", outline="#fff7ed",
+                                         tags=("selection", "crop-handle"))
+
     def _draw_selection(self):
         try:
+            if self.edit_crop.get():
+                self._draw_crop_overlay()
+                return
             bounds = self._selection_bounds()
             if bounds is None:
                 return
@@ -341,6 +373,30 @@ class ReferencePhotoPanel(ttk.Frame):
         reference_id = self._selected_id()
         if reference_id is None:
             return
+        if self.edit_crop.get():
+            try:
+                rect = self._crop_rectangle()
+                if rect is not None:
+                    x1, y1, x2, y2 = rect
+                    corners = {"nw": (x1, y1), "ne": (x2, y1),
+                               "sw": (x1, y2), "se": (x2, y2)}
+                    corner = min(corners, key=lambda key:
+                                 (event.x - corners[key][0]) ** 2 +
+                                 (event.y - corners[key][1]) ** 2)
+                    hx, hy = corners[corner]
+                    if (event.x - hx) ** 2 + (event.y - hy) ** 2 <= 144:
+                        item = next(value for value in self.workspace.list_references()
+                                    if value["id"] == reference_id)
+                        crop = item["transform"].get("crop") or [0.0, 0.0, 1.0, 1.0]
+                        info = self.workspace.inspect_photo(reference_id)
+                        self._crop_drag = (reference_id, corner, event.x, event.y,
+                                           list(crop), info["width"], info["height"],
+                                           float(item["transform"].get("scale", 1.0)))
+                        self._drag = self._resize_drag = None
+                        return
+            except Exception:
+                pass
+            self._crop_drag = None
         try:
             bounds = self._selection_bounds()
             if bounds is not None:
@@ -358,6 +414,28 @@ class ReferencePhotoPanel(ttk.Frame):
                       float(self._vars["x"].get() or 0), float(self._vars["y"].get() or 0))
 
     def _drag_motion(self, event):
+        if self._crop_drag is not None:
+            (reference_id, corner, start_x, start_y, original,
+             source_width, source_height, scale) = self._crop_drag
+            factor = max(self._preview_scale, 0.0001)
+            dx = (event.x - start_x) / (source_width * scale * factor)
+            dy = (event.y - start_y) / (source_height * scale * factor)
+            left, top, width, height = original
+            right, bottom = left + width, top + height
+            if "w" in corner:
+                left = min(right - 0.01, max(0.0, left + dx))
+            else:
+                right = max(left + 0.01, min(1.0, right + dx))
+            if "n" in corner:
+                top = min(bottom - 0.01, max(0.0, top + dy))
+            else:
+                bottom = max(top + 0.01, min(1.0, bottom + dy))
+            crop = [left, top, right - left, bottom - top]
+            for key, value in zip(("x", "y", "width", "height"), crop):
+                self._crop_vars[key].set(f"{value:.5f}")
+            self.canvas.delete("selection")
+            self._draw_crop_overlay(crop)
+            return
         if self._resize_drag is not None:
             reference_id, x1, y1, source_width, source_height, original_scale, _sx, _sy = self._resize_drag
             factor = max(self._preview_scale, 0.0001)
@@ -404,6 +482,19 @@ class ReferencePhotoPanel(ttk.Frame):
             return
 
     def _drag_end(self, _event):
+        if self._crop_drag is not None:
+            reference_id, _corner, start_x, start_y, original, source_width, source_height, scale = self._crop_drag
+            self._crop_drag = None
+            crop = [float(self._crop_vars[key].get())
+                    for key in ("x", "y", "width", "height")]
+            if crop != original:
+                try:
+                    self._update_transform(reference_id, crop=crop)
+                    self.status.set("Crop boundary adjusted; undo/redo available.")
+                except Exception as exc:
+                    messagebox.showerror("Crop adjustment", str(exc), parent=self)
+                    self._render_preview()
+            return
         if self._resize_drag is not None:
             self._resize_drag = None
             self.apply_transform()
