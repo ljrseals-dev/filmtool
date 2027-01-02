@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0.0",
+  "id": "studio_product_accuracy",
+  "display_name": "Studio Product Accuracy",
+  "template_id": "rendering-vocabulary",
+  "intent": "Accurate studio product visualization that communicates real material finish, shape and manufacturing quality without cinematic atmosphere.",
+  "positive_prompt": "Clean studio product visualization, accurate PBR base color and roughness, measured metallic response, controlled HDRI reflections, soft contact shadows, readable manufactured edges with restrained micro-bevels, neutral background, accurate silhouette, calibrated exposure, product-critical details in focus, color-managed neutral presentation.",
+  "negative_prompt": "volumetric light, depth fog, decorative bloom, procedural clutter, invented weathering, heavy ambient occlusion, inaccurate material values, exaggerated depth of field, distorted product proportions, unverified renderer capabilities.",
+  "camera_optics": {
+    "lens": "70-100mm product-photography equivalent",
+    "aperture": "f/8-f/16 equivalent as needed for feature coverage",
+    "camera_angle": "three-quarter hero view or specified orthographic view",
+    "note": "Select focal length and aperture based on product scale and camera system."
+  },
+  "composition": {
+    "method": "controlled studio hero framing",
+    "subject_placement": "product fully readable with intentional breathing room",
+    "negative_space": "clean neutral field for silhouette separation",
+    "behavior": "preserve proportions, labels and manufacturing details"
+  },
+  "look_controls": {
+    "material_accuracy": "high",
+    "reflection_control": "high",
+    "contact_shadow": "moderate",
+    "bloom": "disabled",
+    "depth_of_field": "feature-preserving"
+  },
+  "control_mapping": "Use declared studio-light, environment and material controls only; measured values take precedence over stylistic guesses.",
+  "execution_boundary": {
+    "generate": false,
+    "edit": false,
+    "render": false,
+    "export": false,
+    "upload": false,
+    "delete": false,
+    "overwrite": false,
+    "requires_explicit_user_approval": true
+  },
+  "provenance": "Filmtool original preset for product accuracy and repeatable studio presentation."
+}
