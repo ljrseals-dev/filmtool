@@ -10,7 +10,7 @@ from filmtool.prompting import (
 
 
 def test_catalog_has_all_filmmaking_workflows_and_required_metadata():
-    assert len(TEMPLATES) == 25
+    assert len(TEMPLATES) == 26
     for template in TEMPLATES:
         assert template.purpose and template.task and template.required_inputs
         assert template.output_schema["required"]
@@ -18,8 +18,8 @@ def test_catalog_has_all_filmmaking_workflows_and_required_metadata():
         assert template.version and template.provenance and template.limitations
 
 
-def test_catalog_contains_exactly_25_independently_buildable_playbooks():
-    assert len(TEMPLATES) == 25
+def test_catalog_contains_exactly_26_independently_buildable_playbooks():
+    assert len(TEMPLATES) == 26
     assert len({template.id for template in TEMPLATES}) == 25
     for template in TEMPLATES:
         values = {key: "fixture input" for key in template.required_inputs}
