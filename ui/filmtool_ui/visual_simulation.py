@@ -1,4 +1,4 @@
-"""Interactive, renderer-neutral 2D visual simulation workspace.
+"""Interactive software-3D visual simulation workspace.
 
 This panel visualizes synthetic scenario data only. It is not a hardware
 monitor, 3D renderer, medical device interface, or actuator controller.
@@ -9,7 +9,7 @@ import math
 import tkinter as tk
 from tkinter import ttk
 
-from filmtool.visual_simulation import (
+from .scene3d import draw_scene\n\nfrom filmtool.visual_simulation import (
     CAMERAS, SCENARIOS, build_visual_scene, playback_time, sample_animation,
 )
 
@@ -126,43 +126,10 @@ class VisualSimulationPanel(ttk.Frame):
     def _draw(self):
         if not hasattr(self, "canvas"):
             return
-        canvas = self.canvas
-        canvas.delete("all")
-        width = max(canvas.winfo_width(), 520)
-        height = max(canvas.winfo_height(), 300)
-        cx, cy = width * 0.48, height * 0.51
-        radius = min(width * 0.25, height * 0.36, 135)
-        state = sample_animation(self.scene, self.position)
-        angle = math.radians(state["carousel_rotation_degrees"])
-        canvas.create_text(18, 16, anchor="nw", fill="#93c5fd",
-                           text=f"{self.scenario.get().replace('_', ' ').upper()}  ·  {self.camera.get()}")
-        # Illustrative enclosure and carousel, not a measured product model.
-        canvas.create_rounded_rectangle = None
-        canvas.create_oval(cx-radius-24, cy-radius-24, cx+radius+24, cy+radius+24,
-                           fill="#263746", outline="#8aa0b5", width=3)
-        canvas.create_oval(cx-radius, cy-radius, cx+radius, cy+radius,
-                           fill="#87939b", outline="#d3dde5", width=2)
-        for index in range(8):
-            a = angle + index * math.tau / 8
-            px, py = cx + math.cos(a) * radius * 0.69, cy + math.sin(a) * radius * 0.69
-            canvas.create_oval(px-15, py-15, px+15, py+15,
-                               fill="#263746", outline="#d5e2ea", width=2)
-        canvas.create_oval(cx-24, cy-24, cx+24, cy+24,
-                           fill="#8fc9d8", outline="#d8f3fa", width=2)
-        door = state["door_open_fraction"]
-        dx = cx + radius + 32 + door * 42
-        canvas.create_line(cx+radius+15, cy, dx, cy-70*door,
-                           fill="#60a5fa", width=8)
-        color = "#55d68b"
-        if self.scenario.get() in ("environmental_warning", "unauthorized_action"):
-            color = "#ffad42"
-        if self.scenario.get() == "sensor_failure":
-            color = "#ef6262"
-        canvas.create_oval(cx-9, cy-radius-52, cx+9, cy-radius-34,
-                           fill=color, outline="")
-        canvas.create_text(cx, cy+radius+58, fill="#cbd5e1",
-                           text="ILLUSTRATIVE DEVICE SCHEMATIC · NOT HARDWARE")
-        self.time_label.set(f"{self.position:04.1f}s / {self.scene['duration_seconds']:04.1f}s")
+        draw_scene(self.canvas, self.scene, self.position)
+        self.time_label.set(
+            f"{self.position:04.1f}s / {self.scene['duration_seconds']:04.1f}s"
+        )
         self._draw_timeline()
 
     def _draw_timeline(self):
