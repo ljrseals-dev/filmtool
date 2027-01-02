@@ -142,3 +142,34 @@ def test_synthetic_label_is_explicit(tmp_path):
 def test_export_is_not_provided_by_core():
     # No raw-template or evidence export API is exposed by this service.
     assert not hasattr(VerificationService, "export_template")
+
+def test_scores_near_decision_boundaries_require_review(tmp_path):
+    _, _, _, service = setup(tmp_path)
+    enrollment = service.enroll(actor_id="actor-1", subject_id="subject-1", consent_id="c1",
+                                purpose="personal-verification", sample=b"A",
+                                capture_source="fixture", captured_at="2027-01-02T00:00:00Z",
+                                synthetic=True)
+    # The test provider returns 0.1 for a non-matching sample; this is near the
+    # configured reject boundary and must be escalated rather than auto-decided.
+    result = service.verify(actor_id="actor-1", subject_id="subject-1",
+                            enrollment_id=enrollment.enrollment_id, consent_id="c1",
+                            purpose="personal-verification", sample=b"B",
+                            capture_source="fixture", captured_at="2027-01-02T00:01:00Z",
+                            synthetic=True)
+    assert result.status is VerificationStatus.REVIEW_REQUIRED
+
+
+def test_invalid_provider_score_fails_closed(tmp_path):
+    _, _, _, service = setup(tmp_path)
+    enrollment = service.enroll(actor_id="actor-1", subject_id="subject-1", consent_id="c1",
+                                purpose="personal-verification", sample=b"A",
+                                capture_source="fixture", captured_at="2027-01-02T00:00:00Z")
+    class InvalidScoreProvider(SyntheticProvider):
+        def compare(self, enrolled_template, verification_sample):
+            return float("nan")
+    service.provider = InvalidScoreProvider()
+    with pytest.raises(ValueError):
+        service.verify(actor_id="actor-1", subject_id="subject-1",
+                       enrollment_id=enrollment.enrollment_id, consent_id="c1",
+                       purpose="personal-verification", sample=b"A",
+                       capture_source="fixture", captured_at="2027-01-02T00:01:00Z")

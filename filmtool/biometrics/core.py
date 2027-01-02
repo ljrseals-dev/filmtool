@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Protocol
@@ -236,7 +236,7 @@ class VerificationService:
             score = self.provider.compare(template, sample)
             if not math.isfinite(score) or not 0 <= score <= 1:
                 raise ValueError("provider returned invalid similarity")
-            if policy.reject_below <= score < policy.accept_at or min(score-policy.reject_below, policy.accept_at-score) <= policy.review_margin:
+            if (policy.reject_below <= score < policy.accept_at or\n                    abs(score - policy.reject_below) <= policy.review_margin or\n                    abs(score - policy.accept_at) <= policy.review_margin):
                 status, uncertainty = VerificationStatus.REVIEW_REQUIRED, "Score is near a decision boundary; human review required."
             elif score >= policy.accept_at:
                 status, uncertainty = VerificationStatus.VERIFIED, "Provider threshold met; this is not proof of identity."

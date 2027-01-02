@@ -28,7 +28,7 @@ classifiers = [
 [project.optional-dependencies]
 whisper = ["faster-whisper>=1.0"]
 interchange = ["otio-fcpx-xml-adapter", "otio-cmx3600-adapter"]
-materials = ["Pillow>=9"]
+materials = ["Pillow>=9"]\nbiometrics = ["cryptography>=42"]
 dev = ["pytest>=7", "otio-fcpx-xml-adapter", "otio-cmx3600-adapter"]
 
 [project.scripts]
