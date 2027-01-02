@@ -210,6 +210,8 @@
           "policy_verdict",
           "alerts_emitted",
           "recovered",
+          "recovery_timestamp",
+          "recovery_state",
           "recovery_outcome"
         ],
         "properties": {
@@ -223,7 +225,27 @@
             "type": "string"
           },
           "state_guard_transition": {
-            "type": "string"
+            "type": "object",
+            "required": [
+              "event_status",
+              "changed_fields",
+              "before",
+              "after"
+            ],
+            "properties": {
+              "event_status": {
+                "type": "string"
+              },
+              "changed_fields": {
+                "type": "object"
+              },
+              "before": {
+                "type": "object"
+              },
+              "after": {
+                "type": "object"
+              }
+            }
           },
           "policy_verdict": {
             "enum": [
@@ -243,6 +265,15 @@
           },
           "recovery_outcome": {
             "type": "string"
+          },
+          "recovery_timestamp": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recovery_state": {
+            "type": "object"
           }
         }
       }
